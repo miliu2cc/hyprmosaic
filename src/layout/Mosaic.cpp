@@ -190,7 +190,17 @@ namespace Hyprdrive::Mosaic {
         const auto VIEW  = HLS ? HLS->view() : SP<Desktop::View::IView>{};
         if (VIEW && VIEW->type() == Desktop::View::VIEW_TYPE_LAYER_SURFACE) {
             const auto LS = Desktop::View::CLayerSurface::fromView(VIEW);
-            return !LS || (LS->m_namespace != "omarchy-bar" && LS->m_namespace != "waybar");
+            if (!LS)
+                return true;
+            // Background and bottom layers (wallpapers, the desktop shelf) sit
+            // BELOW the windows and below the plugin's own live previews. A
+            // full-screen wallpaper layer (skwd-wall, for example) can hold the
+            // pointer focus over empty desktop; treating it as chrome would
+            // swallow every click on a Mosaic miniature -- which is painted
+            // above that layer with no Wayland surface of its own.
+            if (LS->m_layer < ZWLR_LAYER_SHELL_V1_LAYER_TOP)
+                return false;
+            return LS->m_namespace != "omarchy-bar" && LS->m_namespace != "waybar";
         }
         return false;
     }

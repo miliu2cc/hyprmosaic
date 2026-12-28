@@ -1267,9 +1267,10 @@ inline CBox getOverviewWindowBox(Search::CSession& S, const PHLWINDOW& window, P
     // the user can see or hit goes through this function; anything that maps raw
     // desktop geometry itself lands somewhere the tile is not.
     auto geometry = geometryOverride ? *geometryOverride : overviewWindowGeometry(window);
-    if (Hyprdrive::Config::getSpatialOverview()) {
-        if (S.query.text.empty())
-            return getOverviewGlobalBox(geometry, monitor, scale, viewOffset, offset, layout, round);
+    const bool SPATIAL = Hyprdrive::Config::getSpatialOverview();
+    if (SPATIAL && S.query.text.empty() && !overviewMissionControlOn())
+        return getOverviewGlobalBox(geometry, monitor, scale, viewOffset, offset, layout, round);
+    if (SPATIAL && !S.query.text.empty()) {
         CBox slot;
         if (!overviewGridSlot(S, window, monitor, slot))
             return {};
@@ -1278,6 +1279,11 @@ inline CBox getOverviewWindowBox(Search::CSession& S, const PHLWINDOW& window, P
             slot.round();
         return slot;
     }
+    // Spatial + empty query + mission control falls through to the ordinary
+    // grid path below. Its slots are global logical boxes like the non-spatial
+    // grid, and the final getOverviewGlobalBox() projects them through the
+    // spatial scene. The top workspace strip still uses
+    // overviewWindowGeometry()/stripMiniBox(), so its layout stays unchanged.
 
     // F3-b outbound. It has just stopped matching, so it owns no slot and
     // overviewGridSlot says no, but it is still drawn on the active card for one
@@ -1950,7 +1956,8 @@ inline PHLWINDOW getOverviewFullscreenVisibilityWindow(Search::CSession& S, cons
 inline PHLWINDOW overviewFullscreenPathWindow(Search::CSession& S, const PHLWORKSPACE& workspace) {
     // The memoised read, so every overview decision in one frame answers the
     // same thing about mission control -- the grid below asks it too.
-    if (!workspace || isWorkspaceScrolling(workspace) || (Hyprdrive::Config::getSpatialOverview() ? !S.query.text.empty() : overviewMissionControlOn()))
+    const bool GRIDMODE = overviewMissionControlOn() || (Hyprdrive::Config::getSpatialOverview() && !S.query.text.empty());
+    if (!workspace || isWorkspaceScrolling(workspace) || GRIDMODE)
         return nullptr;
 
     const auto FULLSCREENWINDOW = getOverviewWindowToShow(Fullscreen::controller()->getFullscreenWindow(workspace));
@@ -1963,4 +1970,3 @@ inline PHLWINDOW overviewFullscreenPathWindow(Search::CSession& S, const PHLWORK
 // needed no edits -- but at file scope in a header it leaks the whole namespace
 // into every TU that includes this. Each consumer opts in for itself now (right
 // after the include), so a future includer decides its own qualification.
-

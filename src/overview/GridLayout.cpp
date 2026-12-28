@@ -395,7 +395,7 @@ namespace OvInternal {
     // shrunk: the same two buffers are reused every call.
     static void overviewMainGridWindowsInto(Search::CSession& S, const PHLWORKSPACE& workspace, PHLMONITOR monitor, std::vector<PHLWINDOW>& out) {
         overviewGridWindowsInto(S, workspace, out);
-        if (Hyprdrive::Config::getSpatialOverview() && S.query.text.empty()) {
+        if (Hyprdrive::Config::getSpatialOverview() && S.query.text.empty() && !overviewMissionControlOn()) {
             // The same cover used by renderWorkspaceLive and the pointer.
             if (const auto COVER = overviewFullscreenPathWindow(S, workspace))
                 std::erase_if(out, [&](const auto& window) { return !window->isFloating() && window != COVER; });
@@ -440,6 +440,12 @@ namespace OvInternal {
         const auto& SIZES = gridView().sizes;
         if (const auto IT = SIZES.find(window.get()); IT != SIZES.end() && IT->second.window.lock() == window)
             return IT->second.track.input;
+        // A Mosaic miniature is parked in its small preview slot; its layout
+        // goal is that slot, not the window's readable size. Overview tiles are
+        // normal tiles, so a miniature joins the grid at its remembered source
+        // size rather than at its thumbnail size.
+        if (const auto SOURCE = Hyprdrive::Mosaic::miniatureSourceBox(window))
+            return SOURCE->size();
         // Not observed yet (it mapped after this frame's look, or lives on
         // another monitor and was promoted here): the size its layout gave it.
         // Never the live value -- the tile pass moves a window's current size
@@ -482,13 +488,17 @@ namespace OvInternal {
             auto&      entry = G.sizes[window.get()];
             const bool KNOWN = entry.window.lock() == window && entry.monitor == monitor->m_id;
             const auto OLD   = entry.track.adopted;
-            const auto GOAL  = window->size(Desktop::View::IGeometric::GEOMETRIC_GOAL);
+            // Miniatures are parked in their thumbnail box. The overview grid
+            // must size them as normal, readable tiles, so feed it the source
+            // (pre-thumbnail) size instead of the parked layout goal.
+            const auto SOURCE = Hyprdrive::Mosaic::miniatureSourceBox(window);
+            const auto GOAL   = SOURCE ? SOURCE->size() : window->size(Desktop::View::IGeometric::GEOMETRIC_GOAL);
             entry.window     = window;
             entry.monitor    = monitor->m_id;
 
             using Hyprdrive::GridReflow::EFollowEnd;
             using Hyprdrive::GridReflow::ESize;
-            const auto VALUE     = window->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+            const auto VALUE     = SOURCE ? SOURCE->size() : window->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
             const bool FOLLOWED  = entry.track.following;
             const bool LATCHED   = entry.track.latched;
             const auto FOLLOWT0  = entry.track.followSince;
@@ -642,10 +652,17 @@ namespace OvInternal {
             return false;
 
         const bool SPATIAL = Hyprdrive::Config::getSpatialOverview();
-        if (SPATIAL && S.query.text.empty()) {
+        // Spatial search keeps its screen-space grid. With an empty query,
+        // spatial mode only falls back to the real desktop layout when mission
+        // control is off; with it on, the big workspace card uses the same
+        // readable grid as the non-spatial overview, projected through the
+        // spatial scene.
+        if (SPATIAL && S.query.text.empty() && !overviewMissionControlOn()) {
             out = overviewWindowGeometry(target);
             return target->m_workspace == workspace && !out.empty();
         }
+
+        const bool SPATIALSEARCH = SPATIAL && !S.query.text.empty();
 
         // Reused across calls: the membership walk is the one allocation this
         // function would otherwise make several dozen times a frame. EMPTIED on
@@ -707,18 +724,18 @@ namespace OvInternal {
         // so it is a floor to clamp against, not a margin to add. Adding it to
         // a work area that already excluded a top bar counted that bar twice
         // and pushed every tile down by its height (22px under this rice).
-        if (SPATIAL) {
+        if (SPATIALSEARCH) {
             usable = S.layoutOn(monitor->m_id).windowRegion;
             usable.scale(1.0 / monitor->m_scale);
-        } else if (const float TOPCHROME = overviewStripStackL(S, monitor) + overviewSearchLogicalHeight(S, monitor) + overviewResultsLogicalHeight(S, monitor); TOPCHROME > 0.F) {
+        } else if (const float TOPCHROME = overviewStripStackL(S, monitor) + overviewSearchLogicalHeight(S, monitor) + overviewResultsLogicalHeight(S, monitor); !SPATIAL && TOPCHROME > 0.F) {
             const double BOTTOM = usable.y + usable.h;
             usable.y            = std::max(usable.y, monitor->m_position.y + TOPCHROME);
             usable.h            = BOTTOM - usable.y;
             if (usable.h <= 1)
                 return false;
         }
-        const float GAP = SPATIAL ? std::min(overviewMissionControlGap(monitor), 24.F * overviewUiL(monitor)) : overviewMissionControlGap(monitor);
-        if (!SPATIAL) {
+        const float GAP = SPATIALSEARCH ? std::min(overviewMissionControlGap(monitor), 24.F * overviewUiL(monitor)) : overviewMissionControlGap(monitor);
+        if (!SPATIALSEARCH) {
             usable.x += GAP;
             usable.w -= 2.0 * GAP;
             usable.h -= GAP;
@@ -811,7 +828,8 @@ namespace OvInternal {
         if (promotedOut)
             *promotedOut = false;
 
-        if (!monitor || (Hyprdrive::Config::getSpatialOverview() ? S.query.text.empty() : !overviewMissionControlOn()))
+        const bool SPATIAL = Hyprdrive::Config::getSpatialOverview();
+        if (!monitor || (!overviewMissionControlOn() && !(SPATIAL && !S.query.text.empty())))
             return false;
 
         const auto ACTIVE = monitor->m_activeWorkspace;
