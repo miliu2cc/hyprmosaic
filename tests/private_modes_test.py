@@ -37,10 +37,10 @@ def expect(what, p, want):
 with tempfile.TemporaryDirectory() as home:
     env = dict(os.environ, HOME=home, XDG_CONFIG_HOME=home + "/.config")
     hypr = pathlib.Path(home, ".config/hypr")
-    (hypr / "hyprdrive").mkdir(parents=True)
+    (hypr / "hyprmosaic").mkdir(parents=True)
 
     # fragment.py write over an existing 0600 fragment
-    frag = hypr / "hyprdrive/50-test.lua"
+    frag = hypr / "hyprmosaic/50-test.lua"
     frag.write_text("-- old\n")
     os.chmod(frag, 0o600)
     subprocess.run([sys.executable, ROOT / "scripts/fragment.py", "write", frag],
@@ -48,13 +48,13 @@ with tempfile.TemporaryDirectory() as home:
     expect("fragment.py write keeps 0600", frag, 0o600)
 
     # ... and a new fragment is created owner-only
-    new = hypr / "hyprdrive/60-new.lua"
+    new = hypr / "hyprmosaic/60-new.lua"
     subprocess.run([sys.executable, ROOT / "scripts/fragment.py", "write", new],
                    input="-- new\n", text=True, check=True, env=env, capture_output=True)
     expect("fragment.py write, new file, is 0600", new, 0o600)
 
     # ... and an existing 0644 one is not narrowed behind the user's back
-    pub = hypr / "hyprdrive/70-public.lua"
+    pub = hypr / "hyprmosaic/70-public.lua"
     pub.write_text("-- old\n")
     os.chmod(pub, 0o644)
     subprocess.run([sys.executable, ROOT / "scripts/fragment.py", "write", pub],
@@ -63,14 +63,14 @@ with tempfile.TemporaryDirectory() as home:
 
     # uninstall.sh: the hyprland.lua backup takes hyprland.lua's mode
     lua = hypr / "hyprland.lua"
-    lua.write_text('-- mine\n\n-- Hyprdrive (overview + dock). Fragments live in hypr/hyprdrive/.\n'
-                   'require("hypr.hyprdrive")\n')
+    lua.write_text('-- mine\n\n-- HyprMosaic (overview + dock). Fragments live in hypr/hyprmosaic/.\n'
+                   'require("hypr.hyprmosaic")\n')
     os.chmod(lua, 0o600)
     subprocess.run(["bash", ROOT / "scripts/uninstall.sh"], check=True, env=env, capture_output=True)
-    bak = pathlib.Path(str(lua) + ".hyprdrive-bak")
+    bak = pathlib.Path(str(lua) + ".hyprmosaic-bak")
     expect("uninstall.sh hyprland.lua stays 0600", lua, 0o600)
     expect("uninstall.sh backup is 0600", bak, 0o600)
-    if 'require("hypr.hyprdrive")' in lua.read_text():
+    if 'require("hypr.hyprmosaic")' in lua.read_text():
         print("uninstall.sh left the require in hyprland.lua")
         fails.append("uninstall require")
 
@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory() as home:
     # the writer): panel.json and a fragment, both already 0600.
     import importlib.machinery, importlib.util
     os.environ["XDG_STATE_HOME"] = home + "/.local/state"
-    os.environ["HYPRDRIVE_FRAGMENTS"] = str(hypr / "hyprdrive")
+    os.environ["HYPRMOSAIC_FRAGMENTS"] = str(hypr / "hyprmosaic")
     loader = importlib.machinery.SourceFileLoader("hdpanel", str(ROOT / "ui/bin/hdpanel"))
     spec = importlib.util.spec_from_loader("hdpanel", loader)
     hdpanel = importlib.util.module_from_spec(spec)
@@ -88,8 +88,8 @@ with tempfile.TemporaryDirectory() as home:
     os.chmod(hdpanel.STORE, 0o600)
     hdpanel.save_store({"keys": {}, "gestures": [{"args": "private"}]})
     expect("hdpanel panel.json keeps 0600", hdpanel.STORE, 0o600)
-    (hypr / "hyprdrive").mkdir(exist_ok=True)  # uninstall above moved it aside
-    pfrag = hypr / "hyprdrive/40-panel.lua"
+    (hypr / "hyprmosaic").mkdir(exist_ok=True)  # uninstall above moved it aside
+    pfrag = hypr / "hyprmosaic/40-panel.lua"
     pfrag.write_text("-- old\n")
     os.chmod(pfrag, 0o600)
     hdpanel.write_fragment(pfrag, "-- new\n")

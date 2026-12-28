@@ -12,9 +12,9 @@ namespace Hyprdrive {
 // THE DOCK SHOWS ZOOMED OUT (owner, 2026-12-17: "add a toggle for infinite
 // canvas zoomed out to show dock too", "keep that toggle on"): while a canvas
 // on this monitor is zoomed out -- Super held, a click, the fingers -- the dock
-// is out, as the hotkey overlay holds it. dock:show_while_zoomed, on.
+// is out. dock:show_while_zoomed, on.
 static bool zoomHoldsDock(const PHLMONITOR& monitor) {
-    static auto& ON = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:dock:show_while_zoomed");
+    static auto& ON = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:dock:show_while_zoomed");
     return *ON && Hyprdrive::Mosaic::zoomedOn(monitor);
 }
 
@@ -125,7 +125,7 @@ SLayout arranged(MONITORID id, const SLayout& resting) {
         return resting;
 
     auto&       A = IT->second;
-    // On the animation clock, so plugin:hyprdrive:anim_scale (the panel's
+    // On the animation clock, so plugin:hyprmosaic:anim_scale (the panel's
     // speed) stretches it too; 0 finishes it at once.
     const float T = Hyprdrive::Config::animElapsedMs(A.since) / ARRANGE_MS;
     if (T >= 1.F) {
@@ -376,7 +376,7 @@ const SLayout& baseLayout(PHLMONITOR monitor) {
 
 static std::unordered_map<MONITORID, bool> g_superReveal; // updateAutohide, per monitor
 static bool superRevealsOverFullscreen(const PHLMONITOR& monitor, bool shown) {
-    static auto& ON = ::Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:dock:super_reveals_over_fullscreen");
+    static auto& ON = ::Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:dock:super_reveals_over_fullscreen");
     if (!*ON || !g_pInputManager || !(g_pInputManager->getModsFromAllKBs() & HL_MODIFIER_META))
         return false;
     if (shown)
@@ -446,7 +446,7 @@ void updateAutohide(PHLMONITOR monitor, const STally& tally) {
     }
 
     if (!autohideOn()) {
-        const bool PINNED = !AWAY || overlayHoldsDock() || Flight::anyOn(monitor) || zoomHoldsDock(monitor);
+        const bool PINNED = !AWAY || Flight::anyOn(monitor) || zoomHoldsDock(monitor);
         if (R.shown != PINNED) {
             R.from      = hiddenFraction(monitor);
             R.shown     = PINNED;
@@ -554,14 +554,7 @@ void updateAutohide(PHLMONITOR monitor, const STally& tally) {
         }
     }
 
-    // X34 `hotkeys-show-dock`, ORed in beside URGENT for the same reason: it has
-    // to HOLD the pill up as well as bring it out, or the pointer sitting
-    // anywhere else would slide it away under the numbers the press just drew.
-    // X54. A flight HOLDS the dock out, for the same reason X34's hotkey overlay
-    // does: outside the overview the pill is normally hidden, so a minimize had
-    // no icon to fly to -- the target lookup failed and the flight was dropped
-    // on its first frame, which is why it teleported. The dock now comes out for
-    // the flight and slides away after it.
+    // A minimize or restore flight needs a visible target icon until it lands.
     //
     // A pointer lock (a game) parks the cursor on its lock point and snaps it
     // back after every motion. A point low on the screen sits over the pill,
@@ -569,7 +562,7 @@ void updateAutohide(PHLMONITOR monitor, const STally& tally) {
     // overview onto the game brought the sliding pill straight back out (X77),
     // the hover hook then took the seat from the game and cancelled its motion,
     // and the game lost the mouse until focus moved (user, 2026-10-19:
-    // Overwatch). Under a lock only the overlay or a flight hold the dock out.
+    // Overwatch). A flight or canvas zoom can still hold the dock open.
     if (pointerHeldByClient())
         want = false;
     if (AWAY) {
@@ -589,7 +582,7 @@ void updateAutohide(PHLMONITOR monitor, const STally& tally) {
     if (!want && R.shown && R.zoomHeld && !ZOOMHELD)
         immediate = true;
     R.zoomHeld = ZOOMHELD;
-    want = want || overlayHoldsDock() || Flight::anyOn(monitor) || zoomHoldsDock(monitor);
+    want = want || Flight::anyOn(monitor) || ZOOMHELD;
 
     if (want == R.shown) {
         R.pending = false;

@@ -1,13 +1,13 @@
 #pragma once
-// TEXT SIZE FOLLOWS THE SYSTEM (#8, 2026-11-12/14: "Hyprdrive ignores Omarchy's
-// [font] base-size ... the whole shell scales down; Hyprdrive's chrome doesn't").
+// TEXT SIZE FOLLOWS THE SYSTEM (#8, 2026-11-12/14: "HyprMosaic ignores Omarchy's
+// [font] base-size ... the whole shell scales down; HyprMosaic's chrome doesn't").
 //
 // Omarchy's shell sizes every font from `[font] base-size` in
 // ~/.config/omarchy/shell.toml (12 unless set; `omarchy display text size`
-// writes it). Hyprdrive's sizes were drawn against that 12, so when
+// writes it). HyprMosaic's sizes were drawn against that 12, so when
 // general:text_size is "system" its text is scaled by base-size / 12 (no
 // file, no [font] table or no base-size: 1). "default", as shipped, is
-// Hyprdrive's own sizes; "custom" is the user's general:text_scale.
+// HyprMosaic's own sizes; "custom" is the user's general:text_scale.
 //
 // Pure, for tests/unit/text_scale_test.cpp. Theme.cpp reads the file.
 #include <algorithm>

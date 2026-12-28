@@ -88,8 +88,8 @@ fi
 
 # G: both "Always Open in" chips on kitty
 setup --env "XDG_STATE_HOME=/tmp/hl-$HL_NAME/state"
-SU mkdir -p "/tmp/hl-$HL_NAME/state/hyprdrive"
-for f in fullscreen-apps empty-desktop-apps; do SU sh -c "echo kitty > /tmp/hl-$HL_NAME/state/hyprdrive/$f"; done
+SU mkdir -p "/tmp/hl-$HL_NAME/state/hyprmosaic"
+for f in fullscreen-apps empty-desktop-apps; do SU sh -c "echo kitty > /tmp/hl-$HL_NAME/state/hyprmosaic/$f"; done
 ev 'hl.dispatch(hl.dsp.exec_cmd("kitty -o remember_window_size=no -o initial_window_width=900 -o initial_window_height=600"))'
 wait_for 6 "[ \"\$(win kitty .fullscreen)\" = 2 ]"; sleep 1.2
 KD=$(win kitty .workspace.id)

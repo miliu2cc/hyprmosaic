@@ -1,5 +1,5 @@
 #!/bin/bash
-# hyprdrive-power-watch -- apply the settings' AC / battery profile when the
+# hyprmosaic-power-watch -- apply the settings' AC / battery profile when the
 # charger comes or goes, on a desktop without the Omarchy shell (native port B1).
 #
 # On Omarchy the bar panel does this (Panel.qml's onBattery watcher). Off it
@@ -14,7 +14,7 @@
 # copy is already watching this session.
 set -u
 HERE=$(dirname "$(readlink -f "$0")")
-HDPANEL=${HYPRDRIVE_HDPANEL:-$HERE/hdpanel}
+HDPANEL=${HYPRMOSAIC_HDPANEL:-$HERE/hdpanel}
 [ -x "$HDPANEL" ] || exit 0
 command -v gdbus >/dev/null 2>&1 || exit 0
 
@@ -25,7 +25,7 @@ done
 [ $has_battery = 1 ] || exit 0
 
 # One watcher per session (a config reload must not stack them).
-exec 9>"${XDG_RUNTIME_DIR:-/tmp}/hyprdrive-power-watch.${HYPRLAND_INSTANCE_SIGNATURE:-0}.lock"
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/hyprmosaic-power-watch.${HYPRLAND_INSTANCE_SIGNATURE:-0}.lock"
 flock -n 9 || exit 0
 
 gdbus monitor --system --dest org.freedesktop.UPower --object-path /org/freedesktop/UPower 2>/dev/null |

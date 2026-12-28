@@ -18,7 +18,7 @@
 //   - merge() writes a record only when the old id's block had a monitor
 //     once (identity_of_block): an overflow id's never did
 //   - hl.on("workspace.created"): a workspace created under a record's id
-//     drops the record (created()) -- the rule Hyprdrive has Omarchy apply
+//     drops the record (created()) -- the rule HyprMosaic has Omarchy apply
 //     around its own renumbers (Rows::renumbering)
 
 #include <algorithm>

@@ -3,7 +3,7 @@
 #include <string>
 #include <string_view>
 
-// `hyprdrive:debug gesture <script>`: synthetic touchpad gestures played into
+// `hyprmosaic:debug gesture <script>`: synthetic touchpad gestures played into
 // the same entry points real ones take (DebugGestureScript.hpp has the script
 // language and where each step goes in). For headless and nested tests, which
 // have no touchpad.

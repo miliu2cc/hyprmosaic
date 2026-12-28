@@ -5,7 +5,7 @@
 // THE HOT CORNER'S RIPPLE (user, 2026-10-13: "a ripple effect with realistic
 // distortions (same as effect from my videos) whenever I hit the corner").
 //
-// The film's "jump ring" (hyprdrive-film site-fx-shorts/src/film/edge.ts, the
+// The film's "jump ring" (hyprmosaic-film site-fx-shorts/src/film/edge.ts, the
 // ripple-chroma family's drop ring) ported to the compositor: one long wavelet
 // radiates out from the corner across the screen and REFRACTS what is under it
 // -- nothing is drawn on top, the picture itself bends -- with the film's wet-

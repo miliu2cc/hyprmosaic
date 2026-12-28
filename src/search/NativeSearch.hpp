@@ -14,8 +14,8 @@
 //     does not reach -- with the answer as an ABSOLUTE path, so the command
 //     line we build runs the binary we checked and not whatever a terminal's
 //     login shell finds first);
-//   * the terminal an agent opens in: plugin:hyprdrive:search:terminal, then
-//     plugin:hyprdrive:terminal, then $TERMINAL, then xdg-terminal-exec, then
+//   * the terminal an agent opens in: plugin:hyprmosaic:search:terminal, then
+//     plugin:hyprmosaic:terminal, then $TERMINAL, then xdg-terminal-exec, then
 //     the usual suspects -- each with ITS way of being handed a command;
 //   * the leading program of a shell action, so a menu row whose program is
 //     not installed is never shown (a row that does nothing is worse than no
@@ -281,13 +281,13 @@ namespace Hyprdrive::NativeSearch {
         return true;
     }
 
-    // ---- where Hyprdrive keeps its own search state ---------------------------
+    // ---- where HyprMosaic keeps its own search state ---------------------------
 
-    // ${XDG_CONFIG_HOME:-~/.config}/hyprdrive/<leaf>, or "" with no HOME.
+    // ${XDG_CONFIG_HOME:-~/.config}/hyprmosaic/<leaf>, or "" with no HOME.
     inline std::string configPath(std::string_view leaf) {
         if (const char* X = std::getenv("XDG_CONFIG_HOME"); X && *X)
-            return std::string{X} + "/hyprdrive/" + std::string{leaf};
+            return std::string{X} + "/hyprmosaic/" + std::string{leaf};
         const char* HOME = std::getenv("HOME");
-        return HOME && *HOME ? std::string{HOME} + "/.config/hyprdrive/" + std::string{leaf} : std::string{};
+        return HOME && *HOME ? std::string{HOME} + "/.config/hyprmosaic/" + std::string{leaf} : std::string{};
     }
 }

@@ -1,4 +1,4 @@
--- hyprdrive fragment 10-theme -- appearance is Hyprland's, so this file pins
+-- hyprmosaic fragment 10-theme -- appearance is Hyprland's, so this file pins
 -- nothing.
 --
 -- The plugin reads live compositor values (see Config.hpp):
@@ -9,7 +9,7 @@
 --   strip      squared). Dock rounding stays 24.
 --   blur       decoration:blur:*                  -> dock/search frost; off when
 --              decoration:blur:enabled is false
---   canvas     plugin:hyprdrive:blur              -> dimmed, blurred wallpaper behind
+--   canvas     plugin:hyprmosaic:blur              -> dimmed, blurred wallpaper behind
 --              the cards (its own constants), not window blur
 --   shadows    decoration:shadow:*                -> plugin shadow at -1
 --   dock pill  theme:background / palette_file /   -> dockBackgroundColor()
@@ -27,10 +27,10 @@
 -- pin would freeze the last value and stop following the theme.
 -- To pin deliberately, put the key in the raw-snippet block below.
 
-if hyprdrive_loaded and hyprdrive_loaded() then
+if hyprmosaic_loaded and hyprmosaic_loaded() then
     hl.config({
         plugin = {
-            hyprdrive = {
+            hyprmosaic = {
                 wallpaper = 0,
             },
         },

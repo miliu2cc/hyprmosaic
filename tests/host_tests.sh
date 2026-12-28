@@ -11,7 +11,7 @@
 #   search_letters_test  SearchLetters -- Serpantinum Input.qml bounce eases,
 #                     UTF-8 split, prefix/suffix diff, animator state.
 #   integration_test  IntegrationRule.hpp's Omarchy-or-not rule, and its shell
-#                     twin scripts/hyprdrive-integration, case for case.
+#                     twin scripts/hyprmosaic-integration, case for case.
 #   search_providers_nobus_test  the GNOME search worker with no session bus
 #                     (the std::terminate that took the compositor down).
 #   trash_dirs_test   TrashDirs.hpp: /proc/mounts decoding (a backslash in a
@@ -43,7 +43,7 @@
 #                     host's real fonts.
 #   palette_file_test PaletteFile.cpp -- theme:palette_file's three shapes
 #                     (colors.toml, pywal, matugen 2.x/3.x) onto the roles.
-#   debug_gesture_test  DebugGestureScript.hpp: the `hyprdrive:debug gesture`
+#   debug_gesture_test  DebugGestureScript.hpp: the `hyprmosaic:debug gesture`
 #                     script parse, and its keep/drag macros through the real
 #                     FingerSwipeModel.
 #   debug_paths_test  DebugPaths.hpp: debug logs under $XDG_RUNTIME_DIR, /tmp
@@ -163,9 +163,9 @@
 #   check-shared      scripts/check-shared.sh: the files both trees must carry
 #                     byte for byte (scripts/shared-files.txt: AppIdentity, its
 #                     tests and fixtures) against the Omarchy tree, found at
-#                     $HYPRDRIVE_SIBLING_TREE (default ../hyprdrive-omarchy-port,
+#                     $HYPRMOSAIC_SIBLING_TREE (default ../hyprdrive-omarchy-port,
 #                     beside this checkout); SKIP when it is not there or does not
-#                     carry the list. HYPRDRIVE_SIBLING_TREE= skips it.
+#                     carry the list. HYPRMOSAIC_SIBLING_TREE= skips it.
 #
 # Anything that needs a running Hyprland is a GATE (tests/gates/), not a host
 # test.
@@ -227,6 +227,7 @@ run drop_table_test tests/unit/drop_table_test.cpp
 run geometry_test tests/unit/geometry_test.cpp src/overview/OverviewGeometry.cpp $(pkg-config --cflags --libs hyprutils)
 run strip_scrolling_test tests/unit/strip_scrolling_test.cpp $(pkg-config --cflags --libs hyprutils)
 run search_letters_test tests/unit/search_letters_test.cpp
+run search_jump_test tests/unit/search_jump_test.cpp
 run workspace_plan_test tests/unit/workspace_plan_test.cpp
 run strip_layout_test tests/unit/strip_layout_test.cpp
 run tool_search_test tests/unit/tool_search_test.cpp
@@ -348,7 +349,7 @@ else
 fi
 
 # The shared files against the other tree (scripts/check-shared.sh).
-if shared=$(scripts/check-shared.sh "${HYPRDRIVE_SIBLING_TREE-$PWD/../hyprdrive-omarchy-port}" 2>&1); then
+if shared=$(scripts/check-shared.sh "${HYPRMOSAIC_SIBLING_TREE-$PWD/../hyprdrive-omarchy-port}" 2>&1); then
     echo "host_tests: check-shared ${shared#check-shared: }"
 else
     echo "host_tests: check-shared FAILED" >&2

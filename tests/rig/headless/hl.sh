@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# hl.sh -- a throwaway HEADLESS Hyprland for hyprdrive tests, run as the
+# hl.sh -- a throwaway HEADLESS Hyprland for hyprmosaic tests, run as the
 # `hyprtest` user on fedora. Nothing touches a physical monitor or a seat.
 #
 # Why it is nested: Hyprland 0.56 always asks aquamarine for HEADLESS
@@ -25,7 +25,7 @@
 #                                           `make install PREFIX=DIR/.local` went into):
 #                                           Hyprland, every client, --user-config,
 #                                           --lua-home and the default --so use it, so
-#                                           require("hyprdrive") reads DIR's fragments,
+#                                           require("hyprmosaic") reads DIR's fragments,
 #                                           not hyprtest's real install. Also taken from
 #                                           --env HOME=DIR, and from --config
 #                                           DIR/.config/hypr/<file> when neither is given.
@@ -34,12 +34,12 @@
 #         [--keep-notify]                   keep startup notifications (normally dismissed
 #                                           for the "started without start-hyprland" toast)
 #                                           -- e.g. a plugin's init-failure toast when the
-#                                           config loads it (--env HYPRDRIVE_TEST_MISSING_HOOK=<hook>)
+#                                           config loads it (--env HYPRMOSAIC_TEST_MISSING_HOOK=<hook>)
 #         [--env K=V]...                    extra environment for Hyprland only, e.g.
-#                                           --env HYPRDRIVE_NO_OMARCHY=1
-#         [--omarchy]                       a FORCED-Omarchy run: HYPRDRIVE_INTEGRATION=omarchy
+#                                           --env HYPRMOSAIC_NO_OMARCHY=1
+#         [--omarchy]                       a FORCED-Omarchy run: HYPRMOSAIC_INTEGRATION=omarchy
 #                                           and --lua-home (an Omarchy hyprland.lua says
-#                                           require("hypr.hyprdrive"), which needs ~/.config
+#                                           require("hypr.hyprmosaic"), which needs ~/.config
 #                                           on package.path; combine with --user-config)
 #         [--lua-home]                      only the package.path half: LUA_PATH(_5_4) =
 #                                           $HOME/.config/?.lua;$HOME/.config/?/init.lua;;
@@ -51,7 +51,7 @@
 #   hl.sh status                            pids, monitors, plugin list
 #   hl.sh h <hyprctl args...>               hyprctl against the instance
 #   hl.sh eval '<lua>'                      = h eval '<lua>'
-#   hl.sh overview [arg]                    hl.plugin.hyprdrive.overview(arg|"toggle all")
+#   hl.sh overview [arg]                    hl.plugin.hyprmosaic.overview(arg|"toggle all")
 #   hl.sh shot <file.png> [OUTPUT]          grim of one output (default HEADLESS-1); a
 #                                           relative path is the caller's cwd's
 #   hl.sh win [cmd...]                      launch a client (default: kitty)
@@ -77,14 +77,14 @@
 #   hl.sh errors                            configerrors captured at startup + live
 #                                           (any `eval` CLEARS the live list in 0.56)
 #   hl.sh log [n]                           tail of the instance's hyprland.log
-#   hl.sh install [SO]                      copy a built hyprdrive.so into hyprtest's
-#                                           ~/.local/lib/hyprdrive (default: repo build)
+#   hl.sh install [SO]                      copy a built hyprmosaic.so into hyprtest's
+#                                           ~/.local/lib/hyprmosaic (default: repo build)
 #   hl.sh gesture '<script>'                synthetic touchpad gestures through the plugin's
-#                                           hyprdrive:debug gesture topic, e.g.
+#                                           hyprmosaic:debug gesture topic, e.g.
 #                                           gesture 'swipe 3 up 400' | gesture state
 #                                           (script language: DebugGestureScript.hpp)
 # Needs (hyprtest): pywayland for ptr/vkbd (pip install --user pywayland==0.4.18), wtype, grim, kitty, mutter.
-# Env: HL_STATE (default /tmp/hyprdrive-hl), HL_USER (default hyprtest).
+# Env: HL_STATE (default /tmp/hyprmosaic-hl), HL_USER (default hyprtest).
 #      HL_PREFIX=/dir: run the Hyprland and hyprctl in /dir/bin (libraries in
 #      /dir/lib64) instead of the installed ones; must be readable by HL_USER.
 #      HL_NAME=x is HL_STATE=/tmp/hl-x: a second, independent instance (its own
@@ -98,7 +98,7 @@
 # --so / --config / --env K=<file>: a file hyprtest cannot read (one in a
 # worktree under dragos's home, say) is COPIED into the instance's state dir
 # first and the copy is what Hyprland gets -- so
-#   HL_NAME=theme hl.sh start --so ~/Projects/hn-theme/hyprdrive.so
+#   HL_NAME=theme hl.sh start --so ~/Projects/hn-theme/hyprmosaic.so
 # loads that worktree's build without `hl.sh install`, which would overwrite
 # the one copy in hyprtest's ~/.local/lib every other run loads.
 set -euo pipefail
@@ -108,7 +108,7 @@ if [ -n "${HL_NAME:-}" ]; then
     case $HL_NAME in *[!A-Za-z0-9_-]*) echo "hl: HL_NAME must be [A-Za-z0-9_-]" >&2; exit 1 ;; esac
     STATE=${HL_STATE:-/tmp/hl-$HL_NAME}
 else
-    STATE=${HL_STATE:-/tmp/hyprdrive-hl}
+    STATE=${HL_STATE:-/tmp/hyprmosaic-hl}
 fi
 RT=$STATE/rt
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -125,14 +125,14 @@ if [ "${1:-}" != __inner ]; then
     as() { sudo -n -u "$HL_USER" "$@"; }
     case $cmd in
         install)
-            so=${1:-$HERE/../../hyprdrive.so}
+            so=${1:-$HERE/../../hyprmosaic.so}
             [ -f "$so" ] || die "no .so at $so"
             tmp=$(mktemp -d /tmp/hl-install.XXXXXX); chmod 755 "$tmp"
-            install -m644 "$so" "$tmp/hyprdrive.so"
+            install -m644 "$so" "$tmp/hyprmosaic.so"
             [ -f "$HERE/../../assets/scratchpad-symbolic.svg" ] && install -m644 "$HERE/../../assets/scratchpad-symbolic.svg" "$tmp/"
-            as bash -c "install -Dm755 '$tmp/hyprdrive.so' ~/.local/lib/hyprdrive/hyprdrive.so &&
-                        { [ ! -f '$tmp/scratchpad-symbolic.svg' ] || install -Dm644 '$tmp/scratchpad-symbolic.svg' ~/.local/lib/hyprdrive/scratchpad-symbolic.svg; } &&
-                        sha256sum ~/.local/lib/hyprdrive/hyprdrive.so"
+            as bash -c "install -Dm755 '$tmp/hyprmosaic.so' ~/.local/lib/hyprmosaic/hyprmosaic.so &&
+                        { [ ! -f '$tmp/scratchpad-symbolic.svg' ] || install -Dm644 '$tmp/scratchpad-symbolic.svg' ~/.local/lib/hyprmosaic/scratchpad-symbolic.svg; } &&
+                        sha256sum ~/.local/lib/hyprmosaic/hyprmosaic.so"
             rm -rf "$tmp"; exit 0 ;;
         shot)
             out=${1:-}; [ -n "$out" ] || die "usage: shot <file.png> [OUTPUT]"
@@ -193,7 +193,7 @@ if [ "${1:-}" != __inner ]; then
     as test -d "$STATE" || die "not started (no $STATE)"
     # The inner side runs under env -i, so it is handed HL_STATE explicitly
     # (above, and in shot): without it a named instance's commands fell through
-    # to the DEFAULT /tmp/hyprdrive-hl -- `HL_STATE=... hl.sh stop` stopped
+    # to the DEFAULT /tmp/hyprmosaic-hl -- `HL_STATE=... hl.sh stop` stopped
     # whichever other run was using the default (2026-10-14).
     # stage the current script + helpers (hyprtest cannot read dragos's home)
     for f in hl.sh vptr.py vkbd.py wlr-virtual-pointer-unstable-v1.xml virtual-keyboard-unstable-v1.xml; do
@@ -362,14 +362,14 @@ start)
         --no-bus) bus=0 ;;
         --keep-notify) keepnotify=1 ;;
         --env) case $2 in HOME=*) home=${2#HOME=} ;; *=*) envs+=("$2") ;; *) die "start: --env wants K=V" ;; esac; shift ;;
-        --omarchy) envs+=("HYPRDRIVE_INTEGRATION=omarchy"); luahome=1 ;;
+        --omarchy) envs+=("HYPRMOSAIC_INTEGRATION=omarchy"); luahome=1 ;;
         --lua-home) luahome=1 ;;
         *) die "start: unknown arg $1" ;;
     esac; shift; done
     [ -d "$home" ] || die "start: HOME $home is not a directory"
     set_home "$home"
     [ $usercfg = 0 ] || cfg=$HOME/.config/hypr/hyprland.lua
-    so=${so:-$HOME/.local/lib/hyprdrive/hyprdrive.so}
+    so=${so:-$HOME/.local/lib/hyprmosaic/hyprmosaic.so}
     if [ $luahome = 1 ]; then
         # liblua seeds package.path from LUA_PATH_5_4 / LUA_PATH (";;" = the
         # default path); Hyprland then prepends its config dir to it.
@@ -498,7 +498,7 @@ h)    shift; hc "$@" ;;
 eval) shift; hc eval "$*" ;;
 overview)
     shift; a=${1:-toggle all}
-    hc eval "hl.dispatch(hl.plugin.hyprdrive.overview(\"$a\"))" ;;
+    hc eval "hl.dispatch(hl.plugin.hyprmosaic.overview(\"$a\"))" ;;
 sig)  sig ;;
 errors)
     # configerrors as captured at startup (see start: an eval clears them),
@@ -525,7 +525,7 @@ mon2)
     hc output create headless HEADLESS-2; sleep 0.5; hc monitors | grep '^Monitor' ;;
 type|tap|down|up)
     # through the long-lived virtual keyboard (vkbd.py), one device for the
-    # whole run -- what hyprdrive's overview needs (see vkbd.py)
+    # whole run -- what hyprmosaic's overview needs (see vkbd.py)
     [ -p "$STATE/vkbd.fifo" ] || die "no vkbd fifo (not started?)"
     c=$1; shift; id=$$.$RANDOM
     printf '%s %s %s\n' "$id" "$c" "$*" > "$STATE/vkbd.fifo"
@@ -542,7 +542,7 @@ gesture)
     # The plugin's report (state, a parse error) comes back as the dispatch
     # error text, which `dispatch` prints and `eval` would drop.
     shift; g=$*; g=${g//\\/\\\\}; g=${g//\"/\\\"}
-    hc dispatch "hl.plugin.hyprdrive.debug(\"gesture $g\")" ;;
+    hc dispatch "hl.plugin.hyprmosaic.debug(\"gesture $g\")" ;;
 warp)
     hc eval "hl.dispatch(hl.dsp.cursor.move({ x = $2, y = $3 }))" ;;
 ptr)

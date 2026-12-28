@@ -179,7 +179,7 @@ namespace {
                                              "-map",      "0:v:0",        "-vf",       "scale=" + std::to_string(w) + ":" + std::to_string(h), "-f",
                                              "rawvideo",  "-pix_fmt",     "rgba",      "pipe:1"};
             if (withAudio)
-                argv.insert(argv.end(), {"-map", "0:a:0", "-f", "pulse", "hyprdrive"});
+                argv.insert(argv.end(), {"-map", "0:a:0", "-f", "pulse", "hyprmosaic"});
 
             int         fd  = -1;
             const pid_t PID = spawnPiped(argv, fd);
@@ -294,7 +294,7 @@ namespace Hyprdrive::KeyboardCat {
 
     bool noteBackspace() {
         const bool CYCLE = std::exchange(g_lastTyped, false);
-        if (!CYCLE || g_phase != EPhase::Idle || !Config::getValue<bool>("plugin:hyprdrive:search:easter_egg"))
+        if (!CYCLE || g_phase != EPhase::Idle || !Config::getValue<bool>("plugin:hyprmosaic:search:easter_egg"))
             return false;
         const auto NOW = clock::now();
         g_cycles.push_back(NOW);
@@ -304,7 +304,7 @@ namespace Hyprdrive::KeyboardCat {
             return false;
         g_cycles.clear();
 
-        const auto      PATH = expandHome(Config::getValue<std::string>("plugin:hyprdrive:search:easter_egg_video"));
+        const auto      PATH = expandHome(Config::getValue<std::string>("plugin:hyprmosaic:search:easter_egg_video"));
         std::error_code ec;
         if (PATH.empty() || !std::filesystem::is_regular_file(PATH, ec))
             return false; // no video, no egg -- and no sign there was one

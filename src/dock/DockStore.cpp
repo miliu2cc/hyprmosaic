@@ -33,9 +33,7 @@ void armFavoritesWatch();
 // The store is the source of truth and the plugin is NOT its only writer: a
 // profile revert (hdprof), an editor, or a second session all change the file
 // under a running dock. Reading it ONCE at first use made every such write
-// silently invisible until the next compositor start -- which is how X34's
-// slot 1 stopped being the app the store's first line names, with the hotkey
-// itself working perfectly (measured 2026-08-13, zrig/danglingC/x34-*).
+// silently invisible until the next compositor start.
 std::vector<std::string>& favorites() {
     auto& STORE = favoritesStore();
     armFavoritesWatch();

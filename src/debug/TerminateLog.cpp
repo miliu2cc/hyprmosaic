@@ -65,7 +65,7 @@ namespace Hyprdrive::TerminateLog {
             char         when[64] = "?";
             if (::gmtime_r(&NOW, &tm))
                 std::strftime(when, sizeof(when), "%Y-%m-%dT%H:%M:%SZ", &tm);
-            std::snprintf(line, sizeof(line), "---- std::terminate in pid %d at %s (logged by hyprdrive; the process aborts next) ----\n", static_cast<int>(::getpid()), when);
+            std::snprintf(line, sizeof(line), "---- std::terminate in pid %d at %s (logged by hyprmosaic; the process aborts next) ----\n", static_cast<int>(::getpid()), when);
             put(FD, line);
 
             // The exception in flight, if any. Rethrown to read what(), inside
@@ -127,9 +127,9 @@ namespace Hyprdrive::TerminateLog {
 
     std::string pathFor(const char* xdgStateHome, const char* home) {
         if (xdgStateHome && xdgStateHome[0] == '/')
-            return std::string{xdgStateHome} + "/hyprdrive/terminate.log";
+            return std::string{xdgStateHome} + "/hyprmosaic/terminate.log";
         if (home && home[0] == '/')
-            return std::string{home} + "/.local/state/hyprdrive/terminate.log";
+            return std::string{home} + "/.local/state/hyprmosaic/terminate.log";
         return {};
     }
 

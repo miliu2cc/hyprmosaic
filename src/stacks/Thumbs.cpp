@@ -76,7 +76,7 @@ namespace Hyprdrive::Thumbs {
         }
 
         std::string ownDir() {
-            return std::string(g_get_user_cache_dir()) + "/hyprdrive/thumbnails";
+            return std::string(g_get_user_cache_dir()) + "/hyprmosaic/thumbnails";
         }
 
         // mime -> thumbnailer, from every .thumbnailer file (user dirs first).

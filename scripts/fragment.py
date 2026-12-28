@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Hyprdrive config fragments: write the machine-owned half, keep the user's.
+"""HyprMosaic config fragments: write the machine-owned half, keep the user's.
 
-A fragment is one file under ~/.config/hypr/hyprdrive/. It has exactly two
+A fragment is one file under ~/.config/hypr/hyprmosaic/. It has exactly two
 regions, split by two marker lines:
 
     <everything above>              MACHINE-OWNED. Regenerated wholesale.

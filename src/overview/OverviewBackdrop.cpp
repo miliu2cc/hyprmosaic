@@ -325,7 +325,7 @@ void COverview::updateCardWallpaperFB(PHLMONITOR monitor, const Time::steady_tp&
     const auto RENDERSIZE = monitor->m_transformedSize;
     const auto FBFORMAT   = g_pHyprRenderer->context().m_data.currentFB->m_drmFormat;
     if (!frost.cardWallpaperFB)
-        frost.cardWallpaperFB = g_pHyprRenderer->createFB("hyprdrive_card_wallpaper");
+        frost.cardWallpaperFB = g_pHyprRenderer->createFB("hyprmosaic_card_wallpaper");
 
     if (!frost.cardWallpaperFB || !frost.cardWallpaperFB->isAllocated() || frost.cardWallpaperFB->m_size != FBSIZE || frost.cardWallpaperFB->m_drmFormat != FBFORMAT) {
         if (frost.cardWallpaperFB)
@@ -415,7 +415,7 @@ void COverview::updateBackdropBlurCache(PHLMONITOR monitor, int wallpaperMode, c
     const auto RENDERSIZE = monitor->m_transformedSize;
     const auto FBFORMAT   = g_pHyprRenderer->context().m_data.currentFB->m_drmFormat;
     if (!frost.backdropFB)
-        frost.backdropFB = g_pHyprRenderer->createFB("hyprdrive_backdrop_blur");
+        frost.backdropFB = g_pHyprRenderer->createFB("hyprmosaic_backdrop_blur");
 
     if (!frost.backdropFB || !frost.backdropFB->isAllocated() || frost.backdropFB->m_size != FBSIZE || frost.backdropFB->m_drmFormat != FBFORMAT) {
         if (frost.backdropFB)

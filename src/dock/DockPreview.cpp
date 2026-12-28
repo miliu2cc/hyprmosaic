@@ -1270,7 +1270,7 @@ bool panelDragRelease(PHLMONITOR monitor, const Vector2D& point) {
     // guards it; selectAndClose never learned to. Un-stash through the guarded
     // path first, then just shut the overview.
     if (Minimize::isMinimized(WINDOW)) {
-        activateWindow(WINDOW); // showOriginalWorkspace + restore, onto a real desktop
+        activateWindow(WINDOW);
         if (const auto OVERVIEW = scrollOverviewForMonitor(monitor))
             OVERVIEW->close();
         return true;

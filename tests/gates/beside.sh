@@ -28,7 +28,7 @@
 # a4d6892: control FAILS as it must.
 source "$(dirname "$0")/lib.sh"
 gate_begin bes
-control_build "a4d6892, e.g. /home/dragos/Projects/hyprdrive-native/hyprdrive.so"
+control_build "a4d6892, e.g. /home/dragos/Projects/hyprmosaic-native/hyprmosaic.so"
 cc -O2 -o "$GOUT/x_place" "$ROOT/tests/rig/xstate/x_place.c" $(pkg-config --cflags --libs xcb) || skip "cannot build x_place (xcb headers?)"
 chmod 755 "$GOUT" "$GOUT/x_place"
 xdisplay() { hlog 4000 | grep -o 'DISPLAY: :[0-9]*' | tail -1 | grep -o ':[0-9]*$'; }

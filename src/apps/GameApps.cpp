@@ -26,9 +26,9 @@ namespace Hyprdrive::GameApps {
             return s;
         }
         void trace(const std::string& s) {
-            if (!DebugPaths::flagOn("hyprdrive-mosaic.on"))
+            if (!DebugPaths::flagOn("hyprmosaic-mosaic.on"))
                 return;
-            if (FILE* const F = DebugPaths::openLog("hyprdrive-mosaic.log")) {
+            if (FILE* const F = DebugPaths::openLog("hyprmosaic-mosaic.log")) {
                 std::fprintf(F, "gameapps %s\n", s.c_str());
                 std::fclose(F);
             }
@@ -36,7 +36,7 @@ namespace Hyprdrive::GameApps {
 
         // ---- the two stores ------------------------------------------------------
         // wine-apps.tsv, v1, exactly as before (cls, name, icon, exec): an
-        // older Hyprdrive reads it as it always did. app-identities.tsv beside
+        // older HyprMosaic reads it as it always did. app-identities.tsv beside
         // it, the sidecar: what v1 cannot hold (key, family, prefix, exe path,
         // desktop id) and the Steam games no desktop entry names.
         struct SWineApp {
@@ -51,7 +51,7 @@ namespace Hyprdrive::GameApps {
         bool                  g_loaded = false, g_changed = false;
 
         std::string stateDir() {
-            return AppIdentity::liveSources().env().stateHome + "/hyprdrive";
+            return AppIdentity::liveSources().env().stateHome + "/hyprmosaic";
         }
         std::string esc(const std::string& s) {
             std::string o;
@@ -176,7 +176,7 @@ namespace Hyprdrive::GameApps {
             loadLocked();
             for (const auto& W : g_wine) {
                 AppSearch::SEntry e;
-                e.id       = "hyprdrive-wine-" + W.cls;
+                e.id       = std::string{AppIdentity::WINE_KEY_PREFIX} + W.cls;
                 e.name     = W.name;
                 e.comment  = "Wine";
                 e.exec     = W.exec;
@@ -206,7 +206,7 @@ namespace Hyprdrive::GameApps {
 
     void record(const AppIdentity::Result& r) {
         const auto& I = r.id;
-        const bool  WINE  = I.resolver == "WineExe" && I.desktopId.empty() && I.key.starts_with("hyprdrive-wine-") && !I.exePath.empty();
+        const bool  WINE  = I.resolver == "WineExe" && I.desktopId.empty() && I.key.starts_with(AppIdentity::WINE_KEY_PREFIX) && !I.exePath.empty();
         const bool  STEAM = I.resolver == "SteamApp" && I.desktopId.empty() && (I.family == Family::Steam || I.family == Family::SteamShortcut) && I.displayName != r.w.cls;
         if (!WINE && !STEAM)
             return;
@@ -217,7 +217,7 @@ namespace Hyprdrive::GameApps {
         const std::string ICON = I.icon.kind == AppIdentity::Icon::Kind::Pixels ? std::string{} : I.icon.value;
         SRecord rec{.key = I.key, .family = std::string{familyName(I.family)}, .name = I.displayName, .icon = ICON, .launch = I.launch, .prefix = I.prefix, .exePath = I.exePath};
         if (WINE) {
-            const std::string CLS = I.key.substr(15);
+            const std::string CLS = I.key.substr(AppIdentity::WINE_KEY_PREFIX.size());
             auto       it  = std::ranges::find_if(g_wine, [&](const SWineApp& a) { return a.cls == CLS; });
             if (it == g_wine.end()) {
                 g_wine.push_back({CLS, I.displayName, ICON.empty() ? "application-x-ms-dos-executable" : ICON, wineExec(r)});

@@ -8,7 +8,7 @@
 # the column widths (OverviewSearchStep.cpp). Issue #19: on 1920x1080 at 1.6
 # the results' rows read small next to the pill; the general text size could
 # not help, capped at 14/12 because the rows were a fixed height.
-# State from `hyprdrive:debug search` (search.lib): rk=, container=, and the
+# State from `hyprmosaic:debug search` (search.lib): rk=, container=, and the
 # results' text as last drawn, rendered px:
 #     text KIND box x,y,w,h in x,y,w,h   (h heading in its card, r row name / d
 #                                         description in its row, i preview line
@@ -53,7 +53,7 @@ textcheck() {
 bx() { echo "$1" | cut -d, -f"$2"; }
 
 search_start
-cfg "{plugin={hyprdrive={scale=0.84,layout=\"horizontal\",workspace_gap=40,anim_scale=1.053}}}" >/dev/null
+cfg "{plugin={hyprmosaic={scale=0.84,layout=\"horizontal\",workspace_gap=40,anim_scale=1.053}}}" >/dev/null
 $R eval "hl.monitor({ output = '$M', mode = '1920x1080@60', position = '0x0', scale = 1.6 })" >/dev/null; sleep 1
 $R win kitty +kitten panel --edge=top --lines=1 sleep 9999 >/dev/null; sleep 2
 go 1; kw gsalpha 700 450; kw gsbeta 700 450; sleep 0.5
@@ -67,7 +67,7 @@ for G in $GEOMS; do
     NI0=0; RH0=0; NR0=0
     for SZ in $SIZES; do
         NAME=${SZ%%:*}; VAL=${SZ#*:}; TAG="$MODE $NAME${VAL:+ $VAL}"; [ "$NAME" = custom ] || TAG="$MODE $NAME"
-        cfg "{plugin={hyprdrive={search={results_text_size=\"$NAME\",results_text_scale=$VAL}}}}" >/dev/null
+        cfg "{plugin={hyprmosaic={search={results_text_size=\"$NAME\",results_text_scale=$VAL}}}}" >/dev/null
         $R overview >/dev/null
         until_s 5 '[ "$(sk overviews)" = 1 ] && [ "$(mk $M drawable)" = 1 ]'; settle_s $M 5
         $R type gs >/dev/null; until_s 4 '[ "$(mk $M hits)" -ge 1 ] 2>/dev/null'; settle_s $M 5; sleep 0.8; snap

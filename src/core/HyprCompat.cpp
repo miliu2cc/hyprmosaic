@@ -224,8 +224,8 @@ namespace Hyprdrive::Compat {
         const auto  ERR = std::format("dispatcher \"{}\" does not exist on Hyprland 0.57; use a Lua expression such as hl.dsp.exec_cmd(\"...\")", name);
         static std::unordered_set<std::string> told;
         if (told.insert(name).second) {
-            Log::logger->log(Log::WARN, "hyprdrive", "{}", ERR);
-            HyprlandAPI::addNotification(HYPRDRIVE_HANDLE, "[hyprdrive] " + ERR, CHyprColor{1.0, 0.6, 0.2, 1.0}, 8000);
+            Log::logger->log(Log::WARN, "hyprmosaic", "{}", ERR);
+            HyprlandAPI::addNotification(HYPRDRIVE_HANDLE, "[hyprmosaic] " + ERR, CHyprColor{1.0, 0.6, 0.2, 1.0}, 8000);
         }
         return {.success = false, .error = ERR};
     }

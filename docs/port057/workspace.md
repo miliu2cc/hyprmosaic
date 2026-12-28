@@ -1,7 +1,7 @@
 # Port 0.56.2 -> 0.57.2: workspaces and monitors
 
 Scope: workspace lookup, creation, rename, renumber, visibility, special workspaces, workspace
-animations, monitor workspace state, `g_pCompositor` members. Only symbols Hyprdrive uses.
+animations, monitor workspace state, `g_pCompositor` members. Only symbols HyprMosaic uses.
 Headers are relative to `<hyprland/src/...>`. Error lines are from the port's first build log (not kept in the tree).
 
 Background: `CWorkspace` (0.56, `desktop/Workspace.hpp`) is now `Workspace::CHLWorkspace`
@@ -9,8 +9,8 @@ Background: `CWorkspace` (0.56, `desktop/Workspace.hpp`) is now `Workspace::CHLW
 Its id is `Workspace::WorkspaceID = std::variant<SWorkspaceNumberedID, SWorkspaceSpecialID>`
 (`workspace/AbstractWorkspace.hpp`); numbered ids are `uint32_t` (`WorkspaceIDContainer`),
 special workspaces have NO number, only an address (`"special:minimized"`).
-`Hyprdrive::Compat::id(ws)` (src/core/HyprCompat.hpp) gives Hyprdrive's integer key; use it
-everywhere Hyprdrive read `ws->m_id`.
+`Hyprdrive::Compat::id(ws)` (src/core/HyprCompat.hpp) gives HyprMosaic's integer key; use it
+everywhere HyprMosaic read `ws->m_id`.
 
 ## 1. Workspace identity and fields
 
@@ -49,7 +49,7 @@ for (const auto& [WS, TO] : moves) {
         WS->rename(std::to_string(TO));
 }
 ```
-Behaviour delta: Hyprland now emits `changeworkspaceid` itself per workspace. Hyprdrive's own
+Behaviour delta: Hyprland now emits `changeworkspaceid` itself per workspace. HyprMosaic's own
 destroy/create/workspace IPC burst after the renumber (DesktopOrder.cpp:130-144) may now be
 redundant; that is the IPC area's call (`g_pEventManager` is gone, see the IPC doc).
 
@@ -57,11 +57,11 @@ redundant; that is the IPC area's call (`g_pEventManager` is gone, see the IPC d
 
 | OLD | NEW | Notes |
 |---|---|---|
-| `State::workspaceState()->workspaces()` | unchanged: `state/WorkspaceState.hpp` -> `State::workspaceState()` returns `UP<State::Workspace::CState>&`; `auto workspaces() const` (filtered view of `PHLWORKSPACEREF`, `.lock()` each) | `std::vector<PHLWORKSPACE> workspacesCopy() const;` if you mutate while iterating. Hyprdrive's hand loops (Minimize.cpp `workspaceByID`, FullscreenDesktop.cpp `byId`, OverviewWorkspaces.cpp `workspaceWithID`, DockActivate.cpp:522) keep working via `Compat::id`. |
+| `State::workspaceState()->workspaces()` | unchanged: `state/WorkspaceState.hpp` -> `State::workspaceState()` returns `UP<State::Workspace::CState>&`; `auto workspaces() const` (filtered view of `PHLWORKSPACEREF`, `.lock()` each) | `std::vector<PHLWORKSPACE> workspacesCopy() const;` if you mutate while iterating. HyprMosaic's hand loops (Minimize.cpp `workspaceByID`, FullscreenDesktop.cpp `byId`, OverviewWorkspaces.cpp `workspaceWithID`, DockActivate.cpp:522) keep working via `Compat::id`. |
 | lookup by number (0.56 `query()` / hand loop) | `state/workspace/StateTracker.hpp`: `CQuery query() const;` + `state/workspace/Query.hpp`: `CQuery&& numbered(SWorkspaceNumberedID id) &&; CQuery&& address(std::string_view address) &&; CQuery&& input(std::string_view input) &&; PHLWORKSPACE run() &&;` | `State::workspaceState()->query().numbered(Workspace::SWorkspaceNumberedID{sc<uint32_t>(id)}).run()` (Hyprland: state/workspace/Resolver.cpp:174). By name/special: `.address("special:minimized").run()`. Optional; the loops are fine. |
 | lookup by STarget | `PHLWORKSPACE find(const STarget& target) const;` (state/workspace/State.hpp) | returns null when `!target.valid()`. |
 | `getWorkspaceIDNameFromString(str)` -> `SWorkspaceIDName{id,name}` (DockActivate.cpp:403) | `state/workspace/Resolver.hpp`: `STarget getWorkspaceTargetFromString(const std::string&, std::optional<PHLMONITOR> = std::nullopt);` on `State::Workspace::resolver()` | Returns `State::Workspace::STarget` (`state/workspace/Target.hpp`): `std::optional<WorkspaceID> id; std::string address; std::string displayName; eWorkspaceType type;` + `valid()`. Pass the monitor explicitly (default is the focused monitor). See snippet. |
-| `g_pCompositor->getWorkspaceByID/ByName`, `m_workspaces` | not used by Hyprdrive any more (src/ already on `State::workspaceState()`) | |
+| `g_pCompositor->getWorkspaceByID/ByName`, `m_workspaces` | not used by HyprMosaic any more (src/ already on `State::workspaceState()`) | |
 
 ```cpp
 #include <hyprland/src/state/workspace/Resolver.hpp>
@@ -99,23 +99,23 @@ Behaviour deltas (state/workspace/State.cpp:84-160):
 - A workspace rule's bound monitor still overrides the passed monitor (unchanged; keep the
   `CREATED->m_monitor.lock() != monitor` check).
 - New workspaces start with `m_alpha` warped to 0 (State.cpp:114,136,159); fade them in as before.
-- Null monitor, id 0 or `uint32_t` overflow -> null. Negative Hyprdrive ids must never reach `createNumbered`.
+- Null monitor, id 0 or `uint32_t` overflow -> null. Negative HyprMosaic ids must never reach `createNumbered`.
 
 ## 4. Special workspaces
 
 | OLD | NEW | Notes |
 |---|---|---|
 | `workspaceState()->newSpecialID()` + `create(thatID, monId, "special:minimized")` (Minimize.cpp:61, Scratchpad.cpp:213) | `State::workspaceState()->createSpecial("special:minimized", monitor)` / `createSpecial("special:scratchpad", monitor)` | No special ids exist; the address IS the identity. `createSpecial` prefixes `special:` if missing, maps bare `"special"` to `"special:special"`, returns null if one with that address already exists (so look it up first: `query().address(STASH_NAME).run()` or the existing displayName loop). Internally `Workspace::CSpecialWorkspace::create(PHLMONITOR, std::string address, bool isEmpty)` (`workspace/SpecialWorkspace.hpp`). |
-| `MONITOR->setSpecialWorkspace(ws)` / `(PHLWORKSPACE{})` (Scratchpad.cpp:223,231) | `void setSpecialWorkspace(const PHLWORKSPACE& pWorkspace, bool noFocus = false);` (`output/Monitor.hpp:275`) | Same behaviour; new optional `noFocus`. The `WORKSPACEID` overload is gone (Hyprdrive does not use it). |
+| `MONITOR->setSpecialWorkspace(ws)` / `(PHLWORKSPACE{})` (Scratchpad.cpp:223,231) | `void setSpecialWorkspace(const PHLWORKSPACE& pWorkspace, bool noFocus = false);` (`output/Monitor.hpp:275`) | Same behaviour; new optional `noFocus`. The `WORKSPACEID` overload is gone (HyprMosaic does not use it). |
 | special `Compat::id` (negative) | hash of `addressableName()`, stable per name, NOT the 0.56 creation-order -99,-98... | Anything persisted to disk with a special id (Minimize entries) should store/compare the address instead. |
 
 ## 5. Switching and moving
 
 | OLD | NEW | Notes |
 |---|---|---|
-| `mon->changeWorkspace(ws, internal, noMouseMove, noFocus)` | unchanged: `void changeWorkspace(const PHLWORKSPACE& pWorkspace, bool internal = false, bool noMouseMove = false, bool noFocus = false);` (`output/Monitor.hpp:274`) | The `WORKSPACEID` overload is gone; Hyprdrive only passes PHLWORKSPACE. |
+| `mon->changeWorkspace(ws, internal, noMouseMove, noFocus)` | unchanged: `void changeWorkspace(const PHLWORKSPACE& pWorkspace, bool internal = false, bool noMouseMove = false, bool noFocus = false);` (`output/Monitor.hpp:274`) | The `WORKSPACEID` overload is gone; HyprMosaic only passes PHLWORKSPACE. |
 | `::Config::Actions::changeWorkspace(std::to_string(id))` | unchanged (`config/shared/actions/ConfigActions.hpp:75-76`, overloads `(PHLWORKSPACE)` and `(const std::string&)`), string selector | |
-| move a workspace to a monitor | `state/WorkspacePlacementController.hpp` (accessor `State::workspacePlacementController()`; class `State::Workspace::CPlacementController` is declared in `state/workspace/PlacementController.hpp`): `State::workspacePlacementController()->moveWorkspaceToMonitor(PHLWORKSPACE, PHLMONITOR, bool noWarpCursor = false, bool carryFocus = true, bool replace = true) const;` also `swapActiveWorkspaces(PHLMONITOR, PHLMONITOR) const;` | Hyprland: config/supplementary/propRefresher/PropRefresher.cpp:135. Hyprdrive currently does not call it (no hits), listed because the area asked. |
+| move a workspace to a monitor | `state/WorkspacePlacementController.hpp` (accessor `State::workspacePlacementController()`; class `State::Workspace::CPlacementController` is declared in `state/workspace/PlacementController.hpp`): `State::workspacePlacementController()->moveWorkspaceToMonitor(PHLWORKSPACE, PHLMONITOR, bool noWarpCursor = false, bool carryFocus = true, bool replace = true) const;` also `swapActiveWorkspaces(PHLMONITOR, PHLMONITOR) const;` | Hyprland: config/supplementary/propRefresher/PropRefresher.cpp:135. HyprMosaic currently does not call it (no hits), listed because the area asked. |
 | `Config::workspaceRuleMgr()->getBoundMonitorForWS(std::string)` | unchanged string overload returns `PHLMONITOR`; new `std::optional<PHLMONITOR> getBoundMonitorForWS(const WorkspaceID&, eWorkspaceType, std::string_view address);` | OverviewWorkspaces.cpp:158: the code reads `Hyprdrive::Compat::id(BOUNDTO)` on a monitor (botched rewrite). It must be `BOUNDTO->m_id`. |
 
 ## 6. Workspace animation hook (silent runtime break, not a compile error)
@@ -153,7 +153,7 @@ binary, `Config::Actions::floatWindow(...)` and `CWindow::onX11ConfigureRequest(
 | `State::monitorState()->monitors()` / `->query().id(x)/.vec(p)/.relativeTo(m).inDirection(d).run()` | unchanged (`state/MonitorState.hpp`, `state/MonitorQuery.hpp`) | compiles today. |
 | `window->m_monitorMovedFrom = -1` (FullscreenDesktop.cpp:243) | `window->presentation().resetMonitorMovedFrom();` (`desktop/view/window/WindowPresentation.hpp:85`; setter `setMonitorMovedFrom(int)`) | field is now private in `CWindowPresentation`. |
 
-## 8. `g_pCompositor` members Hyprdrive uses
+## 8. `g_pCompositor` members HyprMosaic uses
 
 `rg 'g_pCompositor->'` over src/ finds exactly two members; both still exist in `Compositor.hpp`:
 
@@ -178,13 +178,13 @@ binary, `Config::Actions::floatWindow(...)` and `CWindow::onX11ConfigureRequest(
 
 - **Special workspace integer ids** (`newSpecialID`, negative `WORKSPACEID`): 0.57 identifies
   special workspaces only by address (`SWorkspaceSpecialID{}` + `"special:<name>"`). Closest:
-  `createSpecial(address, monitor)` + `query().address(address).run()`; Hyprdrive keeps negative
+  `createSpecial(address, monitor)` + `query().address(address).run()`; HyprMosaic keeps negative
   keys via `Compat::id`'s name hash, but any stored special id must round-trip through the address.
 - **Setting the display name without marking it renamed**: `m_name` and `m_wasRenamed` are
   private. `changeID` updates the name only for never-renamed workspaces; `rename()` always sets
   `m_wasRenamed` (so later `changeID`s stop renaming) and posts `renameworkspace`. Closest: the 1a
   snippet; the residual case (user renamed a desktop to its own number) ends up flagged renamed.
-- **Renaming a special workspace**: `rename()` returns early for SPECIAL. Hyprdrive does not need
+- **Renaming a special workspace**: `rename()` returns early for SPECIAL. HyprMosaic does not need
   it today; a different name means a new `createSpecial` address.
 - **Numbering a named/special workspace**: `changeID` only works on numbered workspaces. No
   conversion exists; create a numbered one and move windows.

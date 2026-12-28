@@ -2,6 +2,7 @@
 #include "Ime.hpp"
 
 #include "Config.hpp"
+#include "PluginPaths.hpp"
 #include "TextInputUtf8.hpp"
 
 #include <hyprland/src/Compositor.hpp>
@@ -25,13 +26,11 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
-#include <dlfcn.h>
 #include <fcntl.h>
 #include <format>
 #include <signal.h>
 #include <spawn.h>
 #include <sys/socket.h>
-#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <unistd.h>
 
@@ -41,8 +40,8 @@ namespace Hyprdrive::Ime {
     namespace {
         using clock = std::chrono::steady_clock;
 
-        constexpr const char* KEY       = "plugin:hyprdrive:general:input_method";
-        constexpr const char* NAMESPACE = "hyprdrive-ime";
+        constexpr const char* KEY       = "plugin:hyprmosaic:general:input_method";
+        constexpr const char* NAMESPACE = "hyprmosaic-ime";
         // A key handed to the input method with no word back from the helper
         // in this long: it is stuck, and the fields go back to the old keys.
         constexpr int PONG_MS = 1000;
@@ -136,18 +135,9 @@ namespace Hyprdrive::Ime {
         }
 
         std::string helperPath() {
-            if (const char* E = std::getenv("HYPRDRIVE_IME_HELPER"); E && *E)
+            if (const char* E = std::getenv("HYPRMOSAIC_IME_HELPER"); E && *E)
                 return access(E, X_OK) == 0 ? std::string{E} : std::string{};
-            Dl_info info{};
-            if (dladdr(reinterpret_cast<void*>(&helperPath), &info) == 0 || !info.dli_fname)
-                return {};
-            std::string so  = info.dli_fname;
-            const auto  CUT = so.rfind('/');
-            if (CUT == std::string::npos)
-                return {};
-            const std::string CAND = so.substr(0, CUT) + "/hyprdrive-ime";
-            struct stat       st {};
-            return stat(CAND.c_str(), &st) == 0 && S_ISREG(st.st_mode) && access(CAND.c_str(), X_OK) == 0 ? CAND : std::string{};
+            return PluginPaths::executable("hyprmosaic-ime");
         }
 
         void damageAll() {
@@ -206,7 +196,7 @@ namespace Hyprdrive::Ime {
                 return;
             giveFocusBack();
             send(std::format("close {}", g.serial));
-            Log::logger->log(Log::DEBUG, Log::logFnName(), "[hyprdrive] ime: close {} ({})", g.serial, why);
+            Log::logger->log(Log::DEBUG, Log::logFnName(), "[hyprmosaic] ime: close {} ({})", g.serial, why);
             g.open   = false;
             g.mapped = false;
             g.focus  = false;
@@ -241,7 +231,7 @@ namespace Hyprdrive::Ime {
                 g.pidfd = -1;
             }
             if (g.pid > 0)
-                Log::logger->log(died ? Log::WARN : Log::INFO, Log::logFnName(), "[hyprdrive] ime: helper {} stopped ({})", g.pid, why);
+                Log::logger->log(died ? Log::WARN : Log::INFO, Log::logFnName(), "[hyprmosaic] ime: helper {} stopped ({})", g.pid, why);
             g.pid     = -1;
             g.ready   = false;
             g.inBuf.clear();
@@ -254,7 +244,7 @@ namespace Hyprdrive::Ime {
                 g.deaths.push_back(NOW);
                 if (sc<int>(g.deaths.size()) >= FAIL_LIMIT) {
                     g.gaveUp = true;
-                    Log::logger->log(Log::ERR, Log::logFnName(), "[hyprdrive] ime: the helper died {} times in a minute; input methods in Hyprdrive's fields are off until general:input_method is "
+                    Log::logger->log(Log::ERR, Log::logFnName(), "[hyprmosaic] ime: the helper died {} times in a minute; input methods in HyprMosaic's fields are off until general:input_method is "
                                                "turned off and on",
                                      FAIL_LIMIT);
                 }
@@ -300,8 +290,8 @@ namespace Hyprdrive::Ime {
             const std::string HELPER = helperPath();
             if (HELPER.empty()) {
                 if (!g.noHelper)
-                    Log::logger->log(Log::WARN, "[hyprdrive] ime: hyprdrive-ime is not installed beside the plugin (make install puts it there); input methods are not used "
-                                                "in Hyprdrive's fields");
+                    Log::logger->log(Log::WARN, "[hyprmosaic] ime: hyprmosaic-ime is not installed beside the plugin (make install puts it there); input methods are not used "
+                                                "in HyprMosaic's fields");
                 g.noHelper = true;
                 return false;
             }
@@ -342,7 +332,7 @@ namespace Hyprdrive::Ime {
             close(sv[1]);
             if (RC != 0) {
                 close(sv[0]);
-                Log::logger->log(Log::ERR, Log::logFnName(), "[hyprdrive] ime: could not start {}: {}", HELPER, std::strerror(RC));
+                Log::logger->log(Log::ERR, Log::logFnName(), "[hyprmosaic] ime: could not start {}: {}", HELPER, std::strerror(RC));
                 return false;
             }
             fcntl(sv[0], F_SETFL, fcntl(sv[0], F_GETFL) | O_NONBLOCK);
@@ -351,7 +341,7 @@ namespace Hyprdrive::Ime {
             g.pidfd  = sc<int>(syscall(SYS_pidfd_open, pid, 0));
             g.ready  = false;
             g.source = wl_event_loop_add_fd(g_pCompositor->m_wlEventLoop, g.fd, WL_EVENT_READABLE | WL_EVENT_HANGUP | WL_EVENT_ERROR, onReadable, nullptr);
-            Log::logger->log(Log::INFO, Log::logFnName(), "[hyprdrive] ime: started {} (pid {})", HELPER, pid);
+            Log::logger->log(Log::INFO, Log::logFnName(), "[hyprmosaic] ime: started {} (pid {})", HELPER, pid);
             return true;
         }
 
@@ -366,7 +356,7 @@ namespace Hyprdrive::Ime {
             g.prevFocus       = Desktop::focusState()->surface();
             g.prevFocusWasSet = !!g.prevFocus;
             send(std::format("open {} {} {} {} {}", g.serial, C.monitor.empty() ? std::string{"-"} : C.monitor, C.x, C.y, std::max(1, C.h)));
-            Log::logger->log(Log::DEBUG, Log::logFnName(), "[hyprdrive] ime: open {} for {} at {} {},{} h {}", g.serial, fieldName(field), C.monitor, C.x, C.y, C.h);
+            Log::logger->log(Log::DEBUG, Log::logFnName(), "[hyprmosaic] ime: open {} for {} at {} {},{} h {}", g.serial, fieldName(field), C.monitor, C.x, C.y, C.h);
         }
 
         void sendMove(const SCaret& C) {
@@ -381,7 +371,7 @@ namespace Hyprdrive::Ime {
         int onTimer(void*) {
             reconcile();
             if (g.pingOut && clock::now() - g.pingAt > std::chrono::milliseconds(PONG_MS)) {
-                Log::logger->log(Log::ERR, Log::logFnName(), "[hyprdrive] ime: no answer from the helper in {} ms; back to the fields' own keys", PONG_MS);
+                Log::logger->log(Log::ERR, Log::logFnName(), "[hyprmosaic] ime: no answer from the helper in {} ms; back to the fields' own keys", PONG_MS);
                 stopProcess("unresponsive", true);
             }
             if (g.timer && (g.pid > 0 || g.open))
@@ -484,7 +474,7 @@ namespace Hyprdrive::Ime {
                 g.focus = tail == "1";
                 if (!g.focus)
                     setPreedit("");
-                Log::logger->log(Log::DEBUG, Log::logFnName(), "[hyprdrive] ime: focus {} ({})", g.focus ? 1 : 0, fieldName(g.field));
+                Log::logger->log(Log::DEBUG, Log::logFnName(), "[hyprmosaic] ime: focus {} ({})", g.focus ? 1 : 0, fieldName(g.field));
             } else if (WHAT == "preedit") {
                 // "<begin> <end> <text>"
                 const auto A = tail.find(' ');
@@ -591,7 +581,7 @@ namespace Hyprdrive::Ime {
             Desktop::focusState()->rawSurfaceFocus(SURF);
             if (NOW && g_pXWaylandManager)
                 g_pXWaylandManager->activateSurface(NOW, true);
-            Log::logger->log(Log::DEBUG, Log::logFnName(), "[hyprdrive] ime: took the keyboard back ({})", holdsKeyboard() ? "ok" : "refused");
+            Log::logger->log(Log::DEBUG, Log::logFnName(), "[hyprmosaic] ime: took the keyboard back ({})", holdsKeyboard() ? "ok" : "refused");
         }
         if (g.field != want) {
             // Another field: the same surface, moved, its composition dropped.
@@ -691,7 +681,7 @@ namespace Hyprdrive::Ime {
             g.surface = SURF;
             if (const auto PREV = g.prevFocus.lock(); PREV && g_pXWaylandManager)
                 g_pXWaylandManager->activateSurface(PREV, true);
-            Log::logger->log(Log::DEBUG, Log::logFnName(), "[hyprdrive] ime: mapped, keyboard {}", holdsKeyboard() ? "ours" : "elsewhere");
+            Log::logger->log(Log::DEBUG, Log::logFnName(), "[hyprmosaic] ime: mapped, keyboard {}", holdsKeyboard() ? "ours" : "elsewhere");
         });
         g_layerClosed = Event::bus()->m_events.layer.closed.listen([](PHLLS ls) {
             if (!ls || ls->m_namespace != NAMESPACE || !ls->wlSurface())
@@ -727,7 +717,7 @@ namespace Hyprdrive::Ime {
 
     std::string report() {
         const auto SURF = g.surface.lock();
-        std::string out = std::format("hyprdrive ime: setting={} registered={} helper={} pid={} ready={} open={} serial={} mapped={} focus={} routing={} holds={} field={} "
+        std::string out = std::format("hyprmosaic ime: setting={} registered={} helper={} pid={} ready={} open={} serial={} mapped={} focus={} routing={} holds={} field={} "
                                       "want={} preedit=\"{}\" preeditField={} caret={}:{},{},{} gaveUp={} deaths={} failedThisField={} replayed={} commits={} passed={} "
                                       "ping={}/{} surface={}",
                                       settingOn() ? 1 : 0, imeRegistered() ? 1 : 0, helperPath().empty() ? "none" : "yes", g.pid, g.ready ? 1 : 0, g.open ? 1 : 0, g.serial,

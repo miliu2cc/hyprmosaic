@@ -14,7 +14,7 @@ file (no per-file `#define` needed; a per-file one still works for headers HyprC
 `MonitorFrameScheduler.hpp`, `DataDevice.hpp`).
 
 ### `Hyprdrive::Compat` (existing)
-- `WORKSPACEID id(ws)` (`CHLWorkspace*`, `PHLWORKSPACE`, `PHLWORKSPACEREF`): Hyprdrive's integer workspace key (number; special = name hash < -100).
+- `WORKSPACEID id(ws)` (`CHLWorkspace*`, `PHLWORKSPACE`, `PHLWORKSPACEREF`): HyprMosaic's integer workspace key (number; special = name hash < -100).
 - `bool isSpecial(ws)`: special workspace test (template now constrained to pointer-likes).
 - `bool pinned(const PHLWINDOW&)`, `bool urgent(const PHLWINDOW&)`: 0.56 `m_pinned` / `m_isUrgent` reads.
 
@@ -23,8 +23,8 @@ file (no per-file `#define` needed; a per-file one still works for headers HyprC
 - `void postEvent(std::string event, std::string data)`: replaces `g_pEventManager->postEvent(SHyprIPCEvent{event, data})`, no-op without socket2.
 - `void setBeingAnimated(Hyprutils::Animation::CBaseAnimatedVariable* var, bool animated)`: replaces `av->m_bIsBeingAnimated = b` (`setBeingAnimated(w->positionAnimation().get(), true)`).
 - `using TOwnDispatcher = std::function<SDispatchResult(std::string)>;`
-- `std::unordered_map<std::string, TOwnDispatcher>& ownDispatchers()`: Hyprdrive's name -> dispatcher table. **`Config::registerDispatcher` (ConfigDispatch.cpp) must insert both full names** (`hyprdrive:<name>` and the legacy spelling, same wrappers it passes to `addDispatcherV2`).
-- `std::optional<SDispatchResult> dispatchOwn(const std::string& name, std::string arg)`: replaces `g_pKeybindManager->m_dispatchers.find(name)` for Hyprdrive names (`dispatchNamed`, HotCorner, MosaicGestures); nullopt = not ours.
+- `std::unordered_map<std::string, TOwnDispatcher>& ownDispatchers()`: HyprMosaic's name -> dispatcher table. **`Config::registerDispatcher` (ConfigDispatch.cpp) must insert both full names** (`hyprmosaic:<name>` and the legacy spelling, same wrappers it passes to `addDispatcherV2`).
+- `std::optional<SDispatchResult> dispatchOwn(const std::string& name, std::string arg)`: replaces `g_pKeybindManager->m_dispatchers.find(name)` for HyprMosaic names (`dispatchNamed`, HotCorner, MosaicGestures); nullopt = not ours.
 - `std::optional<std::string> dispatchLua(const std::string& luaExpr)`: fallback for Hyprland built-ins: `dispatchLua("hl.dsp.window.close()")` runs `return hl.dispatch(<expr>)`; nullopt off a Lua config.
 - `bool hookInvokeBind()`: hooks `CKeybindManager::invokeBind` (via FunctionHooks). **Must be called once from plugin init (main.cpp)**, otherwise `currentBind()` is always null.
 - `Keybinds::PBind currentBind()`: the bind running now (0.56 `g_pKeybindManager->m_currentKeybind`); `currentBind()->keyNames()` for the key, nullptr outside a bind.

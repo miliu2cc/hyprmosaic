@@ -41,7 +41,7 @@ bool refusesScratchpad(const PHLWINDOW& window, const PHLWORKSPACE& workspace) {
         return false;
     if (!neverMovesToScratchpad(AppSearch::idForClass(Hyprdrive::AppIdentity::groupKey(window))))
         return false;
-    Log::logger->log(Log::INFO, Log::logFnName(), "[hyprdrive] {} is never moved to a scratchpad (Get Info): the move to {} is refused", window->metadata().appID(), workspace->displayName());
+    Log::logger->log(Log::INFO, Log::logFnName(), "[hyprmosaic] {} is never moved to a scratchpad (Get Info): the move to {} is refused", window->metadata().appID(), workspace->displayName());
     return true;
 }
 
@@ -52,7 +52,7 @@ void initScratchpadGuard() {
     if (g_moveHook && !g_moveHook->hook())
         g_moveHook = nullptr;
     if (!g_moveHook)
-        Log::logger->log(Log::WARN, Log::logFnName(), "[hyprdrive] CGlobalWindowController::moveWindowToWorkspace not hooked: Never Move to Scratchpad covers the dispatchers only");
+        Log::logger->log(Log::WARN, Log::logFnName(), "[hyprmosaic] CGlobalWindowController::moveWindowToWorkspace not hooked: Never Move to Scratchpad covers the dispatchers only");
 }
 
 }

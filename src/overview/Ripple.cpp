@@ -112,7 +112,7 @@ void main() {
             auto s = makeShared<CShader>();
             if (!s->createProgram(VERT, FRAG, true, true)) {
                 g_shaderFailed = true;
-                Log::logger->log(Log::ERR, "[hyprdrive] ripple shader failed to build; the hot corner has no ripple");
+                Log::logger->log(Log::ERR, "[hyprmosaic] ripple shader failed to build; the hot corner has no ripple");
                 return nullptr;
             }
             g_locMode   = glGetUniformLocation(s->program(), "uMode");
@@ -208,7 +208,7 @@ void main() {
 
                 // The ripple's own copy of the frame, the output's size.
                 if (!g_copy)
-                    g_copy = g_pHyprRenderer->createFB("hyprdrive-ripple");
+                    g_copy = g_pHyprRenderer->createFB("hyprmosaic-ripple");
                 if (!g_copy)
                     return {};
                 if (!g_copy->isAllocated() || g_copy->m_size != RES) {

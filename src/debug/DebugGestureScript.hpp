@@ -1,6 +1,6 @@
 #pragma once
 
-// SYNTHETIC TRACKPAD GESTURES, the pure half: `hyprdrive:debug gesture <script>`
+// SYNTHETIC TRACKPAD GESTURES, the pure half: `hyprmosaic:debug gesture <script>`
 // parsed into the exact event sequence a touchpad would produce. No Hyprland
 // headers, so tests/unit/debug_gesture_test.cpp checks every expansion on the host;
 // DebugGesture.cpp plays the steps into the compositor.

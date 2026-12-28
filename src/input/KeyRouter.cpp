@@ -4,23 +4,6 @@
 #include <set>
 using namespace PluginDetail;
 
-// Double-tap SHIFT in the search field launches a NEW instance of the selected
-// app. Same argument as tap-SUPER above: a bind on SHIFT_L cannot tell a tap
-// from the SHIFT that is holding down a capital letter, and this is a field the
-// user types capitals into. A tap is a press and release with no other real key
-// between them, so typing "Zen" cancels on the 'z' and never reaches here.
-static constexpr uint32_t EVDEV_KEY_LEFTSHIFT  = 42;
-static constexpr uint32_t EVDEV_KEY_RIGHTSHIFT = 54;
-// Ctrl x2 (set the browsed AI agent as Omarchy's default) is the same gesture
-// with the same timing -- a tap is a tap -- so it shares both constants below.
-static constexpr uint32_t EVDEV_KEY_LEFTCTRL   = 29;
-static constexpr uint32_t EVDEV_KEY_RIGHTCTRL  = 97;
-// A tap must RELEASE within this, or it was a hold.
-static constexpr uint32_t TAP_SHIFT_HOLD_MS = 250;
-// ...and the second tap must land within this of the first, or it is the start
-// of a new pair rather than the end of one.
-static constexpr uint32_t TAP_SHIFT_GAP_MS = 450;
-
 // Only a real key cancels the tap. Modifier and lock keycodes must be ignored:
 // this compositor emits a synthetic CAPSLOCK (58) press/release pair around
 // every key event, which would otherwise cancel every tap before it completed.
@@ -90,7 +73,7 @@ static void imeReplayKey(uint32_t keycode, bool pressed, uint32_t timeMs) {
         g_imeReplayPressed.erase(keycode);
 }
 
-// Which of Hyprdrive's fields takes typed text now: the hook's own order.
+// Which of HyprMosaic's fields takes typed text now: the hook's own order.
 static Hyprdrive::Ime::EField imeField() {
     using Hyprdrive::Ime::EField;
     if (Hyprdrive::Dock::menuWantsKeyboard()) {
@@ -157,24 +140,10 @@ static void routeRawKey(IKeyboard::SKeyEvent event, Event::SCallbackInfo& info) 
             return;
         }
 
-        // A REAL KEY BREAKS EVERY TAP IN FLIGHT -- and it has to be recorded
-        // HERE, above every consume path, not after them.
-        //
-        // The same bookkeeping lives further down inside the !ISSUPER branch,
-        // where it only ever ran for keys that fell all the way through. A chord
-        // whose letter one of the branches below swallowed returned first, so
-        // the SUPER tap candidate was still standing when SUPER came back up and
-        // the release was read as a tap: SUPER+W closed the window and then
-        // toggled the overview shut on the way out (user, 2026-09-23). Every
-        // Super chord over an open overview had it; W is just the first one
-        // bound to something.
-        if (PRESSED && !isModifierKeycode(event.keycode)) {
+        // Cancel before any handler consumes the press. Otherwise a Super
+        // chord could also toggle the overview when Super is released.
+        if (PRESSED && !isModifierKeycode(event.keycode))
             g_tapSuperCandidate = false;
-            g_tapShiftCandidate = false;
-            g_tapShiftLastTapMs = 0;
-            g_tapCtrlCandidate  = false;
-            g_tapCtrlLastTapMs  = 0;
-        }
 
         // INPUT-METHOD MODE: a plain key is the input method's; what it does
         // not take comes back through imeReplayKey (see there).
@@ -188,8 +157,24 @@ static void routeRawKey(IKeyboard::SKeyEvent event, Event::SCallbackInfo& info) 
         // The overview's strip lifts the desktop under the pointer while Super
         // is held; Super+Shift+Left/Right moves the desktop shown -- in the
         // overview only (outside it the chord stays Omarchy's window swap).
+        const bool SUPER = g_heldGuardKeys.contains(EVDEV_KEY_LEFTMETA) || g_heldGuardKeys.contains(EVDEV_KEY_RIGHTMETA);
         if (ISSUPER)
-            overviewSuperChanged();
+            overviewSuperChanged(SUPER);
+        // Resolve displayed jump keys before the overview's close chord and
+        // before Hyprland can dispatch a borrowed desktop shortcut.
+        if (PRESSED && !ISSUPER && !S.query.text.empty() && g_pInputManager && overviewAcceptsSearch()) {
+            const auto MODS = g_pInputManager->getModsFromAllKBs() & ~(HL_MODIFIER_CAPS | HL_MODIFIER_MOD2);
+            if ((SUPER || bool(MODS & HL_MODIFIER_META)) && !(MODS & ~HL_MODIFIER_META)) {
+                const auto ACTIVE = activeScrollOverview();
+                if (auto* overview = dynamic_cast<COverview*>(ACTIVE.get()); overview && overview->jumpToSearchWindow(event)) {
+                    stopSearchRepeat();
+                    g_takenPress = {event.timeMs, event.keycode};
+                    g_consumedPresses.insert(event.keycode);
+                    info.cancelled = true;
+                    return;
+                }
+            }
+        }
         if (PRESSED && (event.keycode == 105 || event.keycode == 106) && g_pInputManager &&
             (g_pInputManager->getModsFromAllKBs() & ~(HL_MODIFIER_CAPS | HL_MODIFIER_MOD2)) == (HL_MODIFIER_META | HL_MODIFIER_SHIFT) &&
             overviewMoveShownDesktop(event.keycode == 106 ? 1 : -1)) {
@@ -303,7 +288,7 @@ static void routeRawKey(IKeyboard::SKeyEvent event, Event::SCallbackInfo& info) 
 
                 // Overview owns the keyboard: a key that is not search input
                 // still must not reach the window or a layer-shell bar.
-                // Arrows/Tab/Return are left for COverview::onKeyboardKey.
+                // Arrows and Return are left for COverview::onKeyboardKey.
                 // PRINT and the XF86 keys are the exception: they are desktop
                 // keys, not query keys, and Omarchy's binds must still see them.
                 // So is a CHORD (Super/Ctrl/Alt held) the overview did not take
@@ -312,7 +297,7 @@ static void routeRawKey(IKeyboard::SKeyEvent event, Event::SCallbackInfo& info) 
                 // chord binds are borrowed into the submap for exactly this
                 // (O5/B19: SUPER+TAB, SUPER+H, a SUPER+S scratchpad were dead).
                 if (overviewAcceptsSearch() && g_heldGuardKeys.empty() && !isModifierKeycode(event.keycode) && !isGlobalPassthroughKeycode(event.keycode) &&
-                    event.keycode != 15 && event.keycode != 28 && event.keycode != 96 &&
+                    event.keycode != 28 && event.keycode != 96 &&
                     event.keycode != 103 && event.keycode != 105 && event.keycode != 106 &&
                     event.keycode != 108) {
                     g_consumedPresses.insert(event.keycode);
@@ -328,57 +313,8 @@ static void routeRawKey(IKeyboard::SKeyEvent event, Event::SCallbackInfo& info) 
             }
         }
 
-        // DOUBLE-TAP SHIFT -> new instance of the selected app. overviewHandleShiftTap
-        // was written but never wired to a caller, so the gesture had no way to
-        // fire; the timing half of it belongs here, where tap and hold are still
-        // distinguishable.
-        if (event.keycode == EVDEV_KEY_LEFTSHIFT || event.keycode == EVDEV_KEY_RIGHTSHIFT) {
-            if (PRESSED) {
-                g_tapShiftCandidate = true;
-                g_tapShiftPressedAt = event.timeMs;
-            } else if (g_tapShiftCandidate) {
-                g_tapShiftCandidate  = false;
-                const bool WASTAP    = event.timeMs - g_tapShiftPressedAt <= TAP_SHIFT_HOLD_MS;
-                const bool PAIRED    = WASTAP && g_tapShiftLastTapMs != 0 && event.timeMs - g_tapShiftLastTapMs <= TAP_SHIFT_GAP_MS;
-                g_tapShiftLastTapMs  = PAIRED || !WASTAP ? 0 : event.timeMs;
-                if (PAIRED && overviewAcceptsSearch() && overviewHandleShiftTap(S)) {
-                    info.cancelled = true;
-                    return;
-                }
-            }
-        }
-
-        // DOUBLE-TAP CTRL -> the browsed AI agent becomes Omarchy's default. The
-        // Shift pair's timing and its cancel rule (a real key between the taps
-        // breaks it), so Ctrl+Backspace and every other chord stay chords.
-        if (event.keycode == EVDEV_KEY_LEFTCTRL || event.keycode == EVDEV_KEY_RIGHTCTRL) {
-            if (PRESSED) {
-                g_tapCtrlCandidate = true;
-                g_tapCtrlPressedAt = event.timeMs;
-            } else if (g_tapCtrlCandidate) {
-                g_tapCtrlCandidate = false;
-                const bool WASTAP  = event.timeMs - g_tapCtrlPressedAt <= TAP_SHIFT_HOLD_MS;
-                const bool PAIRED  = WASTAP && g_tapCtrlLastTapMs != 0 && event.timeMs - g_tapCtrlLastTapMs <= TAP_SHIFT_GAP_MS;
-                g_tapCtrlLastTapMs = PAIRED || !WASTAP ? 0 : event.timeMs;
-                if (PAIRED && overviewAcceptsSearch() && overviewHandleCtrlTap(S)) {
-                    info.cancelled = true;
-                    return;
-                }
-            }
-        }
-
-        if (!ISSUPER) {
-            if (PRESSED && !isModifierKeycode(event.keycode)) {
-                g_tapSuperCandidate = false; // SUPER is being held as a modifier
-                // ...and so is SHIFT. A real key also breaks a pair in flight,
-                // so tap, type, tap is not a double tap.
-                g_tapShiftCandidate = false;
-                g_tapShiftLastTapMs = 0;
-                g_tapCtrlCandidate  = false;
-                g_tapCtrlLastTapMs  = 0;
-            }
+        if (!ISSUPER)
             return;
-        }
 
         // The infinite canvas's Super gesture (Mosaic.hpp): armed on the press,
         // over on the release -- zoomed out, the release zooms back in.

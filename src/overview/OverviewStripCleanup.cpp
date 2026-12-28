@@ -90,7 +90,7 @@ size_t COverview::stripRemovableEmpties() const {
 }
 
 bool COverview::stripCleanupTakesShown() {
-    return Hyprdrive::Config::getValue<bool>("plugin:hyprdrive:strip_cleanup_takes_current");
+    return Hyprdrive::Config::getValue<bool>("plugin:hyprmosaic:strip_cleanup_takes_current");
 }
 
 // The row's desktops as the strip's cells have them; `index`: the image each
@@ -115,7 +115,7 @@ std::vector<SC::SDesk> COverview::stripCleanupDesks(const PHLMONITOR& MON, std::
 bool COverview::stripCleanupWanted(PHLMONITOR monitor, const CBox& plate) {
     stripClean.plate = plate;
     SC::SWhen w;
-    w.enabled = Hyprdrive::Config::getValue<bool>("plugin:hyprdrive:strip_cleanup_button");
+    w.enabled = Hyprdrive::Config::getValue<bool>("plugin:hyprmosaic:strip_cleanup_button");
     w.super   = g_pInputManager && (g_pInputManager->getModsFromAllKBs() & HL_MODIFIER_META);
     const bool ONMON = monitor && isOverviewPointerOnMonitor(monitor);
     w.onStrip        = ONMON && !plate.empty() && plate.containsPoint(lastMousePosLocal);
@@ -211,13 +211,26 @@ void COverview::renderStripCleanup(PHLMONITOR monitor, float renderScale, float 
     // few px a hovered row's content lifts to the right.
     const float W   = std::round(2.F * D::MENU_PAD_X * SCALE + GLYPHCOLW + LW + 4.F * SCALE);
     const float GAP = OverviewRender::LABEL_PILL_GAP * SCALE * overviewUiL(monitor); // the strip label's gap to the plate (UiScale.hpp)
-    const float Y   = std::round(sc<float>(PLATE.y + PLATE.height) + GAP);
+    float Y = std::round(sc<float>(PLATE.y + PLATE.height) + GAP);
 
     // ACROSS: after the pointer while it is on the strip (held while it is on
     // the button, so the button never runs from it), on the strip cells' glide.
     const float EDGE = std::round(D::MENU_EDGE_MARGIN * SCALE);
-    const float LO   = std::max(sc<float>(PLATE.x), EDGE);
-    const float HI   = std::min(sc<float>(PLATE.x + PLATE.width), sc<float>(monitor->m_size.x * SCALE) - EDGE);
+    float LO = std::max(sc<float>(PLATE.x), EDGE);
+    float HI = std::min(sc<float>(PLATE.x + PLATE.width), sc<float>(monitor->m_size.x * SCALE) - EDGE);
+    const auto& PUB = searchLayoutHere();
+    const bool SPATIAL = Hyprdrive::Config::getSpatialOverview();
+    if (SPATIAL && !PUB.pill.empty()) {
+        // In spatial mode the field already occupies the row below the
+        // thumbnails. Dock the action next to the field on wide outputs.
+        const float SIDE = sc<float>(PUB.pill.x + PUB.pill.w) + GAP;
+        if (SIDE + W + EDGE <= monitor->m_size.x * SCALE) {
+            LO = SIDE;
+            HI = SIDE + W;
+            Y = std::round(sc<float>(PUB.pill.middle().y) - ROWH * .5F);
+        } else
+            Y = std::round(sc<float>(PUB.pill.y + PUB.pill.h) + GAP);
+    }
     const bool  ONMON = isOverviewPointerOnMonitor(monitor);
     const bool  ONBTN = ONMON && !S.box.empty() && S.box.containsPoint(lastMousePosLocal);
     const float XWANT = sc<float>(SC::placeX(lastMousePosLocal.x, W, LO, HI));
@@ -242,8 +255,7 @@ void COverview::renderStripCleanup(PHLMONITOR monitor, float renderScale, float 
     // the label's gap below it -- never more than the button's own height and
     // its two gaps (bounded: a layout that does not move its tiles cannot run
     // it away).
-    const auto& PUB = searchLayoutHere();
-    if (WANT && PUB.cardScale > 0.01F) {
+    if (!SPATIAL && WANT && PUB.cardScale > 0.01F) {
         const float              SHIFTR = gridNudge ? gridNudge->value() * PUB.cardScale : 0.F;
         std::vector<SC::SBox>    under;
         const CBox               MON{0, 0, monitor->m_size.x * SCALE, monitor->m_size.y * SCALE};

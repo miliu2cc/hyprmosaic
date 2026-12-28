@@ -34,7 +34,7 @@ namespace OverviewDetail {
     PHLWORKSPACE overviewShownSpecialOn(const PHLMONITOR& monitor);
 }
 static void hideScratchpadsForOverviewToggle() {
-    static auto& ON = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:general:scratchpad_close_with_overview");
+    static auto& ON = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:general:scratchpad_close_with_overview");
     if (*ON == 0)
         return;
     for (const auto& M : State::monitorState()->monitors()) {
@@ -249,16 +249,16 @@ SDispatchResult onOverviewDispatcher(std::string arg) {
     // the CLOSE actions too: a toggle-off with a query typed drops the filter
     // first, so the windows it was hiding are back in the grid for the close
     // animation instead of popping in after it.
-    // Tab is a step INSIDE the session: it must not reset it (it runs first).
-    if (splitOverviewArg(arg).first == "tab") {
+    // The explicit cross-monitor dispatcher keeps the current search session.
+    const auto [ACTION, TARGET] = splitOverviewArg(arg);
+    if (ACTION == "tab") {
         if (const auto ACTIVE = activeScrollOverview())
             if (auto* S = dynamic_cast<COverview*>(ACTIVE.get()))
                 S->tabAcrossMonitors();
         return {};
     }
     resetSearchSession();
-    const auto [ACTION, TARGET] = splitOverviewArg(arg);
-    const auto ACTIVE           = activeScrollOverview();
+    const auto ACTIVE = activeScrollOverview();
 
     if (ACTIVE && ACTIVE->m_isSwiping)
         return {.success = false, .error = "already swiping"};
@@ -266,14 +266,6 @@ SDispatchResult onOverviewDispatcher(std::string arg) {
     if (ACTION == "select") {
         if (ACTIVE)
             ACTIVE->selectHoveredWorkspace();
-        return {};
-    }
-
-    // The overview's Tab step, for a keybind -- and for tests that must not
-    // type into the user's session (2026-09-27).
-    if (ACTION == "tab") {
-        if (auto* S = ACTIVE ? dynamic_cast<COverview*>(ACTIVE.get()) : nullptr)
-            S->tabAcrossMonitors();
         return {};
     }
 

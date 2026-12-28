@@ -194,7 +194,7 @@ namespace OvInternal {
     Vector2D               overviewGridWindowSize(const PHLWINDOW& window);
 
     // --- order ----------------------------------------------------------------
-    // THE TILE ORDER (plugin:hyprdrive:overview_tile_order, GridSolve.hpp),
+    // THE TILE ORDER (plugin:hyprmosaic:overview_tile_order, GridSolve.hpp),
     // taken ONCE per overview session: what every window's place in the focus
     // history and its centre on its desktop were as the overview opened.
     // COverview's constructor takes it for the first overview of a session,

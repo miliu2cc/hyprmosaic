@@ -16,8 +16,8 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin eas
 rig_start --env "XDG_STATE_HOME=/tmp/hl-$HL_NAME/state"
-SU mkdir -p "/tmp/hl-$HL_NAME/state/hyprdrive"
-for f in fullscreen-apps empty-desktop-apps; do SU sh -c "echo kitty > /tmp/hl-$HL_NAME/state/hyprdrive/$f"; done
+SU mkdir -p "/tmp/hl-$HL_NAME/state/hyprmosaic"
+for f in fullscreen-apps empty-desktop-apps; do SU sh -c "echo kitty > /tmp/hl-$HL_NAME/state/hyprmosaic/$f"; done
 go 1
 
 sp() { J monitors | jq -r '.[0].specialWorkspace.name'; }

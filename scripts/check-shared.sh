@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check-shared.sh [OTHER_TREE] -- the files both Hyprdrive trees (native and
+# check-shared.sh [OTHER_TREE] -- the files both HyprMosaic trees (native and
 # Omarchy) must carry byte for byte, compared by sha256.
 #
 # The list is scripts/shared-files.txt: one path per line, relative to the tree
@@ -7,18 +7,18 @@
 # list itself and this script are on it, so the two trees also agree on what is
 # shared. A symlink is compared by its target, not followed.
 #
-# OTHER_TREE is the argument, else $HYPRDRIVE_SIBLING_TREE. With neither, or
+# OTHER_TREE is the argument, else $HYPRMOSAIC_SIBLING_TREE. With neither, or
 # when that tree is not there or does not carry scripts/shared-files.txt yet,
 # the check prints SKIP and passes: a lone checkout has nothing to compare.
 # Exit 1 when a listed file differs or exists on one side only.
 set -u
 cd "$(dirname "$0")/.."
 HERE=$PWD
-OTHER=${1:-${HYPRDRIVE_SIBLING_TREE:-}}
+OTHER=${1:-${HYPRMOSAIC_SIBLING_TREE:-}}
 LIST=scripts/shared-files.txt
 
 if [ -z "$OTHER" ]; then
-    echo "check-shared: SKIP -- no sibling tree given (argument or HYPRDRIVE_SIBLING_TREE)"
+    echo "check-shared: SKIP -- no sibling tree given (argument or HYPRMOSAIC_SIBLING_TREE)"
     exit 0
 fi
 if [ ! -d "$OTHER" ]; then

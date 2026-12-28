@@ -1,5 +1,5 @@
 // COverview: the search render step (renderSearch: ANIMATE -> LAYOUT -> PUBLISH ->
-// DRAW) and the search's key taps (Space, Shift x2, Ctrl x2, menu back).
+// DRAW), Space for Quick Look and menu navigation.
 // Cut from OverviewSearchView.cpp by pure code motion; the layout, the draw and
 // the debug report it calls are in search/SearchView.cpp.
 #include "OverviewParts.hpp"
@@ -125,7 +125,20 @@ void COverview::renderSearch(PHLMONITOR monitor, float renderScale) {
     if (std::abs(resultsBand->goal() - TARGET) > 0.5F)
         *resultsBand = TARGET;
 
-    const float WIDTH_TARGET = Search::widthTarget(FRAME, monitor);
+    const bool  SPATIAL = Hyprdrive::Config::getSpatialOverview();
+    const auto& SCENE = searchLayoutHere().scene;
+    const float ROOM = sc<float>(SCENE.contentBottom - SCENE.contentTop);
+    const float PREVIEW_TARGET = SPATIAL && GRID_TILES ? ROOM * 0.52F : 0.F;
+    if (std::abs(previewHeight->goal() - PREVIEW_TARGET) > 0.5F)
+        *previewHeight = PREVIEW_TARGET;
+
+    float WIDTH_TARGET = Search::widthTarget(FRAME, monitor);
+    if (SPATIAL) {
+        if (GRID_TILES)
+            WIDTH_TARGET = overviewResultsSpanW(monitor);
+        else if (WIDTH_TARGET < 1.F)
+            WIDTH_TARGET = overviewPillTargetWL(true) * overviewUiT(monitor);
+    }
     // Grow from the pill, not from 0: a 0→span ease spends its first frames
     // on an invisible sliver, then pops. Warp onto the pill width once.
     if (WIDTH_TARGET > 50.F && resultsWidth->value() < 50.F)
@@ -133,7 +146,7 @@ void COverview::renderSearch(PHLMONITOR monitor, float renderScale) {
     if (std::abs(resultsWidth->goal() - WIDTH_TARGET) > 0.5F)
         *resultsWidth = WIDTH_TARGET;
 
-    if (const float DOCKGOAL = Search::dockGoal(FRAME); std::abs(searchDock->goal() - DOCKGOAL) > 0.01F)
+    if (const float DOCKGOAL = SPATIAL ? 0.F : Search::dockGoal(FRAME); std::abs(searchDock->goal() - DOCKGOAL) > 0.01F)
         *searchDock = DOCKGOAL;
 
     // The strip ran first this frame and said how far its label needs the pill
@@ -174,8 +187,9 @@ void COverview::renderSearch(PHLMONITOR monitor, float renderScale) {
         .renderScale = renderScale,
         .layout      = this->layout,
         .fade        = FADE,
-        .dock        = searchDock->value(),
-        .nudge       = pillNudge->value(),
+        .topL        = SPATIAL ? sc<float>(SCENE.fieldTop) : 0.F,
+        .dock        = SPATIAL ? 0.F : searchDock->value(),
+        .nudge       = SPATIAL ? 0.F : pillNudge->value(),
         .band        = resultsBand->value(),
         .width       = resultsWidth->value(),
         .colW        = {COL_TGT.col[0], COL_TGT.col[1], COL_TGT.col[2]},
@@ -190,6 +204,13 @@ void COverview::renderSearch(PHLMONITOR monitor, float renderScale) {
     };
 
     SSearchLayout LAYOUT = layoutSearch(IN, RESULTS, SECTIONS);
+    if (SPATIAL) {
+        const auto PANEL = Hyprdrive::Spatial::searchPanel(SCENE, MONWL, std::min(IN.width, overviewResultsSpanW(monitor)),
+            IN.band - 2.F * OVERVIEW_RESULT_PANELGAPL * UI.layout, previewHeight->value(), 26.F * UI.layout);
+        LAYOUT.containerBox = PANEL.bounds.copy().scale(monitor->m_scale).round();
+        if (GRID_TILES)
+            LAYOUT.windowRegion = PANEL.windows.copy().scale(monitor->m_scale).round();
+    }
 
     // ---- PUBLISH: the one assignment the rest of the overview can see.
     //
@@ -300,29 +321,6 @@ bool overviewHandleSearchSpace(Search::CSession& S) {
     return true;
 }
 
-bool overviewHandleShiftTap(Search::CSession& S) {
-    if (S.query.text.empty())
-        return false;
-
-    const auto RESULTS = overviewSearchRows(S);
-    int        idx     = S.nav.selection;
-    // The highlighted row left the list before a frame showed it gone: the
-    // row at its index now is not what this means (SearchRows.hpp).
-    if (idx >= 0 && overviewLiveSelection(S) < 0)
-        return false;
-    if (idx < 0 || idx >= sc<int>(RESULTS.size()))
-        idx = overviewFirstAppIndex(RESULTS);
-    if (idx < 0 || idx >= sc<int>(RESULTS.size()) || !RESULTS[sc<size_t>(idx)].app)
-        return false;
-
-    AppSearch::launch(*RESULTS[sc<size_t>(idx)].app, Hyprdrive::Config::getTerminal());
-    for (const auto& overview : scrollOverviews()) {
-        if (overview)
-            overview->close();
-    }
-    return true;
-}
-
 bool overviewMenuBack(Search::CSession& S) {
     if (!S.query.text.empty())
         return false;
@@ -342,40 +340,3 @@ bool overviewMenuBack(Search::CSession& S) {
     }
     return true;
 }
-
-// Ctrl x2: make the AI agent row being browsed Omarchy's default coding agent.
-// The row is SPACE's: the one under the pointer while the pointer is doing the
-// browsing, the keyboard selection otherwise. The agent then leads the AI &
-// Tools column, and the selection follows it there -- left where it was, the
-// highlight would sit on whichever agent slid into the old slot.
-bool overviewHandleCtrlTap(Search::CSession& S) {
-    const auto RESULTS = overviewSearchRows(S);
-
-    const auto agentAt = [&](int idx) -> std::optional<SearchBackend::SSearchItem> {
-        if (idx < 0 || idx >= sc<int>(RESULTS.size()) || !RESULTS[sc<size_t>(idx)].omarchy)
-            return std::nullopt;
-        const auto& ITEM = *RESULTS[sc<size_t>(idx)].omarchy;
-        return SearchBackend::canBeDefaultAgent(ITEM) ? std::optional{ITEM} : std::nullopt;
-    };
-
-    auto item = S.nav.intent == ESearchIntent::Hovering ? agentAt(S.nav.hoverIndex) : std::nullopt;
-    if (!item)
-        item = agentAt(overviewLiveSelection(S));
-    if (!item || !SearchBackend::setDefaultAgent(*item))
-        return false;
-
-    const auto REORDERED = overviewSearchRows(S);
-    for (size_t i = 0; i < REORDERED.size(); ++i) {
-        if (REORDERED[i].omarchy && REORDERED[i].omarchy->id == item->id) {
-            S.nav.selection = sc<int>(i);
-            break;
-        }
-    }
-
-    for (const auto& overview : scrollOverviews()) {
-        if (overview)
-            overview->damage();
-    }
-    return true;
-}
-

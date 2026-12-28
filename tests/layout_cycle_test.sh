@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Host test for ui/bin/hd-layout-cycle (installed natively as
-# hyprdrive-layout-cycle; audit A18 / inventory J4). No compositor: hyprctl,
+# hyprmosaic-layout-cycle; audit A18 / inventory J4). No compositor: hyprctl,
 # gdbus, notify-send, the integration CLI and omarchy-notification-send are
 # stand-ins on a private PATH that record what they were asked.
 #
 # Covers: the cycle order (dwindle -> scrolling -> mosaic -> dwindle), Mosaic
-# only while plugin:hyprdrive:mosaic:enabled is on (and not at all when the
+# only while plugin:hyprmosaic:mosaic:enabled is on (and not at all when the
 # option does not exist), the 45-workspace-layouts.lua fragment (one line per
 # workspace, replaced in place, numeric order, mode kept), the live rule, the
 # notification only when a daemon owns org.freedesktop.Notifications, and the
@@ -30,15 +30,15 @@ case "$1" in
   activeworkspace) printf '{"id": %s, "tiledLayout": "%s"}\n' "$FAKE_WS" "$FAKE_LAYOUT" ;;
   getoption)
     case "$FAKE_MOSAIC" in
-      on) echo '{"option": "plugin:hyprdrive:mosaic:enabled", "int": 1, "set": true}' ;;
-      off) echo '{"option": "plugin:hyprdrive:mosaic:enabled", "int": 0, "set": true}' ;;
+      on) echo '{"option": "plugin:hyprmosaic:mosaic:enabled", "int": 1, "set": true}' ;;
+      off) echo '{"option": "plugin:hyprmosaic:mosaic:enabled", "int": 0, "set": true}' ;;
       *) echo "no such option" ;;
     esac ;;
-  hyprdrive-integration) echo "$FAKE_DESKTOP" ;;
+  hyprmosaic-integration) echo "$FAKE_DESKTOP" ;;
   eval) exit 0 ;;
 esac
 EOF
-cat > "$FAKE/hyprdrive-integration" <<'EOF'
+cat > "$FAKE/hyprmosaic-integration" <<'EOF'
 #!/bin/bash
 echo "$FAKE_DESKTOP"
 EOF
@@ -61,8 +61,8 @@ for tool in jq timeout mktemp grep sort chmod mv mkdir dirname readlink head cat
 done
 
 export LOG HOME=$T/home XDG_CONFIG_HOME=$T/home/.config
-unset HYPRDRIVE_FRAGMENTS
-FRAG=$XDG_CONFIG_HOME/hypr/hyprdrive/45-workspace-layouts.lua
+unset HYPRMOSAIC_FRAGMENTS
+FRAG=$XDG_CONFIG_HOME/hypr/hyprmosaic/45-workspace-layouts.lua
 mkdir -p "$HOME"
 
 run() { # ws layout mosaic notifier desktop
@@ -77,7 +77,7 @@ echo "layout_cycle_test:"
 run 1 dwindle on false none; rc=$?
 check "exit 0" [ $rc = 0 ]
 check "dwindle -> scrolling, persisted" [ "$(rules)" = 'hl.workspace_rule({ workspace = "1", layout = "scrolling" })|' ]
-check "fragment has the 45-workspace-layouts header" grep -q '^-- hyprdrive fragment 45-workspace-layouts' "$FRAG"
+check "fragment has the 45-workspace-layouts header" grep -q '^-- hyprmosaic fragment 45-workspace-layouts' "$FRAG"
 check "applied live" logged 'hyprctl eval hl.workspace_rule({ workspace = "1", layout = "scrolling" })'
 check "no daemon: no notify-send" bash -c "! grep -q '^notify-send' '$LOG'"
 check "no daemon: asked the bus" logged 'NameHasOwner org.freedesktop.Notifications'
@@ -85,7 +85,7 @@ check "no daemon: asked the bus" logged 'NameHasOwner org.freedesktop.Notificati
 chmod 600 "$FRAG"
 run 2 scrolling on true none
 check "scrolling -> mosaic while Mosaic is on" logged 'layout = "mosaic"'
-check "notify-send when a daemon owns the name" logged 'notify-send -a Hyprdrive -t 2000 Workspace layout set to Mosaic'
+check "notify-send when a daemon owns the name" logged 'notify-send -a HyprMosaic -t 2000 Workspace layout set to Mosaic'
 check "fragment mode kept (0600)" [ "$(stat -c %a "$FRAG")" = 600 ]
 
 run 10 scrolling off false none

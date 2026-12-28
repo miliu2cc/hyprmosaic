@@ -1,5 +1,5 @@
 #pragma once
-// HYPRDRIVE MOSAIC PACKER -- the final pick of the 2026-10-16 redesign.
+// HYPRMOSAIC MOSAIC PACKER -- the final pick of the 2026-10-16 redesign.
 //
 // Every window keeps its OWN size; they gather into ONE tight cluster in the
 // centre of the work area with only the theme gap between neighbours; when no
@@ -29,7 +29,7 @@
 // ==========================================================================
 // PART 1 -- Box: the winner ("boxpack"), + the strip rule, the lean pass, the fast fit test
 // ==========================================================================
-// BOXPACK -- hyprdrive's MOSAIC packer, rebuilt from scratch (2026-10-16).
+// BOXPACK -- hyprmosaic's MOSAIC packer, rebuilt from scratch (2026-10-16).
 //
 // Every window keeps its own size; they gather into ONE tight cluster in the
 // centre of the area, only the theme gap between neighbours. Nothing fits ->

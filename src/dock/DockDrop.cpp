@@ -474,7 +474,7 @@ namespace {
             lock.unlock();
 
             std::error_code ec;
-            const auto      STAGE = std::string(g_get_user_cache_dir()) + "/hyprdrive/drops/" + std::to_string(::getpid()) + "-" +
+            const auto      STAGE = std::string(g_get_user_cache_dir()) + "/hyprmosaic/drops/" + std::to_string(::getpid()) + "-" +
                 std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
             std::filesystem::create_directories(STAGE, ec);
             const auto FILE = STAGE + "/" + job.name;
@@ -497,7 +497,7 @@ namespace {
             if (ok)
                 StackReader::moveOrCopyInto(job.dir, {FILE}); // its result bounces (or shakes) the stack
             // The staging folder of an earlier drop is empty by now; tidy them.
-            for (const auto& E : std::filesystem::directory_iterator(std::string(g_get_user_cache_dir()) + "/hyprdrive/drops", ec))
+            for (const auto& E : std::filesystem::directory_iterator(std::string(g_get_user_cache_dir()) + "/hyprmosaic/drops", ec))
                 if (E.is_directory(ec) && std::filesystem::is_empty(E.path(), ec))
                     std::filesystem::remove(E.path(), ec);
             lock.lock();

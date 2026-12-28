@@ -1,4 +1,4 @@
-// hyprdrive-ime -- the input-method side of Hyprdrive's own text fields
+// hyprmosaic-ime -- the input-method side of HyprMosaic's own text fields
 // (src/core/Ime.hpp has the whole design).
 //
 // The overview's search, the dock's filter and Rename fields and the stack
@@ -356,7 +356,7 @@ static void lsConfigure(void* d, struct zwlr_layer_surface_v1* ls, uint32_t s, u
     (void)h;
     zwlr_layer_surface_v1_ack_configure(ls, s);
     if (!buffer) {
-        const int FD = memfd_create("hyprdrive-ime", MFD_CLOEXEC);
+        const int FD = memfd_create("hyprmosaic-ime", MFD_CLOEXEC);
         if (FD < 0 || ftruncate(FD, 4) != 0) {
             if (FD >= 0)
                 close(FD);
@@ -414,7 +414,7 @@ static void openSurface(const char* outName, int x, int y, int h) {
     struct wl_region* none = wl_compositor_create_region(compositor);
     wl_surface_set_input_region(surface, none);
     wl_region_destroy(none);
-    layer = zwlr_layer_shell_v1_get_layer_surface(layerShell, surface, where, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "hyprdrive-ime");
+    layer = zwlr_layer_shell_v1_get_layer_surface(layerShell, surface, where, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "hyprmosaic-ime");
     zwlr_layer_surface_v1_add_listener(layer, &lsListener, NULL);
     zwlr_layer_surface_v1_set_size(layer, 1, 1);
     zwlr_layer_surface_v1_set_anchor(layer, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP | ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT);
@@ -509,7 +509,7 @@ int main(void) {
     signal(SIGPIPE, SIG_IGN);
     display = wl_display_connect(NULL);
     if (!display) {
-        fprintf(stderr, "hyprdrive-ime: no Wayland display\n");
+        fprintf(stderr, "hyprmosaic-ime: no Wayland display\n");
         return 2;
     }
     struct wl_registry* reg = wl_display_get_registry(display);
@@ -517,7 +517,7 @@ int main(void) {
     wl_display_roundtrip(display);
     wl_display_roundtrip(display); // the seat's capabilities and the outputs' names
     if (!compositor || !shm || !seat || !layerShell || !tiManager) {
-        fprintf(stderr, "hyprdrive-ime: missing compositor=%d shm=%d seat=%d layer-shell=%d text-input-v3=%d\n", !!compositor, !!shm, !!seat, !!layerShell, !!tiManager);
+        fprintf(stderr, "hyprmosaic-ime: missing compositor=%d shm=%d seat=%d layer-shell=%d text-input-v3=%d\n", !!compositor, !!shm, !!seat, !!layerShell, !!tiManager);
         return 3;
     }
     textInput = zwp_text_input_manager_v3_get_text_input(tiManager, seat);

@@ -17,7 +17,7 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin dsr
 rig_start
-cfg '{plugin={hyprdrive={dock={autohide=true, hide_over_fullscreen=true}}}}'
+cfg '{plugin={hyprmosaic={dock={autohide=true, hide_over_fullscreen=true}}}}'
 go 1
 
 notred() {
@@ -52,11 +52,11 @@ shot "$GOUT/after.png"; P3=$(notred "$GOUT/after.png")
 check "3: Super let go: the dock is gone" "$(le "$P3" 3)" "not-red ${P3}%"
 check "4: letting go of that Super opened no overview" "$(is "$(nov)" 0)" "overviews $(nov)"
 
-cfg '{plugin={hyprdrive={dock={super_reveals_over_fullscreen=false}}}}'; sleep 0.3
+cfg '{plugin={hyprmosaic={dock={super_reveals_over_fullscreen=false}}}}'; sleep 0.3
 $R down Super >/dev/null; sleep 0.2
 edge; shot "$GOUT/off.png"; P5=$(notred "$GOUT/off.png")
 $R up Super >/dev/null; sleep 0.8
 check "5: super_reveals_over_fullscreen off: no dock" "$(le "$P5" 3)" "not-red ${P5}%"
-[ "$(nov)" = 1 ] && hq dispatch 'hl.plugin.hyprdrive.overview("toggle")' >/dev/null 2>&1
+[ "$(nov)" = 1 ] && hq dispatch 'hl.plugin.hyprmosaic.overview("toggle")' >/dev/null 2>&1
 
 gate_end

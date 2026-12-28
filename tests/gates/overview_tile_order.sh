@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# overview_tile_order -- the overview grid's tile order in each plugin:hyprdrive:overview_tile_order mode, and that it holds while the overview is up.
+# overview_tile_order -- the overview grid's tile order in each plugin:hyprmosaic:overview_tile_order mode, and that it holds while the overview is up.
 # Protects: the tile-order setting (GridSolve.hpp order/recentKey/positionOrder,
 # GridLayout.cpp gridOrderTake). Four floating kitties a1..a4, opened in that
 # order, each 500x300 at its own corner of the desktop (a1 bottom right, a2
 # top left, a3 bottom left, a4 top right), then focused a1, a3, a2, a4.
-# Asserts, read off where the tile pass DREW each tile (`hyprdrive:debug
+# Asserts, read off where the tile pass DREW each tile (`hyprmosaic:debug
 # drawn`), in reading order (rows top to bottom, each left to right):
 #   created  -> a1 a2 a3 a4
 #   recent   -> a4 a2 a3 a1 (last focused first)
@@ -43,7 +43,7 @@ place() { # place CLASS X Y -- float it and put its top left at X,Y
 rig_start
 ev 'hl.monitor({ output = "HEADLESS-1", mode = "1920x1080@60", position = "0x0", scale = 1 })'
 cfg '{general={gaps_in=5,gaps_out=10,border_size=2,layout="dwindle"}}'
-cfg '{plugin={hyprdrive={scale=0.82,layout="horizontal",workspace_gap=40,anim_scale=0}}}'
+cfg '{plugin={hyprmosaic={scale=0.82,layout="horizontal",workspace_gap=40,anim_scale=0}}}'
 sleep 0.5
 go 1
 for c in a1 a2 a3 a4; do kw "$c" 500 300; done
@@ -58,7 +58,7 @@ closed() { $R ptr move $CORNER >/dev/null; sleep 0.3; $R overview >/dev/null; sl
 
 for mode in created recent position; do
     set_mode=$mode; [ "$CONTROL" = 1 ] && set_mode=created
-    cfg "{plugin={hyprdrive={overview_tile_order=\"$set_mode\"}}}"
+    cfg "{plugin={hyprmosaic={overview_tile_order=\"$set_mode\"}}}"
     # the focus history the cases start from: a4 last, as set up
     for c in a1 a3 a2 a4; do focus "$(addr_of $c)"; sleep 0.15; done
     sleep 0.3

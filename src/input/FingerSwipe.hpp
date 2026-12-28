@@ -18,7 +18,7 @@ namespace Hyprdrive::FingerSwipe {
     bool swallowMotion(const IPointer::SMotionEvent& e);
     void shutdown();
 
-    // hyprdrive:debug gesture (DebugGesture.cpp): one raw touchpad frame, into
+    // hyprmosaic:debug gesture (DebugGesture.cpp): one raw touchpad frame, into
     // the very handler TouchpadRaw calls per SYN_REPORT -- and the model's mode
     // ("idle", "native", "continue", "drag-arm", "drag-swipe") for its report.
     void debugFrame(const FingerSwipeModel::SFrame& f);

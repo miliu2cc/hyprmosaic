@@ -19,9 +19,9 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin aos
 rig_start --env "XDG_STATE_HOME=/tmp/hl-$HL_NAME/state"
-SU mkdir -p "/tmp/hl-$HL_NAME/state/hyprdrive"
-ST=/tmp/hl-$HL_NAME/state/hyprdrive
-cfg '{plugin={hyprdrive={dock={autohide=false}}}}'
+SU mkdir -p "/tmp/hl-$HL_NAME/state/hyprmosaic"
+ST=/tmp/hl-$HL_NAME/state/hyprmosaic
+cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
 go 1
 dm() { dbg dockmenu; }
 centre() { set -- $(echo "$1" | tr ',x' '  '); echo "$(( $1 + $3 / 2 )) $(( $2 + $4 / 2 ))"; }

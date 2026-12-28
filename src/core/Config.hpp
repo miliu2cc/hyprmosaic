@@ -32,7 +32,7 @@ enum class EScrollAction {
     COLUMN,
 };
 
-// What the overview blurs behind the desktop cards (plugin:hyprdrive:backdrop).
+// What the overview blurs behind the desktop cards (plugin:hyprmosaic:backdrop).
 // The cards themselves always show the live desktop; this is only the frost.
 enum class EBackdrop {
     OFF,       // the static wallpaper darkened, no blur
@@ -43,7 +43,7 @@ enum class EBackdrop {
 };
 
 // The order of the overview grid's tiles, top left to bottom right
-// (plugin:hyprdrive:overview_tile_order; GridSolve.hpp). Taken when the
+// (plugin:hyprmosaic:overview_tile_order; GridSolve.hpp). Taken when the
 // overview opens and held while it is up.
 enum class ETileOrder {
     RECENT,   // "recent": the most recently used window first
@@ -88,7 +88,7 @@ struct SKeyEqual {
 // map stores them by pointer, so the reference handed back stays valid across a
 // rehash -- which is what makes
 //
-//     static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:...");
+//     static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:...");
 //
 // legal at a call site, and is how the per-frame helpers in Config.cpp skip even
 // the hash. Do NOT cache what a handle POINTS AT that way: that pointer moves.
@@ -108,14 +108,14 @@ CConfigValue<T>& valueRef(const std::string_view name) {
 // Set once registerConfigValues() has registered every plugin key. Before
 // that, binding a plugin: key ABORTS Hyprland (CConfigValue::bind) -- and a
 // plugin loaded at startup then aborts every login: 2026-09-29, a read of
-// plugin:hyprdrive:smooth_frames in PLUGIN_INIT crash-looped the session. So an
+// plugin:hyprmosaic:smooth_frames in PLUGIN_INIT crash-looped the session. So an
 // early read gets the type's empty value (and says so) instead of a crash.
 inline bool g_pluginKeysRegistered = false;
 
 inline bool earlyPluginKey(const std::string_view name) {
     if (g_pluginKeysRegistered || !name.starts_with("plugin:"))
         return false;
-    std::fprintf(stderr, "[hyprdrive] BUG: config key %.*s read before registration\n", sc<int>(name.size()), name.data());
+    std::fprintf(stderr, "[hyprmosaic] BUG: config key %.*s read before registration\n", sc<int>(name.size()), name.data());
     return true;
 }
 
@@ -227,10 +227,10 @@ std::string   getGestureDetentSound();
 //                           theme:palette_file, else Omarchy's colors.toml (on
 //                           Omarchy only), else derived from Hyprland (see the
 //                           theme:* keys' registration in Config.cpp)
-//   themeFontFamily()       plugin:hyprdrive:font, else misc:font_family if
+//   themeFontFamily()       plugin:hyprmosaic:font, else misc:font_family if
 //                           pinned, else Omarchy's fontconfig monospace (omarchy
 //                           font set) on Omarchy, else FcFontMatch("monospace")
-//   glyphFontSetting()      plugin:hyprdrive:glyph_font (auto|builtin|family),
+//   glyphFontSetting()      plugin:hyprmosaic:glyph_font (auto|builtin|family),
 //                           for Fonts::iconFamily / OverviewRender::glyph
 //   dockCornerRadius()      dock:corner_radius (default 24; the pill is not a window)
 //   dock blur/shadow -1     follow decoration:blur:* / decoration:shadow:*
@@ -245,7 +245,7 @@ CHyprColor    highlightForeground();
 int           themeRounding();
 float         themeRoundingPower();
 const std::string& themeFontFamily();
-float         themeTextScale(); // 1 = Hyprdrive's own sizes; Omarchy's [font] base-size / 12 (TextScale.hpp)
+float         themeTextScale(); // 1 = HyprMosaic's own sizes; Omarchy's [font] base-size / 12 (TextScale.hpp)
 const std::string& glyphFontSetting();
 CHyprColor    dockIndicatorColor();
 CHyprColor    cpuPulseColor(); // dock:cpu_pulse_color, what a busy app's dots pulse to
@@ -275,7 +275,7 @@ void          invalidateThemeCache();
 // Config.cpp (BorderFade's `border` curve) to re-read on the same reload.
 uint64_t      themeGeneration();
 
-// A hash over the LIVE values of every plugin:hyprdrive:dock: key. Taken on
+// A hash over the LIVE values of every plugin:hyprmosaic:dock: key. Taken on
 // config.preReload and again on config.reloaded, it answers the only question
 // that reload listener actually has: did this reload move the dock's layout?
 //
@@ -300,7 +300,7 @@ int           getDragThreshold();
 // GLOBAL ANIMATION SPEED (user, 2026-08-06). One multiplier over every timed
 // thing in the plugin. 1.0 is the shipped feel; 10.0 runs everything at a tenth
 // speed so a single frame can be looked at properly. 0 snaps: every in-flight
-// ease completes on the next sample (Hyprdrive motion toggle).
+// ease completes on the next sample (HyprMosaic motion toggle).
 //
 // Deliberately applied at the ONE place elapsed time is measured, not by editing
 // durations: every constant in the codebase keeps its real, meaningful value
@@ -329,7 +329,12 @@ EScrollAction getHorizontalScrollAction(ELayout layout);
 int           getWallpaperMode();
 EBackdrop     getBackdrop();
 std::string   getTerminal();
-std::string   getSearchTerminal(); // plugin:hyprdrive:search:terminal (AI agent rows off Omarchy)
+std::string   getSearchTerminal(); // plugin:hyprmosaic:search:terminal (AI agent rows off Omarchy)
+bool          getSpatialOverview();
+bool          getSearchQuickJump();
+bool          getMosaicAdaptive();
+int           getMosaicMiniatureSize();
+int           getMosaicRestoreMargin();
 bool          getMissionControl();
 int           getMissionControlGap();
 int           getMissionControlReflowMs();
@@ -353,7 +358,7 @@ bool          getSearchTranslate();
 std::string   getSearchTranslateEndpoint();
 std::string   getSearchTranslateTarget();
 int           getStripGap();
-float         getUiScale(); // plugin:hyprdrive:ui_scale: UiScale::AUTO or the pinned factor
+float         getUiScale(); // plugin:hyprmosaic:ui_scale: UiScale::AUTO or the pinned factor
 float         getSearchResultsTextScale(); // search:results_text_size (+ _scale): the results card's own text factor, 1 by default
 bool          getTapSuper();
 // DesktopSwitch.hpp: Super+scroll and the per-cause desktop animations.
@@ -361,7 +366,7 @@ bool          getScrollDesktops();
 std::string   getScrollDesktopsMods();
 bool          getAnimateDesktopKeyboard();
 bool          getAnimateDesktopFocus();
-// The hyprdrive dispatcher a Lua bind calls, from its registry ref (a
+// The hyprmosaic dispatcher a Lua bind calls, from its registry ref (a
 // keybind's `arg` when its handler is `__lua`): {name, argument}, or nothing
 // for a bind that is not one of ours. forgetBindActions() at preReload.
 std::optional<std::pair<std::string, std::string>> boundAction(const std::string& luaRef);

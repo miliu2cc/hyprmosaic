@@ -11,6 +11,11 @@ namespace Search {
 
 namespace OverviewWindow {
 
+// A no_screen_share window remains selectable by application and workspace.
+bool        previewProtected(const PHLWINDOW& window);
+std::string previewAppName(const PHLWINDOW& window);
+std::string previewTitle(const PHLWINDOW& window);
+
 bool shouldBlurBackground(const PHLWINDOW& window);
 bool shouldUsePrecomputedBlur(Search::CSession& S, const PHLWINDOW& window, PHLMONITOR monitor = nullptr, const CBox* workspaceBox = nullptr, const CBox* windowBox = nullptr, bool dragged = false);
 bool shouldUseBlurFramebuffer(Search::CSession& S, const PHLWINDOW& window, PHLMONITOR monitor = nullptr, const CBox* workspaceBox = nullptr, const CBox* windowBox = nullptr);
@@ -19,7 +24,7 @@ bool shouldUseBlurFramebuffer(Search::CSession& S, const PHLWINDOW& window, PHLM
 // client textures), and ~COverview used to clear it for ALL of them
 // whenever one closed. Must be called with the EGL context current.
 void releaseTexturePrefilterCache();
-// hyprdrive.debug("mem"): entries in the prefilter cache and their bytes
+// hyprmosaic.debug("mem"): entries in the prefilter cache and their bytes
 // (RGBA8 plus the mip chain), for measuring.
 std::pair<size_t, size_t> texturePrefilterCacheBytes();
 // Drops only the entries of windows that are gone; see Window.cpp.
@@ -72,7 +77,7 @@ struct SRenderParams {
 
 void renderOverviewWindow(Search::CSession& S, const SRenderParams& params);
 
-// TEST INSTRUMENT (`hyprdrive:debug probe_draw on`), unset in normal use.
+// TEST INSTRUMENT (`hyprmosaic:debug probe_draw on`), unset in normal use.
 // Called while a tile's window carries the geometry it is being DRAWN with --
 // renderOverviewWindow moves the window's position and size onto the tile for
 // the duration of its draw -- standing in for any box query that arrives in

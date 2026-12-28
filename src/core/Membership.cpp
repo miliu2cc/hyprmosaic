@@ -37,7 +37,7 @@
 //   the log is in zrig/final/.
 //
 // THE SHADOW IS STILL HERE, and still the way to re-prove this. It is off unless
-// HYPRDRIVE_MEMBERSHIP_SHADOW is set (globals.hpp) -- with it on, every call
+// HYPRMOSAIC_MEMBERSHIP_SHADOW is set (globals.hpp) -- with it on, every call
 // recomputes the live answer and compares it against what the cache holds, which
 // is a verification mode and not a shipping one: it also writes a line to a file
 // from inside the render pass. With it off, none of this code runs.
@@ -66,7 +66,7 @@ namespace Membership {
         const char* logPath() {
             static std::string PATH = [] {
                 const char* HOME = std::getenv("HOME");
-                std::string dir  = std::string(HOME ? HOME : "/tmp") + "/.local/state/hyprdrive";
+                std::string dir  = std::string(HOME ? HOME : "/tmp") + "/.local/state/hyprmosaic";
                 // NOT system("mkdir -p"): forking a shell out of a running
                 // compositor to make one directory is the sort of thing that
                 // works until the day it does not.

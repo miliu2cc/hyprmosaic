@@ -40,7 +40,7 @@ gate_begin stkr
 control_build "the build before the stack-reach fix (git 9d4be68^)"
 rig_start
 trace_on
-cfg '{general={layout="mosaic"}, plugin={hyprdrive={mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all", stack_columns=true, stack_warmup=false, stack_hold_ms=1000}}}}'
+cfg '{general={layout="mosaic"}, plugin={hyprmosaic={mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all", stack_columns=true, stack_warmup=false, stack_hold_ms=1000}}}}'
 ev 'hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })'
 go 1
 F=$GOUT/frames; mkdir -p "$F"; chmod 755 "$F"
@@ -49,7 +49,7 @@ source "$(dirname "$0")/search.lib"; SN=
 tb() { win "$1" '"\(.at[0]) \(.at[1]) \(.size[0]) \(.size[1])"' | tr -d '"'; }
 inview() { local x y w h; read -r x y w h <<< "$(tb "$1")"; [ -n "$h" ] && [ "$x" -ge 0 ] && [ "$y" -ge 0 ] && [ $((x + w)) -le 1920 ] && [ $((y + h)) -le 1080 ] && echo 1 || echo 0; }
 active() { J activewindow | jq -r .class; }
-fdir() { hq eval "hl.dispatch(hl.plugin.hyprdrive.focus(\"$1\"))" >/dev/null; sleep 1; }
+fdir() { hq eval "hl.dispatch(hl.plugin.hyprmosaic.focus(\"$1\"))" >/dev/null; sleep 1; }
 hold() { # hold WHO X Y MS -- Super+drag WHO's middle to X Y, wait MS there, let go
     local bx by bw bh; read -r bx by bw bh <<< "$(tb "$1")"
     $R ptr move $((bx + bw / 2)) $((by + bh / 2)) >/dev/null; sleep 0.2
@@ -140,7 +140,7 @@ check "8: tkd, its stack of one dissolved: no Remove from Stack" "$(is "$M3" 0)"
 
 # ---- 5. horizontal: a column taller than the screen still reached
 for a in $(J clients | jq -r '.[] | .address'); do close_win "$a"; done; wait_for 5 '[ "$(nclients)" = 0 ]'; sleep 0.5
-cfg '{plugin={hyprdrive={mosaic={canvas_directions="horizontal"}}}}'
+cfg '{plugin={hyprmosaic={mosaic={canvas_directions="horizontal"}}}}'
 for c in tka tkb tkc tkd; do kexec $c 900 400; done; settle 4 geom
 under tkb tka; under tkc tkb; under tkd tkc
 focus "$(addr_of tka)"; sleep 1.2

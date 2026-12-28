@@ -85,7 +85,7 @@ COverview::COverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITOR monitor_) 
     const auto          PMONITOR = monitor_ ? monitor_ : (startedOn_ && startedOn_->m_monitor ? startedOn_->m_monitor.lock() : Desktop::focusState()->monitor());
     pMonitor                     = PMONITOR;
     adoptWallpaperStash();
-    layout                       = Hyprdrive::Config::getLayout();
+    layout                       = Hyprdrive::Config::getSpatialOverview() ? Hyprdrive::Config::ELayout::HORIZONTAL : Hyprdrive::Config::getLayout();
     sharedStateOwner             = scrollOverviews().empty();
     // The session's tile order (GridLayout.hpp gridOrderTake): the first
     // overview up takes it, before anything below asks for a box, so the
@@ -199,6 +199,8 @@ COverview::COverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITOR monitor_) 
     searchAnimConfig->pValues         = searchAnimConfig;
 
     Animation::mgr()->createAnimation(0.F, resultsBand, searchAnimConfig, AVARDAMAGE_NONE);
+    Animation::mgr()->createAnimation(0.F, spatialZoom, searchAnimConfig, AVARDAMAGE_NONE);
+    Animation::mgr()->createAnimation(0.F, previewHeight, searchAnimConfig, AVARDAMAGE_NONE);
     Animation::mgr()->createAnimation(0.F, resultsWidth, searchAnimConfig, AVARDAMAGE_NONE);
     // X50 rides the same config as the band it travels with: the pill lifting on
     // one curve while the panel it uncovers grows on another reads as two events.
@@ -210,6 +212,8 @@ COverview::COverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITOR monitor_) 
     syncPluginAnimEnabled();
 
     scale->setUpdateCallback([this](auto) { damage(); });
+    spatialZoom->setUpdateCallback([this](auto) { damage(); });
+    previewHeight->setUpdateCallback([this](auto) { damage(); });
     viewOffset->setUpdateCallback([this](auto) { damage(); });
     workspaceInsertProgress->setUpdateCallback([this](auto) { damage(); });
     workspaceInsertFadeProgress->setUpdateCallback([this](auto) { damage(); });
@@ -268,7 +272,7 @@ COverview::COverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITOR monitor_) 
     // The keyboard blur only knew the arrow walk (popKeyboardBadge); a desktop
     // switched by a BIND with the overview up -- Super+1..0 (native borrows
     // the user's chords into the overview's submap), Super+Tab, a
-    // hyprdrive:desktop key -- panned the cards sharp. The switch itself runs
+    // hyprmosaic:desktop key -- panned the cards sharp. The switch itself runs
     // inside the bind (changeWorkspace emits workspace.active synchronously),
     // so the bind is still current here; onWorkspaceChange pans the cards on
     // the next frame and KEYPAN reads this.
@@ -278,7 +282,7 @@ COverview::COverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITOR monitor_) 
     });
     activateSubmapIfConfigured();
     // The submap only owns the KEYBOARD if it actually binds keys. Gating this
-    // on the submap merely existing left arrows, Tab and Return with no handler
+    // on the submap merely existing left arrows and Return with no handler
     // at all in a rice whose submap exists purely for the mouse P0 fix (a click
     // with SUPER still held); measured 2026-08-01, the arrow keys were dead.
     if (!hasOverviewSubmapKeyBinds())
@@ -289,6 +293,8 @@ COverview::COverview(PHLWORKSPACE startedOn_, bool swipe_, PHLMONITOR monitor_) 
     OpenProf::mark("ctor hooks + anims");
 
     redrawAll();
+    if (PMONITOR)
+        updateSpatialScene(PMONITOR);
     OpenProf::mark("ctor redrawAll");
 
     // The window the session opened on -- the first overview up records it;
@@ -355,6 +361,13 @@ void COverview::close() {
     Hyprdrive::Dock::dragCancel();
     Hyprdrive::Dock::setForeignInsert(-1);
     SearchBackend::closeSushi();
+
+    if (Hyprdrive::Config::getSpatialOverview() && !S.query.text.empty()) {
+        if (const auto WINDOW = closeOnWindow.lock(); WINDOW && shouldShowOverviewWindow(S, WINDOW)) {
+            selectionOrigin = tileBox(WINDOW);
+            spatialSelection = WINDOW;
+        }
+    }
 
     // Click-to-close and swipe-commit never go through the dispatcher, so a
     // typed query used to still be in the bar on the next open. Ending the
@@ -443,15 +456,8 @@ void COverview::close() {
     // ordinary selection onto it, and the close animation carries the tile to
     // the window's restored rect -- which is exactly the restore the eye
     // expects, without a second flight fighting the close for the same 300ms.
-    //
-    // Minimize::restore is the house's ONE answer to "something named a
-    // minimized window and asked to go to it" -- Dock::activateWindow, the X28
-    // menu's window rows and the hover panel's click all call it, with the same
-    // note that a stashed window is restored rather than selected because the
-    // stash owns no card to land a selection on. This is the fourth caller, not
-    // a fourth answer.
-    if (closeOnWindow && Hyprdrive::Minimize::isMinimized(closeOnWindow.lock()))
-        Hyprdrive::Minimize::restore(closeOnWindow.lock());
+    if (const auto picked = closeOnWindow.lock(); Hyprdrive::Minimize::isMinimized(picked) && !Hyprdrive::Minimize::restore(picked))
+        closeOnWindow.reset();
 
     // The pick is a tiled window a fullscreen GAME covers: the game goes to the
     // dock, still fullscreen, before the pick is focused (fullscreenCoverOf).
@@ -705,6 +711,21 @@ void COverview::onPreRender() {
     //
     // The EDGE, not every keystroke. Empty <-> non-empty is the only transition
     // that changes the answer, and X52 is about what a keystroke costs.
+    const bool SPATIAL = Hyprdrive::Config::getSpatialOverview();
+    const bool FILTER = SPATIAL && !S.query.text.empty();
+    if (FILTER && !spatialFilterActive)
+        beforeSearch = closeOnWindow;
+    if (!FILTER && spatialFilterActive) {
+        const auto PREVIOUS = beforeSearch.lock();
+        if (PREVIOUS && PREVIOUS->m_workspace == startedOn && shouldShowOverviewWindow(S, PREVIOUS))
+            closeOnWindow = PREVIOUS;
+        else
+            closeOnWindow.reset();
+        beforeSearch.reset();
+        viewportCurrentWorkspace = activeWorkspaceIndex();
+    }
+    spatialFilterActive = FILTER;
+
     if (const bool QUERYEMPTY = S.query.text.empty(); QUERYEMPTY != lastQueryEmpty) {
         lastQueryEmpty = QUERYEMPTY;
         rebuildPending = true;
@@ -722,7 +743,8 @@ void COverview::onPreRender() {
         rebuildPending = false;
         markBlurDirty();
         redrawAll();
-        syncSelectionToViewport();
+        if (!FILTER)
+            syncSelectionToViewport();
         damage();
         renderListShadow();
         return;
@@ -980,7 +1002,7 @@ EOverviewPhase COverview::phase() const {
 // transition rather than this one.
 void COverview::syncPluginAnimEnabled() {
     // Overview open/close is a Hyprland animated variable with a COPIED
-    // internalEnabled, so plugin:hyprdrive:anim_scale 0 would otherwise still
+    // internalEnabled, so plugin:hyprmosaic:anim_scale 0 would otherwise still
     // ease the overview while dock flights snap. Refresh every frame so a live
     // panel toggle takes effect on an already-open overview.
     const int ON = Hyprdrive::Motion::Clock::enabled() ? 1 : 0;
@@ -1067,6 +1089,8 @@ void COverview::useAnimDirection(bool opening) {
 }
 
 void COverview::reopen() {
+    spatialSelection.reset();
+    selectionOrigin = {};
     if (!closing)
         return;
 
@@ -1257,15 +1281,16 @@ void overviewCenterCursorOnHandoff() {
 }
 
 void overviewDesktopsRenumbered() {
+    Membership::bump("workspace renumber");
     for (const auto& OV : scrollOverviews())
         if (auto* S = dynamic_cast<COverview*>(OV.get()))
             S->desktopsRenumbered();
 }
 
-void overviewSuperChanged() {
+void overviewSuperChanged(bool held) {
     for (const auto& OV : scrollOverviews())
         if (auto* S = dynamic_cast<COverview*>(OV.get()))
-            S->superChanged();
+            S->superChanged(held);
 }
 
 bool overviewMoveShownDesktop(int dir) {
@@ -1278,7 +1303,8 @@ bool overviewMoveShownDesktop(int dir) {
     return false;
 }
 
-void COverview::superChanged() {
+void COverview::superChanged(bool held) {
+    searchJumpHeld = held;
     if (closing)
         return;
     damage();

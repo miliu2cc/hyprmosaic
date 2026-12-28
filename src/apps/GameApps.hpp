@@ -23,7 +23,7 @@
 //     their own, made from the window's process: the name and icon from the
 //     .exe itself (its version info and icon resources), launched again the way
 //     it ran (the same Wine, prefix and Wine settings, in its own folder).
-//     Remembered across sessions ($XDG_STATE_HOME/hyprdrive/wine-apps.tsv).
+//     Remembered across sessions ($XDG_STATE_HOME/hyprmosaic/wine-apps.tsv).
 //
 // 2026-11-11: WHICH APP A WINDOW IS is AppIdentity's now (src/apps/identity/,
 // resolved on its worker; IdentityLive.hpp). What stays here is the
@@ -31,8 +31,8 @@
 // Wine programs and Steam games AppIdentity has met, as entries AppSearch
 // lists (AppSearch::extraEntries), so they can be pinned, searched and
 // launched. record() runs on the identity worker; the files are
-// $XDG_STATE_HOME/hyprdrive/wine-apps.tsv (v1, 4 columns, unchanged: an older
-// Hyprdrive still reads it) and app-identities.tsv beside it (key, family,
+// $XDG_STATE_HOME/hyprmosaic/wine-apps.tsv (v1, 4 columns, unchanged: an older
+// HyprMosaic still reads it) and app-identities.tsv beside it (key, family,
 // name, icon, launch, prefix, exe path, desktop id).
 #include "Engine.hpp"
 

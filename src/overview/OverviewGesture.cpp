@@ -468,7 +468,7 @@ bool                             g_sawSwipeOrPinch       = false;
 Time::steady_tp                  g_lastPadFingersAt{};
 Time::steady_tp                  g_holdBeganAt{};
 
-// OFF unless HYPRDRIVE_CLICK_LOG is set to something other than 0. Every line
+// OFF unless HYPRMOSAIC_CLICK_LOG is set to something other than 0. Every line
 // is an open/write/close of a file on /tmp, and the loudest callers are on the
 // reload and button paths: a config reload alone wrote one line per click
 // gesture re-added and one per pointer device, for a trace nobody reads outside
@@ -476,14 +476,14 @@ Time::steady_tp                  g_holdBeganAt{};
 // rather than a key -- the first lines are written before a config exists.
 void clickLog(const char* fmt, ...) {
     static const bool ENABLED = [] {
-        const char* const V = std::getenv("HYPRDRIVE_CLICK_LOG");
+        const char* const V = std::getenv("HYPRMOSAIC_CLICK_LOG");
         return V && *V && std::string_view{V} != "0";
     }();
 
     if (!ENABLED)
         return;
 
-    if (FILE* F = Hyprdrive::DebugPaths::openLog("hyprdrive-click.log")) {
+    if (FILE* F = Hyprdrive::DebugPaths::openLog("hyprmosaic-click.log")) {
         va_list ap;
         va_start(ap, fmt);
         vfprintf(F, fmt, ap);
@@ -635,7 +635,7 @@ bool fireMatchingKeybind(uint32_t modmask, const std::string& key) {
 void fireClickAction(const SClickGesture& g) {
     const auto& A = g.action;
     if (A == "overview") {
-        dispatchNamed("hyprdrive:overview", "toggle all"); // every monitor, like tap-SUPER
+        dispatchNamed("hyprmosaic:overview", "toggle all"); // every monitor, like tap-SUPER
         return;
     }
     if (A == "workspace") {

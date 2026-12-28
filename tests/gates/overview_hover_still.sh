@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# overview_hover_still -- hovering an overview tile only zooms it: no tile's centre moves, with Hyprdrive motion off and on.
+# overview_hover_still -- hovering an overview tile only zooms it: no tile's centre moves, with HyprMosaic motion off and on.
 # Protects: the fix for #9 ("hover a tile on the left and it moves right, over
-# its neighbour; the last one just zooms", Hyprdrive motion off) and the same
+# its neighbour; the last one just zooms", HyprMosaic motion off) and the same
 # cause as #7's shake (motion on) -- GridSolve.hpp: the grid lays windows out in
 # creation order and, inside the frame that draws, one solve answers every box
 # query of that frame. The tile pass draws a window with its size moved onto
@@ -9,7 +9,7 @@
 # grid with the drawn window shrunk, and every tile before it slid right by
 # half the shrink (116 px at 1920x1080 scale 1.5: the reporter's number).
 # The trigger on the reporter's machine is a mid-draw query the rig does not
-# make, so this gate makes it: `hyprdrive:debug probe_draw on` asks for the
+# make, so this gate makes it: `hyprmosaic:debug probe_draw on` asks for the
 # hovered tile's box from inside every other tile's draw (docs/DEBUG.md).
 # Rig: 1920x1080 at scale 1.5 with a 26 px top bar, gaps 5/10, border 2 (the
 # reporter's Omarchy), the horizontal overview at 0.82; desktop 1 one window,
@@ -17,7 +17,7 @@
 # Asserts, in each tile order (created, recent, position), for motion off
 # (anim_scale 0) and on (1), with 2 and with 3 windows in the row: the
 # pointer rests on each tile's centre in turn for 1.2 s while
-# `hyprdrive:debug drawn` (where the tile pass DREW each tile) is sampled
+# `hyprmosaic:debug drawn` (where the tile pass DREW each tile) is sampled
 # ~60 Hz; every sample of every tile has its centre within 1 px of where it
 # was drawn at rest, and the hovered tile is drawn larger than at rest (the
 # hover zoom still happens). Then probe off, motion off: the same, once.
@@ -38,7 +38,7 @@ sample() {
         end=$(( $(date +%s%3N) + '"$ms"' ))
         while [ $(date +%s%3N) -lt $end ]; do t=$(date +%s%3N)
             for c in '"$*"'; do
-                echo "$t $(hyprctl dispatch "hl.plugin.hyprdrive.debug(\"drawn $c\")" 2>&1 | grep -o "drawn $c [0-9 -]*")"
+                echo "$t $(hyprctl dispatch "hl.plugin.hyprmosaic.debug(\"drawn $c\")" 2>&1 | grep -o "drawn $c [0-9 -]*")"
             done
         done' > "$file"
 }
@@ -51,7 +51,7 @@ maxw() { grep " drawn $2 " "$1" | awk '{if($6>m)m=$6} END{print m+0}'; }
 rig_start
 ev 'hl.monitor({ output = "HEADLESS-1", mode = "1920x1080@60", position = "0x0", scale = 1.5, reserved = { top = 26 } })'
 cfg '{general={gaps_in=5,gaps_out=10,border_size=2,layout="dwindle"}}'
-cfg '{plugin={hyprdrive={scale=0.82,layout="horizontal",workspace_gap=40}}}'
+cfg '{plugin={hyprmosaic={scale=0.82,layout="horizontal",workspace_gap=40}}}'
 sleep 0.5
 go 1; kw n1
 go 3; kw a1; kw a2
@@ -61,7 +61,7 @@ sleep 1
 run_case() {
     local tag=$1 anim=$2 probe=$3; shift 3
     local classes="$*" c r
-    cfg "{plugin={hyprdrive={anim_scale=$anim}}}"
+    cfg "{plugin={hyprmosaic={anim_scale=$anim}}}"
     $R ptr move $CORNER >/dev/null; sleep 0.3
     $R overview >/dev/null; sleep 1.5
     dbg probe_draw "$probe" >/dev/null
@@ -91,10 +91,10 @@ run_case() {
     $R overview >/dev/null; sleep 1.2
 }
 
-# Every tile order (plugin:hyprdrive:overview_tile_order): in `recent` the
+# Every tile order (plugin:hyprmosaic:overview_tile_order): in `recent` the
 # hover's focus must not reorder the grid either.
 for mode in created recent position; do
-    cfg "{plugin={hyprdrive={overview_tile_order=\"$mode\"}}}"
+    cfg "{plugin={hyprmosaic={overview_tile_order=\"$mode\"}}}"
     if [ -n "$(addr_of a3)" ]; then close_win "$(addr_of a3)"; sleep 1; fi
     run_case $mode.off2 0 on a1 a2
     run_case $mode.on2 1 on a1 a2

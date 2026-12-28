@@ -1,6 +1,7 @@
 # build
 .build/
 scrolloverview.so
+hyprmosaic.so
 hyprdrive.so
 
 # python bytecode from the gate graders

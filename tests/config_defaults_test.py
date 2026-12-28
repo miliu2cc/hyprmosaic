@@ -19,7 +19,7 @@ from configkeys import parse  # noqa: E402
 _loader = SourceFileLoader("hdpanel", str(ROOT / "ui" / "bin" / "hdpanel"))
 hd = importlib.util.module_from_spec(importlib.util.spec_from_loader("hdpanel", _loader))
 _loader.exec_module(hd)
-PREFIX = "plugin:hyprdrive:"
+PREFIX = "plugin:hyprmosaic:"
 reg = {}
 for k in parse(str(ROOT / "src" / "core" / "Config.cpp")):
     reg[PREFIX + (k.section + ":" if k.section else "") + k.name] = k

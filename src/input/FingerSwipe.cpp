@@ -13,8 +13,8 @@
 namespace Hyprdrive::FingerSwipe {
 
     namespace {
-        constexpr const char* KEY_KEEP = "plugin:hyprdrive:gestures:keep_swipe";
-        constexpr const char* KEY_DRAG = "plugin:hyprdrive:gestures:swipe_while_dragging";
+        constexpr const char* KEY_KEEP = "plugin:hyprmosaic:gestures:keep_swipe";
+        constexpr const char* KEY_DRAG = "plugin:hyprmosaic:gestures:swipe_while_dragging";
         // A swipe of ours with no finger frame for this long is finished: the
         // raw stream stalled (a VT switch, a dropped device) and nothing else
         // would ever end it.

@@ -14,7 +14,7 @@ struct lua_State; // lua.h's, at global scope
 // EACH MONITOR'S ROW OF DESKTOPS, live (Row.hpp has the what and why).
 //
 // Whether blocks are on, and how many slots a block has, comes from Lua and
-// nowhere else: 00-plugin.lua calls hl.plugin.hyprdrive.workspace_blocks(n)
+// nowhere else: 00-plugin.lua calls hl.plugin.hyprmosaic.workspace_blocks(n)
 // with Omarchy's `slots` when its monitor-workspaces module is loaded, 0
 // otherwise (at parse, on hyprland.start and on config.reloaded, so the order
 // fragments are sourced in does not matter). Omarchy's state files on disk
@@ -34,9 +34,9 @@ struct lua_State; // lua.h's, at global scope
 // compacted like any other (user, 2026-11-11: pinned, they blocked the whole
 // row). A record names a desktop by number; renumbered, it would describe
 // another one and restore() would send the wrong desktop back. So a guest
-// Hyprdrive renumbers is ADOPTED: Omarchy drops its record by its own rule
+// HyprMosaic renumbers is ADOPTED: Omarchy drops its record by its own rule
 // (renumbering) -- it belongs to this monitor's row for good. A guest
-// Hyprdrive never touched keeps its record, and restore() takes it home when
+// HyprMosaic never touched keeps its record, and restore() takes it home when
 // its monitor really comes back. A record whose id has no desktop (stale) is
 // ignored.
 //
@@ -77,8 +77,8 @@ namespace Hyprdrive::Rows {
     // nothing to restore or merge for them. Blocks off: just `apply`.
     void renumbering(const std::vector<std::pair<PHLWORKSPACE, WORKSPACEID>>& moves, const std::function<void()>& apply);
 
-    // hl.plugin.hyprdrive.workspace_blocks(slots): 0 = off.
+    // hl.plugin.hyprmosaic.workspace_blocks(slots): 0 = off.
     int luaWorkspaceBlocks(lua_State* L);
-    // `hyprdrive:debug rows`.
+    // `hyprmosaic:debug rows`.
     std::string debugReport();
 }

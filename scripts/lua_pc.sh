@@ -6,7 +6,7 @@
 # compositor runs, or the first lua_rawgeti(L, LUA_REGISTRYINDEX, ...) reads a
 # wild stack slot and Hyprland segfaults (dragosol/Hyprdrive#1: current Arch
 # has `lua` 5.5, Hyprland's, AND `lua54` 5.4, which libinput pulls in, and the
-# old "lua5.4 whenever it exists" pick crashed `hyprctl hyprdrive-binds`).
+# old "lua5.4 whenever it exists" pick crashed `hyprctl hyprmosaic-binds`).
 # Fedora ships one lua.pc (5.4) and its Hyprland links 5.4.
 #
 # HYPRLAND_BIN overrides which Hyprland to ask. Prints a pkg-config module name.

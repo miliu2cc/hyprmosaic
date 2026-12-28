@@ -62,7 +62,7 @@ int main() {
         CHECK(sameApp("Overwatch", "steam-app-2357570", VIEW) && !sameApp("Overwatch", "steam-app-1", VIEW));
         // Ordinary ids: unchanged, equal only to themselves.
         CHECK(StoreIds::contains(FAV, "org.gnome.Nautilus", CANON) && !StoreIds::contains(FAV, "org.gnome.Nautilus2", CANON));
-        CHECK(canonicalKey("net.lutris.battlenet-12", VIEW) == "net.lutris.battlenet-12" && canonicalKey("hyprdrive-wine-wow.exe", VIEW) == "hyprdrive-wine-wow.exe");
+        CHECK(canonicalKey("net.lutris.battlenet-12", VIEW) == "net.lutris.battlenet-12" && canonicalKey("hyprmosaic-wine-wow.exe", VIEW) == "hyprmosaic-wine-wow.exe");
         // Nothing rewritten by reading: the file's bytes round-trip.
         CHECK(Hyprdrive::Dock::MenuModel::serializeIds(FAV) == [] {
             std::ifstream in("tests/fixtures/identity/stores/favorites");
@@ -87,7 +87,7 @@ int main() {
         auto fav = StoreIds::toggled(FAV, "hd:steam-app-2357570", CANON);
         CHECK(fav.size() == 6 && fav[0] == "app.zen_browser.zen" && fav[5] == "net.lutris.battlenet-12");
         CHECK(StoreIds::erase(fav, "", CANON) == 0 && !StoreIds::same("", "", CANON));
-        // wine-apps.tsv v1: four columns, the key is hyprdrive-wine-<column 1>.
+        // wine-apps.tsv v1: four columns, the key is hyprmosaic-wine-<column 1>.
         std::ifstream tsv("tests/fixtures/identity/stores/wine-apps.tsv");
         std::string   line;
         std::getline(tsv, line);

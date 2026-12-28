@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ui/bin/hyprdrive: versions, the bounded no-redirect fetch, the
+"""ui/bin/hyprmosaic: versions, the bounded no-redirect fetch, the
 marketplace reading, the check's cache and the update decision -- offline (the
 network calls are replaced)."""
 import contextlib
@@ -21,8 +21,8 @@ realpython.pin()
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The Hyprland of the machine running the tests never decides the line: the
 # checks below that do not set it are the same-line case (0.56, as installed).
-os.environ["HYPRDRIVE_HYPRLAND_VERSION"] = "0.56"
-SRC = ROOT / "ui/bin/hyprdrive"
+os.environ["HYPRMOSAIC_HYPRLAND_VERSION"] = "0.56"
+SRC = ROOT / "ui/bin/hyprmosaic"
 failed = checks = 0
 
 
@@ -70,8 +70,8 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
     expect(m._NoRedirect().redirect_request(None, None, 302, "", {}, "https://example.org") is None, "redirects are not followed")
 
     # NATIVE check: installed from make install's record, latest from releases
-    (home / ".local/state/hyprdrive").mkdir(parents=True)
-    (home / ".local/state/hyprdrive/install.json").write_text(json.dumps({"version": "1.9.36.7", "source": str(home / "src"), "prefix": str(home / ".local")}))
+    (home / ".local/state/hyprmosaic").mkdir(parents=True)
+    (home / ".local/state/hyprmosaic/install.json").write_text(json.dumps({"version": "1.9.36.7", "source": str(home / "src"), "prefix": str(home / ".local")}))
     calls = []
     m.fetch_json = lambda url, limit=0: calls.append(url) or {"tag_name": "v1.9.36.8"}
     r = m.check()
@@ -83,16 +83,16 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
     expect(len(calls) == 2, "--refresh asks again")
     m.fetch_json = lambda url, limit=0: {"tag_name": "v1.9.36.7"}
     expect(not m.check(refresh=True)["available"], "native: the same version is not an update")
-    cache = home / ".cache/hyprdrive/update-check.json"
+    cache = home / ".cache/hyprmosaic/update-check.json"
     c = json.loads(cache.read_text())
     c["repo"] = "dragosol/hyprdrive-omarchy"
     c["remote"]["latest"]["version"] = "9.9.9"
     cache.write_text(json.dumps(c))
-    expect(m.check()["latest"]["version"] == "1.9.36.7", "the other Hyprdrive's cached answer is not used")
-    (home / ".local/state/hyprdrive/no-update-check").write_text("x")
+    expect(m.check()["latest"]["version"] == "1.9.36.7", "the other HyprMosaic's cached answer is not used")
+    (home / ".local/state/hyprmosaic/no-update-check").write_text("x")
     m.fetch_json = lambda url, limit=0: expect(False, "no network while checks are off") or {}
     expect(m.check()["disabled"] and not m.check()["available"], "--never-check: the settings stop asking")
-    (home / ".local/state/hyprdrive/no-update-check").unlink()
+    (home / ".local/state/hyprmosaic/no-update-check").unlink()
 
     def boom(url, limit=0):
         raise OSError("offline")
@@ -103,9 +103,9 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
     # OMARCHY: the approved version is the marketplace's PUBLISHED snapshot,
     # from its registry -- never issue text (marketplace review, #11392).
     o = load("omarchy", home)
-    (home / ".local/state/hyprdrive/install.json").write_text(json.dumps({"version": "1.9.36"}))
+    (home / ".local/state/hyprmosaic/install.json").write_text(json.dumps({"version": "1.9.36"}))
     A, B = "a" * 40, "b" * 40
-    PID, REPO = "dragos.hyprdrive", "dragosol/hyprdrive-omarchy"
+    PID, REPO = "local.hyprmosaic", "dragosol/hyprdrive-omarchy"
 
     def source(sha=A, base=None, review=None, history=None, repo="https://github.com/" + REPO, plugins=None):
         s = {"repo": repo, "listingValidatedCommit": sha, "plugins": plugins if plugins is not None else {PID: {}}}
@@ -135,8 +135,8 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
     # The case the review raised: an old approved issue edited to name a later,
     # unreviewed commit. Issues are only ever read for the pending link now.
     search = {"items": [
-        {"number": 12000, "state": "open", "title": "[Verify]: Hyprdrive 1.9.38 (dragos.hyprdrive)", "body": "commit %s" % B, "html_url": "https://evil.example/"},
-        {"number": 11900, "state": "closed", "closed_at": "2026-11-01T00:00:00Z", "title": "[Verify]: Hyprdrive 9.9.9 (dragos.hyprdrive)",
+        {"number": 12000, "state": "open", "title": "[Verify]: HyprMosaic 1.9.38 (local.hyprmosaic)", "body": "commit %s" % B, "html_url": "https://evil.example/"},
+        {"number": 11900, "state": "closed", "closed_at": "2026-11-01T00:00:00Z", "title": "[Verify]: HyprMosaic 9.9.9 (local.hyprmosaic)",
          "labels": [{"name": "approved-and-verified"}], "body": "edited later to name %s" % B},
     ]}
     seen = []
@@ -303,7 +303,7 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
 
         # THE PANEL IS COMPILED ONCE (user, 2026-11-10: "the setting is not
         # visible"): make install leaves the Omarchy shell alone here
-        # (HYPRDRIVE_SHELL_RESTART=0) and the update restarts it after the
+        # (HYPRMOSAIC_SHELL_RESTART=0) and the update restarts it after the
         # plugin reload -- on Omarchy, when the shell shows an older panel, and
         # not when Hyprland was replaced (nothing was reloaded then).
         envs = []
@@ -326,7 +326,7 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
                        mod.FLAVOR, "stale" if stale else "current", "replaced" if replaced else "running",
                        "" if want else "not "))
         menv = next((e for c, e in envs if c[:2] == ["make", "install"]), None) or {}
-        expect(menv.get("HYPRDRIVE_SHELL_RESTART") == ("0" if mod.FLAVOR == "omarchy" else None),
+        expect(menv.get("HYPRMOSAIC_SHELL_RESTART") == ("0" if mod.FLAVOR == "omarchy" else None),
                "%s: %s (%r)" % (mod.FLAVOR, "make install leaves the shell restart to the update" if mod.FLAVOR == "omarchy"
                                 else "make install restarts a stale shell itself", menv))
         mod.hyprland_replaced = lambda: False
@@ -348,7 +348,7 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
         # install has copied the new .so, checking the old version out would put
         # old settings over the new plugin. A plain build failure still goes back.
         pfx = home / ("prefix-" + mod.FLAVOR)
-        so = pfx / "lib/hyprdrive/hyprdrive.so"
+        so = pfx / "lib/hyprmosaic/hyprmosaic.so"
 
         def make_install_fails(copied):
             def fake(cmd, cwd=None, env=None):
@@ -380,12 +380,12 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
         return rc, out.getvalue()
 
     n = load("native", home)
-    state = home / ".local/state/hyprdrive"
+    state = home / ".local/state/hyprmosaic"
     record = lambda version, line=None: (state / "install.json").write_text(json.dumps(
         dict({"version": version, "source": str(home / "nowhere")}, **({"hyprland": line} if line else {}))))
     record("1.9.80", "0.56")
     n.CHECK_CACHE.unlink(missing_ok=True)
-    os.environ["HYPRDRIVE_HYPRLAND_VERSION"] = "0.57.1"
+    os.environ["HYPRMOSAIC_HYPRLAND_VERSION"] = "0.57.1"
     expect(n.running_hyprland() == "0.57" and n.lines_of(n.install_info()) == ("0.57", "0.56"), "the wanted line is the override's minor")
     record("1.9.80")
     expect(n.lines_of(n.install_info())[1] == "0.56", "an install record without a line is 0.56")
@@ -396,7 +396,7 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
     (fakebin / "Hyprland").write_text('#!/bin/sh\n[ -n "$XDG_RUNTIME_DIR" ] || exit 1\n'
                                       '[ "$1" = --version-json ] && printf \'{\\n    "version": "0.57.2",\\n    "commit": "x"\\n}\\n\'\n')
     (fakebin / "Hyprland").chmod(0o755)
-    saved = {k: os.environ.pop(k, None) for k in ("HYPRDRIVE_HYPRLAND_VERSION", "XDG_RUNTIME_DIR", "PATH")}
+    saved = {k: os.environ.pop(k, None) for k in ("HYPRMOSAIC_HYPRLAND_VERSION", "XDG_RUNTIME_DIR", "PATH")}
     os.environ["PATH"] = str(fakebin) + ":/usr/bin:/bin"
     expect(n.running_hyprland() == "0.57", "Hyprland --version-json on PATH gives the minor, with no XDG_RUNTIME_DIR set")
     os.environ["PATH"] = str(home / "empty")
@@ -432,11 +432,11 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
     expect(r["line"] == "0.57" and r["installedLine"] == "0.56" and r["switch"] and r["available"] and not r["unsupported"],
            "switch: available although v1.9.72-hl57 is lower than the installed v1.9.80")
     urls.clear()
-    os.environ["HYPRDRIVE_HYPRLAND_VERSION"] = "0.56"
+    os.environ["HYPRMOSAIC_HYPRLAND_VERSION"] = "0.56"
     r = n.check()
     expect(urls and urls[-1].endswith("/releases/latest") and r["latest"]["tag"] == "v1.9.90" and not r["switch"],
            "the cache holds one line's answer: another line asks again")
-    os.environ["HYPRDRIVE_HYPRLAND_VERSION"] = "0.57"
+    os.environ["HYPRMOSAIC_HYPRLAND_VERSION"] = "0.57"
     urls.clear()
     n.check()
     expect(urls == [LIST], "...and back")
@@ -447,7 +447,7 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
         record(version, "0.56")
         picked.clear()
         rc, text = said(n.update, {"--yes"})
-        expect(rc == 0 and picked == [("v1.9.72-hl57", False)] and "Your Hyprland is 0.57; the Hyprdrive you have is built for 0.56." in text,
+        expect(rc == 0 and picked == [("v1.9.72-hl57", False)] and "Your Hyprland is 0.57; the HyprMosaic you have is built for 0.56." in text,
                "switch: v1.9.72-hl57 installed over v%s, and why (%r)" % (version, text))
     record("1.9.72", "0.57")
     picked.clear()
@@ -469,20 +469,20 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
     r = n.check(refresh=True)
     expect(r["latest"] is None and not r["switch"] and not r["available"], "same line 0.57, no -hl57 release: nothing available")
     rc, text = said(n.update, {"--check"})
-    expect(rc == 0 and "Hyprdrive has no release for Hyprland 0.57 on GitHub yet." in text,
+    expect(rc == 0 and "HyprMosaic has no release for Hyprland 0.57 on GitHub yet." in text,
            "same line 0.57, no -hl57 release: --check says so (%r)" % text)
     picked.clear()
     rc, text = said(n.update, {"--yes"})
     expect(rc == 0 and picked == [] and "no release for Hyprland 0.57" in text,
            "same line 0.57, no -hl57 release: nothing installed, and said (%r)" % text)
 
-    os.environ["HYPRDRIVE_HYPRLAND_VERSION"] = "0.58.0"
+    os.environ["HYPRMOSAIC_HYPRLAND_VERSION"] = "0.58.0"
     n.fetch_json = lambda url, limit=0: expect(False, "unsupported: no network") or {}
     r = n.check(refresh=True)
     expect(r["unsupported"] == "0.58" and not r["available"] and r["latest"] is None, "an unknown minor is reported as unsupported")
     picked.clear()
     rc, text = said(n.update, {"--yes"})
-    expect(rc == 1 and picked == [] and "Hyprdrive has no release for Hyprland 0.58 yet; nothing to install." in text,
+    expect(rc == 1 and picked == [] and "HyprMosaic has no release for Hyprland 0.58 yet; nothing to install." in text,
            "unsupported: nothing installed (%r)" % text)
     n.fetch_json = nj
 
@@ -490,10 +490,10 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
     co = home / "checkout-native"
     record("1.9.80", "0.56")
     (state / "install.json").write_text(json.dumps({"version": "1.9.80", "source": str(co), "hyprland": "0.56"}))
-    os.environ["HYPRDRIVE_HYPRLAND_VERSION"] = "0.57"
+    os.environ["HYPRMOSAIC_HYPRLAND_VERSION"] = "0.57"
     picked.clear()
     rc, text = said(n.update, {"--rebuild", "--yes"})
-    expect(rc == 1 and picked == [] and "Hyprland 0.56" in text and "`hyprdrive update` switches" in text,
+    expect(rc == 1 and picked == [] and "Hyprland 0.56" in text and "`hyprmosaic update` switches" in text,
            "--rebuild, a 0.56 checkout on Hyprland 0.57: nothing built (%r)" % text)
     (co / "HYPRLAND_VERSION").write_text("0.57\n")
     n.update({"--rebuild", "--yes"})
@@ -513,7 +513,7 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
     q = load("omarchy", home)
     q.SNAPSHOT_CACHE.unlink(missing_ok=True)
     (state / "install.json").write_text(json.dumps({"version": "1.9.70", "hyprland": "0.56"}))
-    os.environ["HYPRDRIVE_HYPRLAND_VERSION"] = "0.57"
+    os.environ["HYPRMOSAIC_HYPRLAND_VERSION"] = "0.57"
     lines_at = {A: None, B: b"0.57\n"}  # None: no HYPRLAND_VERSION at A (404)
     approve = [A]
     qrels = [{"tag_name": "v1.9.72-hl57", "draft": False, "prerelease": False}]
@@ -578,7 +578,7 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
     approve[0] = A  # marketplace approved v1.9.71 for 0.56
     qrels[:] = [{"tag_name": "v1.9.72-hl57", "draft": False, "prerelease": False}]
     (state / "install.json").write_text(json.dumps({"version": "1.9.70", "hyprland": "0.57"}))
-    os.environ["HYPRDRIVE_HYPRLAND_VERSION"] = "0.57"
+    os.environ["HYPRMOSAIC_HYPRLAND_VERSION"] = "0.57"
     q.SNAPSHOT_CACHE.unlink(missing_ok=True)
     q.CHECK_CACHE.unlink(missing_ok=True)
     r = q.check(refresh=True)
@@ -631,7 +631,7 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
     picked.clear()
     rc, text = said(q.update, {"--approved", "--yes"})
     expect(rc == 1 and picked == [], "#24 same-line 0.57: 502 reading approved line installs nothing (%r)" % text)
-    os.environ["HYPRDRIVE_HYPRLAND_VERSION"] = "0.56"
+    os.environ["HYPRMOSAIC_HYPRLAND_VERSION"] = "0.56"
 
     # ISSUE #7: check() reports dirty checkout live, and --discard-local forwards discard=True.
     dco = home / "checkout-dirty-check"
@@ -659,13 +659,13 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
 
     # Qt 6.12 Color qualification & panel update UX regression checks.
     import re as _re
-    panel_qml = (ROOT / "ui/HyprdrivePanel.qml").read_text()
-    expect("import qs.Commons as Commons" in panel_qml, "Qt 6.12: HyprdrivePanel.qml imports qs.Commons as Commons")
+    panel_qml = (ROOT / "ui/HyprMosaicPanel.qml").read_text()
+    expect("import qs.Commons as Commons" in panel_qml, "Qt 6.12: HyprMosaicPanel.qml imports qs.Commons as Commons")
     bare_color = [l.strip() for l in panel_qml.splitlines()
                   if not l.strip().startswith("//") and _re.search(r"(?<![.\w])Color\.", l)]
-    expect(bare_color == [], "Qt 6.12: no unqualified Color. in HyprdrivePanel.qml (%r)" % bare_color)
+    expect(bare_color == [], "Qt 6.12: no unqualified Color. in HyprMosaicPanel.qml (%r)" % bare_color)
     expect("--discard-local" in panel_qml and "updDirty" in panel_qml and "updApprovedWrongLine" in panel_qml,
-           "#7/#24: HyprdrivePanel.qml handles dirty checkout and wrong-line approved build")
+           "#7/#24: HyprMosaicPanel.qml handles dirty checkout and wrong-line approved build")
     sp_path = ROOT / "ui/settings/SettingsPage.qml"
     if sp_path.is_file():
         sp_qml = sp_path.read_text()
@@ -679,8 +679,8 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
         (home / "bin" / t).write_text("#!/bin/sh\n")
         (home / "bin" / t).chmod(0o755)
     os.environ.pop("TERMINAL", None)
-    cmd = o.terminal_command(["hyprdrive", "update"])
-    expect(cmd and cmd[1:] == ["-e", "hyprdrive", "update"], "a terminal is found and runs the command")
+    cmd = o.terminal_command(["hyprmosaic", "update"])
+    expect(cmd and cmd[1:] == ["-e", "hyprmosaic", "update"], "a terminal is found and runs the command")
     (home / "bin" / "kitty").unlink()
     expect(o.terminal_command(["x"]) is None, "no terminal: None (the settings open GitHub instead)")
 

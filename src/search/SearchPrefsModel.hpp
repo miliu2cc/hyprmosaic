@@ -56,7 +56,7 @@
 //
 // THE FILE (version 1): text, one record per line, fields separated by tabs,
 // a tab / newline / CR / backslash inside a field written \t \n \r \\:
-//   hyprdrive-search 1
+//   hyprmosaic-search 1
 //   pin    <unix time> <query> <result id> <label>
 //   hide   <unix time> <result id or group:NAME> <label>
 //   learn  <last unix time> <count> <query> <result id>
@@ -112,7 +112,7 @@ namespace Hyprdrive::SearchPrefs {
     inline constexpr std::string_view AGENT_ID = "agent:"; // an agent row's id (overviewRowPrefId)
     inline constexpr size_t  MAX_FIELD         = 4096;
     inline constexpr size_t  MIN_PREFIX        = 2;
-    inline constexpr std::string_view HEADER   = "hyprdrive-search";
+    inline constexpr std::string_view HEADER   = "hyprmosaic-search";
     inline constexpr std::string_view GROUP    = "group:";
     inline constexpr size_t  MAX_TAG_CODEPOINTS  = 32;
     inline constexpr size_t  MAX_TAGS_PER_RESULT = 16;
@@ -407,7 +407,7 @@ namespace Hyprdrive::SearchPrefs {
             const auto F = splitTabs(line);
             if (first) {
                 first = false;
-                // "hyprdrive-search N". No header at all: the lines are read as
+                // "hyprmosaic-search N". No header at all: the lines are read as
                 // version 1 (a hand-made or truncated file still counts).
                 if (line.starts_with(HEADER)) {
                     const auto REST = line.substr(HEADER.size());

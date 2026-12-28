@@ -27,25 +27,6 @@ bool drawnFavorite(const std::string& id) {
     return AppSearch::entryForId(id) || placedFolder(id);
 }
 
-bool overlayUp() {
-    return Config::getValue<bool>(KEY_HOT_KEYS) && Config::getValue<bool>(KEY_HOTKEY_OVERLAY) && Time::steadyNow() < g_overlayUntil;
-}
-
-// X34. Reveal the dock while the overlay is up, on the same `want` the pressure
-// barrier feeds. The reference calls `dock._show()` and then leans on the
-// timeout's `_updateDashVisibility()` to put it back -- so the hold ENDS with
-// the overlay rather than being undone separately, which is what a deadline
-// read once per frame gives for free.
-//
-// Gated on `hotkeys-show-dock`, and the reference gates it again on the dock
-// being hideable at all (`_intellihideIsEnabled || _autohideIsEnabled`) -- with
-// autohide off the pill is already up and there is nothing to reveal.
-bool overlayHoldsDock() {
-    return Config::getValue<bool>(KEY_HOT_KEYS) && Config::getValue<bool>(KEY_HOTKEY_DOCK) && Config::getValue<bool>(KEY_AUTOHIDE) && Time::steadyNow() < g_overlayUntil;
-}
-
-
-
 float bounceCurve(float t) {
     if (t <= 0.F || t >= 1.F)
         return 0.F;
@@ -225,53 +206,6 @@ void renderBadge(PHLMONITOR monitor, const SItem& item, bool badgesOn) {
     g_pHyprRenderer->context().m_pass.add(makeUnique<CTexPassElement>(text));
 }
 
-// X34. The Hot-Key visual aid. `_updateNumberOverlay` numbers the icons 1..9,
-// gives the TENTH a `0` -- the digit on its key, not its ordinal -- and leaves
-// every icon past that without one.
-//
-// Reference divergence worth naming: the reference numbers `getAppIcons()`
-// (every child with an `.icon`) but ACTIVATES out of a list filtered on
-// `.child.app`, so once X35 puts trash and mounts in the dash the number drawn
-// on an icon and the slot its key reaches can drift apart. Here both come from
-// `LAYOUT.items`, which is ONE list, so they cannot.
-void renderNumberOverlay(PHLMONITOR monitor, const SItem& item, int index) {
-    if (!overlayUp() || index >= NUM_HOTKEYS)
-        return;
-
-    const int   DIGIT = (index + 1) % 10; // the tenth slot is `0`
-    const float SCALE = std::max(monitor->m_scale, 0.01F);
-    const float ICON  = sc<float>(item.iconBox.width) / SCALE; // logical px, as the reference measures
-
-    const float FONT  = std::round(std::max(NUMBER_FONT_MIN, NUMBER_FONT_RATIO * ICON));
-    const float SIZE  = std::round(FONT * NUMBER_BOX_RATIO * SCALE);
-
-    const auto  TEX = OverviewRender::text(std::to_string(DIGIT), CHyprColor{1.F, 1.F, 1.F, 1.F}, std::max(1, sc<int>(std::round(FONT * SCALE))));
-    if (!TEX || !TEX->ok())
-        return;
-
-    // `ActorAlign.START` on both axes and the CSS adds no margin: flush into the
-    // icon's top-left corner.
-    const float X = sc<float>(item.iconBox.x);
-    const float Y = sc<float>(item.iconBox.y);
-
-    CRectPassElement::SRectData bg;
-    bg.box   = CBox{std::round(X), std::round(Y), SIZE, SIZE};
-    bg.color = CHyprColor{0.F, 0.F, 0.F, NUMBER_BG_ALPHA};
-    // Truncated for the same reason the running dot is: a radius even slightly
-    // over half the box collapses the circle into a diamond.
-    bg.round         = sc<int>(SIZE / 2.F);
-    bg.roundingPower = 2.F;
-    g_pHyprRenderer->context().m_pass.add(makeUnique<CRectPassElement>(bg));
-
-    // `text-align: center`, and vertically too -- the label fills the bin.
-    CTexPassElement::SRenderData text;
-    text.tex = TEX;
-    text.box = CBox{std::round(X + (SIZE - sc<float>(TEX->m_size.x)) / 2.F), std::round(Y + (SIZE - sc<float>(TEX->m_size.y)) / 2.F), sc<float>(TEX->m_size.x),
-                    sc<float>(TEX->m_size.y)};
-    text.a   = 1.F;
-    g_pHyprRenderer->context().m_pass.add(makeUnique<CTexPassElement>(text));
-}
-
 // X32. A pinned favourite that is not running has no window class, so the class
 // lookup that used to be the whole of this cannot name it -- its desktop entry
 // is the only source. Ordered so a running app is still named by its class,
@@ -355,10 +289,8 @@ void renderWindowPeek(PHLMONITOR monitor, float alpha) {
             continue;
         }
 
-        std::string app = AppSearch::appNameForClass(Hyprdrive::AppIdentity::groupKey(WINDOW));
-        if (app.empty())
-            app = WINDOW->metadata().appID();
-        std::string title = WINDOW->metadata().title();
+        const auto app = OverviewWindow::previewAppName(WINDOW);
+        std::string title = OverviewWindow::previewTitle(WINDOW);
         if (title.size() > PEEK_TITLE_MAX) {
             size_t cut = PEEK_TITLE_MAX - 1;
             while (cut > 0 && (sc<unsigned char>(title[cut]) & 0xC0) == 0x80)
@@ -392,8 +324,9 @@ void renderWindowPeek(PHLMONITOR monitor, float alpha) {
         }
         s_lastFlyingPlate.erase(WINDOW.get());
 
-        const auto  POS = WINDOW->m_realPosition->value() - monitor->m_position;
-        const auto  SZ  = WINDOW->m_realSize->value();
+        const auto MINI = Mosaic::miniatureBox(WINDOW);
+        const auto POS  = (MINI ? MINI->pos() : WINDOW->m_realPosition->value()) - monitor->m_position;
+        const auto SZ   = MINI ? MINI->size() : WINDOW->m_realSize->value();
         // Only the part of the window ON this monitor. A scrolling desktop keeps
         // windows parked beside the screen, and they were labelled too -- at the
         // edge, or off it entirely (user, 2026-09-29: "not useful"). Mostly out
@@ -542,12 +475,6 @@ void forgetMonitor(MONITORID id) {
 
 // IS ANYTHING ON THE DOCK STILL MOVING? The one list, in one place.
 //
-// It was three: an inline `autohideAnimating || WIGGLING || overlayUp` in
-// damageIfChanged, a `T < 1` inside renderTooltip, and a four-term early return
-// at the bottom of render(). Each had its own copy of the same doLater, and a
-// new animation had to find and join all three -- which is how the tooltip fade
-// ended up with a pump of its own that nothing else knew about.
-//
 // It is still called from TWO places, and that is deliberate rather than a job
 // half done. damageIfChanged runs on render.pre AND on pointer motion, so it is
 // the only one reached while the dock is fully away (render() returns on an
@@ -584,10 +511,6 @@ const char* needsFramesReason(PHLMONITOR monitor, const SLayout& layout, const S
     if (layout.pill.empty() && Config::getValue<bool>(KEY_AUTOHIDE) && Config::getValue<bool>(KEY_URGENT_NOTIFY) && anyUrgent(baseLayout(monitor).items, tally) &&
         std::fmod(elapsedMs(urgentEpoch()), WIGGLE_PERIOD_MS) < URGENT_HOP_MS + 50.F)
         return "urgent-hop";
-
-    // X34. The hotkey overlay fades.
-    if (overlayUp())
-        return "hotkey-overlay";
 
     if (g_menu && g_menu->monitor == monitor->m_id && menuHoverRunning(*g_menu))
         return "menu-hover";
@@ -666,7 +589,7 @@ const char* needsFramesReason(PHLMONITOR monitor, const SLayout& layout, const S
 }
 
 // The bool the render path asks for, and the NAME of whichever term answered,
-// for `hyprdrive:debug frames`. One chain, so the answer and the explanation
+// for `hyprmosaic:debug frames`. One chain, so the answer and the explanation
 // can never disagree (2026-09-15).
 bool needsFrames(PHLMONITOR monitor, const SLayout& layout, const STally& tally) {
     return needsFramesReason(monitor, layout, tally) != nullptr;
@@ -762,7 +685,6 @@ bool damageIfChanged(PHLMONITOR monitor) {
             state.tiltY = sc<int>(std::round(MOUSE.y));
         }
         state.caret         = caretIndex();
-        state.overlay       = overlayUp();
 
         if (ghostShowing()) {
             const auto GHOST = ghostBoxAt(monitor, g_dockDrag.drag->home, g_dockDrag.drag->grab, g_dockDrag.drag->at);
@@ -853,7 +775,7 @@ void minimizeWithFlight(PHLMONITOR monitor, PHLWINDOW window, bool bounceOnLand,
 }
 
 CBox roomPillGlobal(PHLMONITOR monitor) {
-    if (!monitor || Config::getValue<bool>(KEY_AUTOHIDE) || !Config::getValue<bool>("plugin:hyprdrive:dock:windows_make_room"))
+    if (!monitor || Config::getValue<bool>(KEY_AUTOHIDE) || !Config::getValue<bool>("plugin:hyprmosaic:dock:windows_make_room"))
         return {};
     const auto& L = baseLayout(monitor);
     if (L.pill.w < 1 || L.pill.h < 1)
@@ -863,7 +785,7 @@ CBox roomPillGlobal(PHLMONITOR monitor) {
 }
 
 CBox zoomPillGlobal(PHLMONITOR monitor) {
-    if (!monitor || !Config::getValue<bool>(KEY_ENABLED) || !Config::getValue<bool>("plugin:hyprdrive:dock:show_while_zoomed"))
+    if (!monitor || !Config::getValue<bool>(KEY_ENABLED) || !Config::getValue<bool>("plugin:hyprmosaic:dock:show_while_zoomed"))
         return {};
     const auto& L = baseLayout(monitor);
     if (L.pill.w < 1 || L.pill.h < 1)
@@ -1187,6 +1109,12 @@ void render(PHLMONITOR monitor) {
 
     const auto LAYOUT = layout(monitor);
     if (LAYOUT.pill.empty()) {
+        // This output can have windows in flight even when the dock belongs
+        // to a different output. Advance them against the screen edge.
+        if (Flight::anyOn(monitor)) {
+            Flight::renderFlights(monitor, LAYOUT, Time::steadyNow(), scrollOverviewForMonitor(monitor) != nullptr);
+            pumpFrame(monitor);
+        }
         renderUrgentHop(monitor);
         if (Config::getValue<bool>(KEY_AUTOHIDE)) {
             // This branch returns before the frame pump at the end of render(),
@@ -1435,11 +1363,6 @@ void render(PHLMONITOR monitor) {
 
             renderBadge(monitor, ITEM, BADGES);
         }
-
-        // X34. Over the badge and the dot, because it is transient and it is the
-        // thing being read for as long as it is up. OUTSIDE the running gate:
-        // a pinned app that is not running still has a key.
-        renderNumberOverlay(monitor, ITEM, sc<int>(&ITEM - LAYOUT.items.data()));
     }
 
     // THE ARRANGEMENT's leavers: an app that closed shrinks and fades where it
@@ -1606,18 +1529,19 @@ void render(PHLMONITOR monitor) {
     else if (Stacks::isOpen())
         renderTooltip(monitor, LAYOUT, CBox{}, "");
     else if (CELL)
-        renderTooltip(monitor, LAYOUT, CELL->first, CELL->second->metadata().title(), sc<float>(g_hover.drawn.y), tooltipSubject(CELL->second),
+        renderTooltip(monitor, LAYOUT, CELL->first, OverviewWindow::previewTitle(CELL->second), sc<float>(g_hover.drawn.y), tooltipSubject(CELL->second),
                       peekWindowsOn(monitor, {CELL->second}));
     else if (HASHOVER) {
         const float ABOVE = (panelOn(monitor) && g_hover.drawn.height >= 1) ? sc<float>(g_hover.drawn.y) : 0.F;
         // Dock stacks A: a stack's tooltip says when its folder is gone (and,
         // later, a trash error) after its name.
-        std::string tipName = itemName(*HOVEREDITEM);
+        const auto WINDOWS = HOVEREDITEM->uri.empty() && !HOVEREDITEM->scratchpad ? itemWindows(*HOVEREDITEM) : std::vector<PHLWINDOW>{};
+        const auto PRIVATE = std::ranges::find_if(WINDOWS, OverviewWindow::previewProtected);
+        std::string tipName = PRIVATE != WINDOWS.end() ? OverviewWindow::previewTitle(*PRIVATE) : itemName(*HOVEREDITEM);
         if (HOVEREDITEM->stack)
             if (const auto SUFFIX = Stacks::tooltipSuffix(HOVEREDITEM->stackPath); !SUFFIX.empty())
                 tipName += "  \u00b7  " + SUFFIX;
-        renderTooltip(monitor, LAYOUT, HOVEREDITEM->iconBox, tipName, ABOVE, HOVEREDITEM->subject,
-                      HOVEREDITEM->uri.empty() && !HOVEREDITEM->scratchpad ? peekWindowsOn(monitor, itemWindows(*HOVEREDITEM)) : std::vector<PHLWINDOW>{});
+        renderTooltip(monitor, LAYOUT, HOVEREDITEM->iconBox, tipName, ABOVE, HOVEREDITEM->subject, peekWindowsOn(monitor, WINDOWS));
     } else if (HOVERAPPS)
         renderTooltip(monitor, LAYOUT, LAYOUT.showApps, scrollOverviewForMonitor(monitor) ? "Exit Overview" : "Show Overview", 0.F, "show-apps");
     else

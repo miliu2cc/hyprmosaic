@@ -140,7 +140,7 @@ namespace Hyprdrive::DesktopSwitch {
 
     enum class ECause : uint8_t {
         Other,    // a swipe, a script's `hyprctl dispatch workspace`, the overview...
-        Keyboard, // a key or scroll bind (or hyprdrive's own desktop dispatcher)
+        Keyboard, // a key or scroll bind (or hyprmosaic's own desktop dispatcher)
         Focus,    // focus moving to a window on another desktop
     };
 

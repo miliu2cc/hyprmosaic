@@ -1,9 +1,9 @@
--- Load Hyprdrive fragments from ~/.config/hypr/hyprdrive/ in filename order.
+-- Load HyprMosaic fragments from ~/.config/hypr/hyprmosaic/ in filename order.
 --
 -- Required from hyprland.lua, AFTER the rest of your config, so plugin keys and
 -- binds land on top of the desktop without rewriting its files:
---   plain Hyprland:  require("hyprdrive")        (~/.config/hypr is on package.path)
---   Omarchy:         require("hypr.hyprdrive")   (Omarchy adds ~/.config to it)
+--   plain Hyprland:  require("hyprmosaic")        (~/.config/hypr is on package.path)
+--   Omarchy:         require("hypr.hyprmosaic")   (Omarchy adds ~/.config to it)
 -- Both name this file; `make install` adds whichever fits (Integration).
 --
 -- ONE BAD FRAGMENT NEVER TAKES THE OTHERS WITH IT. Each runs under pcall. On
@@ -16,7 +16,7 @@
 -- together at the end, as ONE error naming each file, so they still reach
 -- configerrors (and the red banner) instead of disappearing.
 
-local dest = (os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.config")) .. "/hypr/hyprdrive"
+local dest = (os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.config")) .. "/hypr/hyprmosaic"
 local handle = io.popen("find '" .. dest:gsub("'", "'\\''") .. "' -maxdepth 1 -type f -name '*.lua' -printf '%f\\n' 2>/dev/null | sort")
 if not handle then
   return
@@ -32,5 +32,5 @@ end
 handle:close()
 
 if #failed > 0 then
-  error("hyprdrive: " .. #failed .. " fragment(s) in " .. dest .. " failed (the others loaded):\n  " .. table.concat(failed, "\n  "), 0)
+  error("hyprmosaic: " .. #failed .. " fragment(s) in " .. dest .. " failed (the others loaded):\n  " .. table.concat(failed, "\n  "), 0)
 end

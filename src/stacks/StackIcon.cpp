@@ -271,11 +271,11 @@ namespace Hyprdrive::Stacks {
 
         const auto PILEITEMS = pileLayout(S->path, iconBox);
         if (PILEITEMS.empty()) {
-            // EMPTY (or not read yet). Dock stacks C: hyprdrive's open tray with
+            // EMPTY (or not read yet). Dock stacks C: hyprmosaic's open tray with
             // two ghost cards in the accent, and the folder's own icon small on
             // its front, so an empty Downloads is still Downloads. With
             // builtin_icons off: the theme's folder inside the outline.
-            if (Config::getValue<bool>("plugin:hyprdrive:dock:builtin_icons")) {
+            if (Config::getValue<bool>("plugin:hyprmosaic:dock:builtin_icons")) {
                 CBox tray = outline;
                 tray.expand(-outline.width * 0.04);
                 add(OverviewRender::appIcon(std::string(BuiltinIcons::STACK_EMPTY), false, false, REST * 0.88 * 0.92), tray, 0.F, alpha);

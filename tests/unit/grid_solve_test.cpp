@@ -1,7 +1,7 @@
 // Host test for GridSolve.hpp: the overview grid's order and the one-solve-
 // per-drawn-frame rule (#9 "a hovered tile jumps right with motion off", #7
 // "tiles shake with motion on"), and the three tile orders the overview can
-// take as it opens (plugin:hyprdrive:overview_tile_order): last used,
+// take as it opens (plugin:hyprmosaic:overview_tile_order): last used,
 // creation order, and matching the windows' places on the desktop.
 //
 // THE FORCED REPRODUCTION. Two windows side by side, 621x670 logical each (the

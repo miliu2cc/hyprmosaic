@@ -42,6 +42,7 @@
 #include "ConfigureHold.hpp"
 #include "IOverview.hpp"
 #include "Minimize.hpp"
+#include "Mosaic.hpp"
 #include "OverviewPassElement.hpp"
 #include "Window.hpp"
 #include "globals.hpp"
@@ -62,11 +63,8 @@
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 #include <hyprland/src/output/Monitor.hpp>
 #include <hyprland/src/state/MonitorState.hpp>
-#include <hyprland/src/state/WorkspaceState.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/pass/BorderPassElement.hpp>
-#include <hyprland/src/state/MonitorState.hpp>
-#include <hyprland/src/state/WorkspaceState.hpp>
 #undef protected
 #undef private
 
@@ -83,8 +81,8 @@ using Hyprdrive::Dock::SLayout;
 
 namespace {
 
-constexpr const char* KEY_MINIMIZE_MS = "plugin:hyprdrive:dock:minimize_ms";
-constexpr const char* KEY_FLIGHT_LOG  = "plugin:hyprdrive:dock:flight_log";
+constexpr const char* KEY_MINIMIZE_MS = "plugin:hyprmosaic:dock:minimize_ms";
+constexpr const char* KEY_FLIGHT_LOG  = "plugin:hyprmosaic:dock:flight_log";
 
 // dock:minimize_ms, a hot read (Config.hpp): every flight, every frame.
 int minimizeMs() {
@@ -416,8 +414,9 @@ CBox windowRenderBox(PHLMONITOR monitor, const PHLWINDOW& window) {
     if (!monitor || !window)
         return {};
 
-    const auto POS   = window->m_realPosition->value();
-    const auto SIZE  = window->m_realSize->value();
+    const auto MINI  = Mosaic::miniatureBox(window);
+    const auto POS   = MINI ? MINI->pos() : window->m_realPosition->value();
+    const auto SIZE  = MINI ? MINI->size() : window->m_realSize->value();
     const auto SCALE = std::max(monitor->m_scale, 0.01F);
 
     return CBox{(POS.x - monitor->m_position.x) * SCALE, (POS.y - monitor->m_position.y) * SCALE, SIZE.x * SCALE, SIZE.y * SCALE};
@@ -521,6 +520,7 @@ void landingSanity(SFlight& flight, PHLMONITOR monitor, const char* reason) {
         return;
     }
 
+    Mosaic::onRestoreLanded(WINDOW);
     const auto MON = monitor ? monitor : WINDOW->m_monitor.lock();
 
     if (flight.isDriven() && MON) {
@@ -585,10 +585,10 @@ void landingSanity(SFlight& flight, PHLMONITOR monitor, const char* reason) {
 // after the flight has begun landing (there is nothing left to reverse, and
 // dropping it silently is how a landing's geometry write-back went missing) and
 // by abortAll.
-void completeAndErase(std::vector<SFlight>::iterator it, PHLMONITOR monitor, const char* reason) {
+std::vector<SFlight>::iterator completeAndErase(std::vector<SFlight>::iterator it, PHLMONITOR monitor, const char* reason) {
     transition(*it, EFlightPhase::Done, reason);
     landingSanity(*it, monitor, reason);
-    g_flights.erase(it);
+    return g_flights.erase(it);
 }
 
 // Z9 round five. The click-time restore treatment: the window comes off the
@@ -596,10 +596,14 @@ void completeAndErase(std::vector<SFlight>::iterator it, PHLMONITOR monitor, con
 // keyboard back when other windows exist (round four's seat-only focus was a
 // squatter; focusState re-asserted the OTHER window and the client went dark
 // again). The overview path then hides it for the flight, under a lease.
-CBox restoreForFlight(PHLMONITOR monitor, const PHLWINDOW& window, const CBox& iconBox, CHiddenLease& lease) {
-    g_restoringForFlight = window;
-    Minimize::restore(window);
-    g_restoringForFlight = {};
+std::optional<CBox> restoreForFlight(PHLMONITOR& monitor, const PHLWINDOW& window, const CBox& iconBox, CHiddenLease& lease) {
+    const auto previous = std::exchange(g_restoringForFlight, PHLWINDOWREF{window});
+    const bool RESTORED = Minimize::restore(window);
+    g_restoringForFlight = previous;
+    if (!RESTORED)
+        return std::nullopt;
+    if (const auto actual = window->m_monitor.lock(); actual && actual->m_enabled)
+        monitor = actual;
     warpRestoredWindowAnims(window);
     window->presentation().refreshValues();
     if (const auto* BG = Hyprdrive::Priv::borderGradient(window); BG && BG->m_fadeProgress)
@@ -618,7 +622,7 @@ CBox restoreForFlight(PHLMONITOR monitor, const PHLWINDOW& window, const CBox& i
             });
             g_flightDoLaterSeqs.push_back(seq);
         }
-        return {};
+        return CBox{};
     }
 
     // Capture the layout's target BEFORE parking -- setValueAndWarp moves the
@@ -716,7 +720,8 @@ EReverse reverse(PHLMONITOR monitor, const PHLWINDOW& window, bool restoring) {
         if (old.isDriven())
             window->presentation().setAnimatingIn(false);
         old.hidden.release();
-        Minimize::minimize(window, false); // keep focus: the flight hands off at landing
+        if (!Minimize::minimize(window, false)) // keep focus: the flight hands off at landing
+            return EReverse::Completed;
         // Z14, for the reversal too (user, 2026-09-30: spam-minimizing left the
         // window drawn at full size behind every other flight). The stash move
         // arms Hyprland's own fades and geometry animations on the REAL window,
@@ -781,24 +786,24 @@ bool isRestoreFlight(const PHLWINDOW& window) {
 
 void minimize(PHLMONITOR monitor, PHLWINDOW window, bool bounceOnLand, std::optional<CBox> startBox) {
     ConfigureHold::CHold oneResize;
+    if (!window || Minimize::isMinimized(window))
+        return;
     // Z5/Z9r5. Mid-restore click: put it back from mid-air. The window is REAL
     // (hidden) during a restore flight now, so the gate is the flight's
     // existence, and reverse() performs the unhide + stash.
-    if (window && reverse(monitor, window, false) == EReverse::Swapped)
+    if (reverse(monitor, window, false) == EReverse::Swapped)
         return;
 
     // The window's own monitor, whichever dock or keybind asked: the flight
     // leaves from where the window IS and lands in that monitor's dock.
-    if (window && !Minimize::isMinimized(window)) {
-        if (const auto WINDOWMON = window->m_monitor.lock(); WINDOWMON && WINDOWMON->m_enabled)
-            monitor = WINDOWMON;
-    }
+    if (const auto WINDOWMON = window->m_monitor.lock(); WINDOWMON && WINDOWMON->m_enabled)
+        monitor = WINDOWMON;
 
     const int  DURATION = minimizeMs();
     // A snapping animation clock (speed 0, or animations:enabled = 0) is the
     // no-flight path: minimized and focus handed off at once, as a landed
     // flight leaves it -- not a flight that finishes on the next frame.
-    const bool ANIMATE  = monitor && window && DURATION > 0 && Hyprdrive::Motion::Clock::enabled() && !Minimize::isMinimized(window);
+    const bool ANIMATE = monitor && DURATION > 0 && Motion::Clock::enabled() && Config::getValue<bool>("plugin:hyprmosaic:dock:enabled");
 
     // Must be read before the stash, which moves the window off its workspace and
     // so destroys both the tile and the real box.
@@ -809,7 +814,8 @@ void minimize(PHLMONITOR monitor, PHLWINDOW window, bool bounceOnLand, std::opti
     // Keep focus only when a flight will actually play (ANIMATE); the flight
     // hands off at its landing. With no flight there is nothing to stay bright
     // for, so hand off immediately like any other minimize.
-    Minimize::minimize(window, !ANIMATE);
+    if (!Minimize::minimize(window, !ANIMATE || from.empty()))
+        return;
     // Z14 (user): "the window shadows do not follow it down" -- the stash move
     // arms MOVE_FROM_WORKSPACE / fade animations that draw the real window
     // (shadow included) fading at its OLD rect while the proxy departs. The
@@ -837,64 +843,45 @@ void minimize(PHLMONITOR monitor, PHLWINDOW window, bool bounceOnLand, std::opti
     }
 }
 
-// X54. The mirror of the minimize, and it has to keep the window STASHED for the
-// length of the flight: restoring first would put the real window on screen
-// instantly and the proxy would be a second copy of it. The actual restore
-// happens when the flight lands -- see renderFlights.
+// Restore first so the layout can supply its new destination. The desktop
+// drives the window itself, while the overview hides it behind a proxy.
 void restore(PHLMONITOR monitor, PHLWINDOW window) {
     ConfigureHold::CHold oneResize;
-    // Z5. Mid-minimize click: bring it straight back from mid-air -- and give it
-    // the same click-time restore treatment a fresh flight gets (Z9r5).
-    if (window && reverse(monitor, window, true) == EReverse::Swapped) {
-        if (monitor && Minimize::isMinimized(window)) {
-            const auto IT = find(window);
-            if (IT != g_flights.end()) {
-                const CBox TARGET = restoreForFlight(monitor, window, CBox{}, IT->hidden);
-                // restoreForFlight may have left the real window on screen
-                // (desktop path): upgrade the reversed proxy to a driven flight
-                // to match.
-                IT->kind = window->isHidden() ? EFlightKind::RestoreProxy : EFlightKind::RestoreDriven;
-                if (TARGET.width >= 1)
-                    IT->from = TARGET;
-            }
-        }
+    if (!window || !Minimize::isMinimized(window))
         return;
-    }
-
-    // The monitor it goes BACK to -- its home desktop's -- whichever dock or
-    // keybind asked. Its minimized copy sits on the stash, which lives on one
-    // monitor only and says nothing about where the window belongs.
-    if (window && Minimize::isMinimized(window)) {
-        const auto HOME = Minimize::originalWorkspace(window);
-        for (const auto& w : State::workspaceState()->workspaces()) {
-            const auto WS = w.lock();
-            if (!WS || Hyprdrive::Compat::id(WS) != HOME || Hyprdrive::Compat::isSpecial(WS))
-                continue;
-            if (const auto HOMEMON = WS->m_monitor.lock(); HOMEMON && HOMEMON->m_enabled)
-                monitor = HOMEMON;
-            break;
+    // The stash is shared across outputs. Resolve the window's home before
+    // reversing and let restore() switch to the final workspace in one step.
+    if (const auto home = Minimize::originalMonitor(window))
+        monitor = home;
+    if (monitor && reverse(monitor, window, true) == EReverse::Swapped) {
+        CHiddenLease lease;
+        const auto target = restoreForFlight(monitor, window, CBox{}, lease);
+        // Restoring fires workspace and focus callbacks. Reacquire the flight
+        // only after those have run, as they may have changed the flight list.
+        const auto it = find(window);
+        if (!target) {
+            if (it != g_flights.end())
+                g_flights.erase(it);
+            Minimize::handoffMinimizedFocus(window);
+            return;
         }
+        if (it == g_flights.end()) {
+            warpRestoredWindowAnims(window);
+            window->alpha()[Desktop::View::WINDOW_ALPHA_FADE]->setValueAndWarp(1.F);
+            return;
+        }
+        it->monitor = monitor->m_id;
+        it->hidden = std::move(lease);
+        it->kind = window->isHidden() ? EFlightKind::RestoreProxy : EFlightKind::RestoreDriven;
+        if (target->width >= 1)
+            it->from = *target;
+        return;
     }
 
     const int DURATION = minimizeMs();
-    zdbg("restoreImpl dur=%d mon=%d min=%d\n", DURATION, (int)(bool)monitor, window ? (int)Minimize::isMinimized(window) : -9);
-
-    if (!monitor || !window || DURATION <= 0 || !Hyprdrive::Motion::Clock::enabled() || !Minimize::isMinimized(window)) {
+    if (!monitor || DURATION <= 0 || !Motion::Clock::enabled() || !Config::getValue<bool>("plugin:hyprmosaic:dock:enabled")) {
         Minimize::restore(window);
         return;
-    }
-
-    // Z6 (user, 2026-08-07): a restore to ANOTHER desktop used to aim the flight
-    // off the screen edge and let Minimize::restore snap the workspace at landing
-    // -- "maximizing in the wrong place". GNOME switches first, so switch NOW and
-    // fly to the real box while the workspace slide plays underneath; both are
-    // monitor-anchored, so they compose. The overview path keeps its tile aim --
-    // there the user is looking at the cards, and the strip is the thing that
-    // says which desktop a tile is on.
-    if (!overviewOpenFor(monitor)) {
-        const auto HOME = Minimize::originalWorkspace(window);
-        if (HOME != WORKSPACE_INVALID && monitor->m_activeWorkspace && Hyprdrive::Compat::id(monitor->m_activeWorkspace) != HOME)
-            Minimize::showOriginalWorkspace(window);
     }
 
     // Y10/Z13. With the overview up, aim at the tile the window occupied when it
@@ -930,9 +917,11 @@ void restore(PHLMONITOR monitor, PHLWINDOW window) {
         const float MH    = sc<float>(monitor->m_size.y) * SCALE;
         // parked box: the dock band's centre. It is on screen for 0-1 frames at
         // alpha 0 before the first driven frame -- placement is cosmetic.
-        const CBox TARGET = restoreForFlight(monitor, window, CBox{MW / 2.F - 27.F, MH - 80.F, 54.F, 54.F}, lease);
-        if (TARGET.width >= 1)
-            TO = TARGET;
+        const auto TARGET = restoreForFlight(monitor, window, CBox{MW / 2.F - 27.F, MH - 80.F, 54.F, 54.F}, lease);
+        if (!TARGET)
+            return;
+        if (TARGET->width >= 1)
+            TO = *TARGET;
     }
 
     Hyprdrive::Dock::revealNow(monitor);
@@ -955,8 +944,7 @@ void restore(PHLMONITOR monitor, PHLWINDOW window) {
 // X46. A minimize flies into the app's OWN ICON. It used to fly into the preview
 // slot the minimize itself created, which is the entry X46 deletes; the icon is
 // where the window goes and where a click gets it back, so it is the honest
-// target. Ends when the clock runs out, or immediately if the icon went away
-// (app closed mid-flight).
+// target. If the icon is filtered or still being resolved, use the dock edge.
 //
 // Y5. GNOME's minimize at GNOME's numbers -- 400ms on EASE_OUT_EXPO, with the
 // window FADING as it scales, because `_minimizeWindow` eases opacity to 0
@@ -981,7 +969,7 @@ void renderFlights(PHLMONITOR monitor, const SLayout& layout, const Time::steady
             // the speed setting); the grace after it is a timeout.
             const float OVERAT = Hyprdrive::Motion::scaleDuration(sc<float>(std::max(0, DURATION)), Hyprdrive::Motion::Clock::scale());
             if (!OWNER || Hyprdrive::Config::realElapsedMs(it->startedAt) > OVERAT + FLIGHT_ORPHAN_GRACE_MS) {
-                completeAndErase(it, nullptr, OWNER ? "orphaned" : "monitor-gone");
+                it = completeAndErase(it, nullptr, OWNER ? "orphaned" : "monitor-gone");
                 continue;
             }
             ++it;
@@ -1005,7 +993,7 @@ void renderFlights(PHLMONITOR monitor, const SLayout& layout, const Time::steady
         if (WINDOW && ITEM == layout.items.end())
             ITEM = std::ranges::find_if(layout.items, [&](const SItem& item) { return item.wmClass == CLASS; });
 
-        if (!WINDOW || T >= 1.F || ITEM == layout.items.end()) {
+        if (!WINDOW || !WINDOW->mapped() || T >= 1.F) {
             zdbg("flightEnd id=%llu win=%d T=%f item=%d restoring=%d held=%d phase=%s\n", (unsigned long long)it->id, (int)(bool)WINDOW, T, ITEM != layout.items.end(),
                  (int)it->isRestore(), it->landHeldFrames, phaseName(it->phase));
 
@@ -1016,7 +1004,7 @@ void renderFlights(PHLMONITOR monitor, const SLayout& layout, const Time::steady
             // proxy at its landing box this frame, erase on the next pass, when
             // the real window overlaps it exactly (same box, same content -- the
             // seam is invisible).
-            if (WINDOW && it->isRestore() && it->hidden.held() && it->landHeldFrames < LAND_HOLD_FRAMES) {
+            if (WINDOW && WINDOW->mapped() && it->isRestore() && it->hidden.held() && it->landHeldFrames < LAND_HOLD_FRAMES) {
                 if (it->phase != EFlightPhase::LandingBridge) { // the first landing frame does the unhide
                     transition(*it, EFlightPhase::LandingBridge, "reached-target");
                     // The lease is the unhide AND Z20's draw-list refresh: without
@@ -1032,12 +1020,20 @@ void renderFlights(PHLMONITOR monitor, const SLayout& layout, const Time::steady
                 continue;
             }
 
-            transition(*it, EFlightPhase::Done, WINDOW ? (T >= 1.F ? "reached-target" : "icon-gone") : "window-gone");
+            transition(*it, EFlightPhase::Done, WINDOW && WINDOW->mapped() ? "reached-target" : "window-gone");
             landingSanity(*it, monitor, "landed");
             it = g_flights.erase(it);
             continue;
         }
 
+        CBox icon;
+        if (ITEM != layout.items.end() && !ITEM->iconBox.empty())
+            icon = ITEM->iconBox;
+        else {
+            const double SIDE = 32.0 * monitor->m_scale;
+            const auto CENTRE = layout.pill.empty() ? Vector2D{monitor->m_size.x * monitor->m_scale / 2.0, monitor->m_size.y * monitor->m_scale - SIDE / 2.0} : layout.pill.middle();
+            icon = CBox{CENTRE.x - SIDE / 2.0, CENTRE.y - SIDE / 2.0, SIDE, SIDE};
+        }
         const float E = Motion::curve(Motion::ESite::FLIGHT, T); // Y5: GNOME's EASE_OUT_EXPO (MotionSites.hpp)
         CBox        box;
         float       alpha;
@@ -1047,7 +1043,7 @@ void renderFlights(PHLMONITOR monitor, const SLayout& layout, const Time::steady
             // proxy draw at all. The target is the layout's live goal, so a
             // retile mid-flight retargets the flight for free.
             const float SCALE = std::max(monitor->m_scale, 0.01F);
-            const CBox  START = it->start.value_or(ITEM->iconBox);
+            const CBox  START = it->start.value_or(icon);
             const float A0    = it->alphaFrom.value_or(0.F);
             aimFlightKick(*it, START, it->from, A0, 1.F);
             box               = flightBox(*it, START, it->from, E, T);
@@ -1100,7 +1096,7 @@ void renderFlights(PHLMONITOR monitor, const SLayout& layout, const Time::steady
         if (it->isRestore()) {
             // Overview path: proxy machinery (Y5 divergence: GNOME does NOT fade
             // a window back in; the user asked for "fade out/in").
-            const CBox  START = it->start.value_or(ITEM->iconBox);
+            const CBox  START = it->start.value_or(icon);
             const float A0    = it->alphaFrom.value_or(0.F);
             aimFlightKick(*it, START, it->from, A0, 1.F);
             box     = flightBox(*it, START, it->from, E, T);
@@ -1110,11 +1106,11 @@ void renderFlights(PHLMONITOR monitor, const SLayout& layout, const Time::steady
         } else {
             const CBox  START = it->start.value_or(it->from);
             const float A0    = it->alphaFrom.value_or(1.F);
-            aimFlightKick(*it, START, ITEM->iconBox, A0, 0.F);
-            box     = flightBox(*it, START, ITEM->iconBox, E, T);
+            aimFlightKick(*it, START, icon, A0, 0.F);
+            box     = flightBox(*it, START, icon, E, T);
             alpha   = flightAlpha(*it, A0 * (1.F - E), T);
-            PREVBOX = flightBox(*it, START, ITEM->iconBox, it->lastE.value_or(E), it->lastT.value_or(T));
-            VEL     = flightVel(*it, START, ITEM->iconBox, A0, 0.F, T);
+            PREVBOX = flightBox(*it, START, icon, it->lastE.value_or(E), it->lastT.value_or(T));
+            VEL     = flightVel(*it, START, icon, A0, 0.F, T);
         }
         it->lastE = E;
         it->lastT = T;
@@ -1133,7 +1129,7 @@ void renderFlights(PHLMONITOR monitor, const SLayout& layout, const Time::steady
         // and poured into the icon (or out of it, restoring) by the genie.
         if (Genie::enabled()) {
             const CBox  WINBOX  = it->isRestore() ? it->from : it->start.value_or(it->from);
-            const CBox  ICONBOX = it->isRestore() ? it->start.value_or(ITEM->iconBox) : ITEM->iconBox;
+            const CBox  ICONBOX = it->isRestore() ? it->start.value_or(icon) : icon;
             const float G       = it->isRestore() ? 1.F - E : E;
             // The surface alone: a border would be cut into the strips' edges.
             Genie::drawProxy(monitor, WINDOW, WINBOX, ICONBOX, G, [&] { Hyprdrive::Dock::drawFlightSurface(monitor, WINDOW, WINBOX, 1.F, now, false); });

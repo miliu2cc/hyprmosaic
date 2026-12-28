@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Remove Hyprdrive: everything scripts/install-fragments.sh put in place.
+# Remove HyprMosaic: everything scripts/install-fragments.sh put in place.
 #
-#   - the plugin:        $PREFIX/lib/hyprdrive/ (PREFIX default ~/.local), the
-#                        tray icon's helper (hyprdrive-tray) and the input-method
-#                        helper (hyprdrive-ime) with it; a running one ends with
+#   - the plugin:        $PREFIX/lib/hyprmosaic/ (PREFIX default ~/.local), the
+#                        tray icon's helper (hyprmosaic-tray) and the input-method
+#                        helper (hyprmosaic-ime) with it; a running one ends with
 #                        the session, like the loaded plugin
-#   - the CLIs:          $PREFIX/bin/hyprdrive-integration, hyprdrive-layout-cycle
-#   - the settings app:  $PREFIX/bin/hyprdrive-settings, $PREFIX/share/hyprdrive,
+#   - the CLIs:          $PREFIX/bin/hyprmosaic-integration, hyprmosaic-layout-cycle
+#   - the settings app:  $PREFIX/bin/hyprmosaic-settings, $PREFIX/share/hyprmosaic,
 #                        its .desktop entry (plain Hyprland installs)
-#   - the fragments:     ~/.config/hypr/hyprdrive/  (moved aside, not deleted:
+#   - the fragments:     ~/.config/hypr/hyprmosaic/  (moved aside, not deleted:
 #                        their raw-snippet blocks are the user's own edits)
-#   - the loader:        ~/.config/hypr/hyprdrive.lua
+#   - the loader:        ~/.config/hypr/hyprmosaic.lua
 #   - the require block install-fragments appended to ~/.config/hypr/hyprland.lua
 #   - the settings panel, when it was copied there by `make install`. A panel
 #     the marketplace installed is a git checkout: `omarchy plugin remove
-#     dragos.hyprdrive` removes that one, and this script says so.
+#     local.hyprmosaic` removes that one, and this script says so.
 #
-# Left alone: ~/.local/state/hyprdrive (favourites, stacks, Mosaic sizes),
+# Left alone: ~/.local/state/hyprmosaic (favourites, stacks, Mosaic sizes),
 # so a reinstall picks up where it was. Delete it by hand to start fresh.
 #
 # The compositor keeps the plugin it already loaded until the session ends:
@@ -25,22 +25,22 @@
 set -eu
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
 PREFIX=${PREFIX:-$HOME/.local}
-LIBDIR=$PREFIX/lib/hyprdrive
-CLI=$PREFIX/bin/hyprdrive-integration
-FRAGS=$CONFIG/hypr/hyprdrive
-LOADER=$CONFIG/hypr/hyprdrive.lua
+LIBDIR=$PREFIX/lib/hyprmosaic
+CLI=$PREFIX/bin/hyprmosaic-integration
+FRAGS=$CONFIG/hypr/hyprmosaic
+LOADER=$CONFIG/hypr/hyprmosaic.lua
 HYPRLAND_LUA=$CONFIG/hypr/hyprland.lua
-PANEL=$CONFIG/omarchy/plugins/dragos.hyprdrive
+PANEL=$CONFIG/omarchy/plugins/local.hyprmosaic
 
 if [ -d "$LIBDIR" ]; then rm -rf "$LIBDIR"; echo "removed $LIBDIR"; fi
 if [ -f "$CLI" ]; then rm -f "$CLI"; echo "removed $CLI"; fi
-for f in "$PREFIX/bin/hyprdrive" "$PREFIX/bin/hyprdrive-settings" "$PREFIX/bin/hyprdrive-layout-cycle" "$PREFIX/share/applications/hyprdrive-settings.desktop"; do
+for f in "$PREFIX/bin/hyprmosaic" "$PREFIX/bin/hyprmosaic-settings" "$PREFIX/bin/hyprmosaic-layout-cycle" "$PREFIX/share/applications/hyprmosaic-settings.desktop"; do
     if [ -f "$f" ] || [ -L "$f" ]; then rm -f "$f"; echo "removed $f"; fi
 done
-if [ -d "$PREFIX/share/hyprdrive/settings" ]; then
-    rm -rf "$PREFIX/share/hyprdrive/settings"
-    rmdir "$PREFIX/share/hyprdrive" 2>/dev/null || true
-    echo "removed the settings app from $PREFIX/share/hyprdrive"
+if [ -d "$PREFIX/share/hyprmosaic/settings" ]; then
+    rm -rf "$PREFIX/share/hyprmosaic/settings"
+    rmdir "$PREFIX/share/hyprmosaic" 2>/dev/null || true
+    echo "removed the settings app from $PREFIX/share/hyprmosaic"
 fi
 
 if [ -d "$FRAGS" ]; then
@@ -51,12 +51,12 @@ fi
 
 if [ -f "$LOADER" ]; then rm -f "$LOADER"; echo "removed $LOADER"; fi
 
-# Either spelling install-fragments writes: require("hypr.hyprdrive") on
-# Omarchy, require("hyprdrive") on plain Hyprland.
+# Either spelling install-fragments writes: require("hypr.hyprmosaic") on
+# Omarchy, require("hyprmosaic") on plain Hyprland.
 # Matched the way install-fragments matches it (review, 2026-11-09): either
 # quote, indentation, `require "x"` without parentheses. A spelling left behind
 # names the loader just removed, and every config parse then fails on it.
-if [ -f "$HYPRLAND_LUA" ] && grep -Eq "^[[:space:]]*require[[:space:]]*\\(?[[:space:]]*[\"'](hypr\\.)?hyprdrive[\"']" "$HYPRLAND_LUA"; then
+if [ -f "$HYPRLAND_LUA" ] && grep -Eq "^[[:space:]]*require[[:space:]]*\\(?[[:space:]]*[\"'](hypr\\.)?hyprmosaic[\"']" "$HYPRLAND_LUA"; then
     # Exactly the block install-fragments appends: its comment and the require.
     python3 - "$HYPRLAND_LUA" <<'PY'
 import sys, re, os, stat
@@ -65,10 +65,10 @@ p = sys.argv[1]
 # must not reappear as a umask-default 0644 copy (marketplace review, #11012).
 mode = stat.S_IMODE(os.stat(p).st_mode)
 s = open(p).read()
-s2 = re.sub(r'\n?-- Hyprdrive \(overview \+ dock\)\. Fragments live in hypr/hyprdrive/\.\n', '\n', s)
-s2 = re.sub(r'^[ \t]*require[ \t]*\(?[ \t]*["\'](hypr\.)?hyprdrive["\'][ \t]*\)?[ \t]*;?[ \t]*\n?', '', s2, flags=re.M)
+s2 = re.sub(r'\n?-- HyprMosaic \(overview \+ dock\)\. Fragments live in hypr/hyprmosaic/\.\n', '\n', s)
+s2 = re.sub(r'^[ \t]*require[ \t]*\(?[ \t]*["\'](hypr\.)?hyprmosaic["\'][ \t]*\)?[ \t]*;?[ \t]*\n?', '', s2, flags=re.M)
 if s2 != s:
-    bak = p + ".hyprdrive-bak"
+    bak = p + ".hyprmosaic-bak"
     if os.path.lexists(bak):
         os.unlink(bak)
     with os.fdopen(os.open(bak, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode), "w") as fh:
@@ -78,20 +78,20 @@ if s2 != s:
     # left an empty hyprland.lua if anything stopped mid-write, and replacing a
     # dotfile manager's symlink with a plain file would cut it loose.
     real = os.path.realpath(p)
-    tmp = real + ".hyprdrive-tmp"
+    tmp = real + ".hyprmosaic-tmp"
     if os.path.lexists(tmp):
         os.unlink(tmp)
     with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode), "w") as fh:
         fh.write(s2)
     os.chmod(tmp, mode)
     os.replace(tmp, real)
-    print(f"removed the hyprdrive require() from {p} (backup: {p}.hyprdrive-bak)")
+    print(f"removed the hyprmosaic require() from {p} (backup: {p}.hyprmosaic-bak)")
 PY
 fi
 
 if [ -d "$PANEL" ]; then
     if [ -d "$PANEL/.git" ]; then
-        echo "settings panel installed from the marketplace: run  omarchy plugin remove dragos.hyprdrive"
+        echo "settings panel installed from the marketplace: run  omarchy plugin remove local.hyprmosaic"
     else
         rm -rf "$PANEL"
         echo "removed settings panel $PANEL"

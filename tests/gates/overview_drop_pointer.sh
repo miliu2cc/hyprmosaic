@@ -14,7 +14,7 @@ source "$(dirname "$0")/lib.sh"
 gate_begin odp
 rig_start
 cfg '{general={layout="mosaic"}}'
-cfg '{plugin={hyprdrive={mosaic={infinite_canvas=true}}}}'
+cfg '{plugin={hyprmosaic={mosaic={infinite_canvas=true}}}}'
 go 2; kw b1 700 450; go 1; kw a1 1100 900; kw a2 1100 900; kw a3 1100 900; focus "$(addr_of a3)"; sleep 0.5
 settle 3 geom
 $R overview >/dev/null; sleep 1.2

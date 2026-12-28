@@ -1,32 +1,8 @@
-# Hyprdrive
+# HyprMosaic
 
-Hyprdrive is a [Hyprland](https://hyprland.org) plugin that brings the best
-parts of other desktops to Hyprland: a macOS- and GNOME-style overview of every
-window, type-to-search, and a dock with live previews, all following your own
-theme.
+HyprMosaic is a modified version of [Hyprdrive by dragosol](https://github.com/dragosol/Hyprdrive), based on `v1.9.74-hl57` for Hyprland 0.57.2. It adds an adaptive Mosaic layout, a spatial overview, window search with keyboard shortcuts and animated minimize and restore.
 
-![Hyprdrive on native Hyprland: the overview, search, the dock and Mosaic](docs/media/hyprdrive-native.gif)
-
-**Early access** for plain Hyprland 0.57, on any distro: take the newest
-`vX.Y.Z-hl57` release from the
-[release list](https://github.com/dragosol/Hyprdrive/releases) and follow
-[Install](#install) below. For Hyprland 0.56 use the `hyprland-native` branch
-and its releases instead. It is in continuous development, so expect
-regular updates; feedback and bug reports are welcome in the
-[issues](https://github.com/dragosol/Hyprdrive/issues).
-
-This branch (`hyprland-0.57`) runs on plain Hyprland 0.57 and adds Mosaic, a
-hybrid layout, alongside the overview, a full dock with stacks and search. On
-[Omarchy](https://omarchy.org/) it notices Omarchy and integrates with it.
-
-[Website](https://hyprdrive.shastasia.com) ·
-[Demo film on YouTube](https://www.youtube.com/watch?v=RRkIViQvAOY) ·
-[All config keys](docs/CONFIG.md)
-
-> Built and tested against Hyprland **0.57.2**, in a headless test rig, with a
-> **Lua** config (`hyprland.lua`). Other Hyprland versions are not supported by
-> this branch: the plugin refuses to load on an ABI mismatch, which shows up as
-> `[he] Version mismatch`. For Hyprland 0.56 use the `hyprland-native` branch.
+[Build and install](#install) · [Configuration keys](docs/CONFIG.md) · [Upstream demo](https://www.youtube.com/watch?v=RRkIViQvAOY)
 
 ## What it does
 
@@ -36,12 +12,20 @@ Tap Super (press and release, no other key), or swipe up with 3 fingers:
 
 ![Tap Super: every window on every desktop, in one overview](https://hyprdrive.shastasia.com/readme/overview.gif)
 
-- A mission-control grid of real, compositor-rendered windows. On a trackpad it
-  follows your fingers, and reversing mid-swipe undoes it. Hover a tile to lift
-  it, click to go there, or close it with its X.
+- **Spatial overview** preserves the positions of your windows on a smaller
+  desktop. The workspace strip and search field sit above it, below the bar.
+  Click a window to focus it. Spatial mode arranges desktops horizontally.
+  Set `spatial_overview = false` to use the configured `layout` and enable
+  `mission_control` for a grid of windows on the focused desktop.
 - **Search, calculate or run:** just start typing. Installed apps, open windows,
   files and GNOME search providers come up in one list, sums are worked out as
   you type, and a command can be run straight from the field.
+  Matching windows show their workspace number, including the original number
+  of a minimized window. Type `3:` to find windows from desktop 3. With
+  `search:quick_jump` enabled, **Super + the displayed letter** selects a
+  preview. Plain letters keep typing. Holding Super freezes the assignments
+  and reserves Super+A through Super+Z while searching. Esc dismisses the
+  results first, then closes the overview.
 
   ![Just start typing: apps, windows and files in one search](https://hyprdrive.shastasia.com/readme/search.gif)
 
@@ -51,7 +35,7 @@ Tap Super (press and release, no other key), or swipe up with 3 fingers:
   composition shows underlined in the field, the candidate window sits under
   the caret, and Enter, Escape and the arrows do what they always do once
   nothing is being composed. With no input method running nothing changes.
-  Needs the `hyprdrive-ime` helper that `make install` puts beside the plugin.
+  Needs the `hyprmosaic-ime` helper that `make install` puts beside the plugin.
 
 - **Power and session actions** (`search:power_actions`, on by default): type
   lock, log out, restart, shut down or hibernate and that action comes up, run
@@ -61,8 +45,10 @@ Tap Super (press and release, no other key), or swipe up with 3 fingers:
   `loginctl lock-session` while an idle daemon of yours (hypridle, swayidle)
   is there to answer it.
 
-- A **workspace strip**. Drag a tile onto a strip cell and the window moves
-  there. Drop it on the empty cell and it gets a desktop of its own.
+- The **workspace strip** shows desktop numbers. In spatial overview, drag a
+  window to zoom out to a row of desktops. Drop it on a desktop, between two
+  desktops to insert one, on the plus sign to create one, or on the dock to
+  minimize it. Esc cancels the drag. The scene zooms back in when you finish.
 
   ![Drag a window to a new desktop](https://hyprdrive.shastasia.com/readme/new-desktop.gif)
 
@@ -87,8 +73,8 @@ Tap Super (press and release, no other key), or swipe up with 3 fingers:
 - Step through desktops with the scroll wheel, a trackpad swipe (with magnetic
   detents and a name pill on the card the swipe is settling on) or the
   keyboard.
-- Several monitors act as one. The overview opens and closes on all of them,
-  and Tab walks from the search to each monitor's grid.
+- The overview opens and closes on all monitors together. They share the
+  search query and selection. Use the arrow keys to navigate results.
 - On a scrolling-layout desktop, the 3-finger swipe first scrolls that
   desktop's windows, then carries on into the next or previous desktop past
   either end.
@@ -119,7 +105,7 @@ Tap Super (press and release, no other key), or swipe up with 3 fingers:
   not match, a little below the results whose names start with what you
   typed, with "tag: work" beside it. **Remove Tag** rows take them off again.
   Tags work for apps, files and folders, and the system menu's entries; they
-  live with the pins in `~/.local/state/hyprdrive/search`. Off, the tags are
+  live with the pins in `~/.local/state/hyprmosaic/search`. Off, the tags are
   kept but unused.
 - **Search learns** (`search:learn`, off by default; turn it on in Settings > Search): run a result that was
   not first for what you typed, twice, and it comes first for that. A pin
@@ -127,7 +113,7 @@ Tap Super (press and release, no other key), or swipe up with 3 fingers:
   is forgotten. Only searches are learned: a `/agent` command, a pick of an
   agent row, and anything longer than three words or 32 bytes (text the AI
   agents are offered as a prompt) are never kept. The pins, hidden results and lessons live in
-  `~/.local/state/hyprdrive/search` (private to you), and Settings > Search
+  `~/.local/state/hyprmosaic/search` (private to you), and Settings > Search
   lists them, with a way to undo each and to forget everything learned.
 - **Search results text size** (`search:results_text_size`): small, default,
   large, larger, or custom with a slider from 80% to 150%
@@ -158,16 +144,14 @@ Tap Super (press and release, no other key), or swipe up with 3 fingers:
 - Desktop changes made by a key and those made by focus moving to another
   desktop can each be made instant (`animation:desktop_keyboard`,
   `animation:desktop_focus`).
-- **Fullscreen gets its own desktop:** a window that goes fullscreen from a
-  desktop it shares moves to a desktop of its own beside it, and comes home
-  when it leaves fullscreen or closes. Moving a window onto a desktop with a
-  fullscreen app takes that app out of fullscreen. A plugin reload keeps
-  fullscreen windows fullscreen.
-- **Fullscreen and the scratchpad:** a fullscreen window put in a scratchpad
-  that holds other windows becomes a window there. Made fullscreen in such a
-  scratchpad, it leaves it for a desktop of its own: the empty desktop nearest
-  yours, or a new one right after yours (`general:scratchpad_fullscreen_desktop`,
-  on).
+- **Maximized and fullscreen windows** share the desktop policy. By default
+  (`general:fullscreen_desktop = "next"`), a window on a shared desktop moves
+  to its own desktop on the right. A lone window stays in place. Switching
+  between the two modes keeps the same desktop. Maximizing respects the bar.
+  A new independent app window opens beside the covering window, and its
+  dialogs stay with their parent. Leaving both modes brings the window home.
+- **Shared scratchpads** send a window entering either mode to the nearest
+  empty desktop or a new one beside yours (`general:scratchpad_fullscreen_desktop`).
 - **Super closes the scratchpad:** pressing Super with a scratchpad up hides
   it, with its close animation, as the overview opens; a scratchpad opened
   from the overview hides as Super closes the overview
@@ -196,7 +180,7 @@ Tap Super (press and release, no other key), or swipe up with 3 fingers:
   rather than squeeze it, kept on screen while its tile is. Only that window's
   tile is touched: Hyprland's `misc:size_limits_tiled` would do the overflow but
   also pulls every tiled window onto the screen, which piles up the infinite
-  canvas, so Hyprdrive leaves it off.
+  canvas, so HyprMosaic leaves it off.
 
 ### Dock
 
@@ -208,7 +192,13 @@ Tap Super (press and release, no other key), or swipe up with 3 fingers:
 - **Live previews:** hover an icon to see its windows live. Several windows
   arrange in rows inside one rounded panel whose corners match your window
   rounding. Click a preview to go to that window.
-- **Minimize and restore** fly into the icon and back out, motion-blurred.
+- **Minimize and restore** shrink the visible window into its dock icon and
+  reverse the animation on restore. A minimized window frees its slot and
+  lives on `special:minimized`. **Super+N** minimizes a window and
+  **Super+Shift+N** restores the last window you minimized. Both shortcuts
+  are on by default. Change them under Settings > Keybinds > Windows.
+  To restore a specific window, select its dock preview or search result. Set
+  `dock:minimize_ms = 0` for immediate transitions.
 - **Right-click** an app for its windows, its desktop actions and moving its
   windows to another desktop. Type with the menu open to filter its windows
   and options; arrows and Return pick, Esc clears the filter, then closes
@@ -257,17 +247,24 @@ Tap Super (press and release, no other key), or swipe up with 3 fingers:
   theme, a file, or the selfh.st logo collection.
 - **Feel:** icons tilt toward the pointer and lean into a press, urgent apps
   wiggle, and the frosted glass follows Hyprland's blur settings.
-- **Genie minimize** is in, but broken for now: it is forced off and marked
-  Broken in the settings.
 
 ### Mosaic
 
-**Mosaic** (experimental, on by default) is a third layout beside Dwindle
-and Scrolling, after GNOME's planned Mosaic. Each window keeps its own size,
-and the windows gather in one tight cluster in the middle of the screen, with
-no holes between them. Opening a window never resizes the others. When they no
-longer fit, the desktop tiles them in Dwindle style, and it goes back to the
-mosaic once they fit again. Each app's size is remembered.
+Press **Super+Shift+R** to cycle the current desktop to Mosaic or set
+`mosaic:default = true` to use it on new desktops.
+
+**Mosaic** groups windows at their preferred sizes. When space runs out,
+it shrinks less recently used windows first. A live miniature keeps a small
+slot on the desktop and displays the app icon. Hover to see its title.
+Clicking a miniature or moving keyboard focus to it automatically expands
+the window. Mosaic may shrink an older window to make room. Windows grow
+toward their remembered sizes as room becomes available.
+
+- **Adaptive sizing** is enabled by default. `mosaic:miniature_size` caps the
+  longer edge at 256 logical pixels, and `mosaic:restore_margin` reserves 24
+  pixels of extra room before restoring automatically. Mosaic uses Dwindle
+  tiling if the cluster still cannot fit. Set `mosaic:adaptive = false` for
+  the original fixed-size fallback.
 
 - **Rearrange by dragging:** Super+drag a window and drop it. It lands on the
   side of the cluster you dropped it on, or in the middle when the others can
@@ -285,14 +282,13 @@ mosaic once they fit again. Each app's size is remembered.
 - **Keyboard:** set `mosaic:focus_binds` to a modifier (for example `SUPER`)
   for Mosaic-aware focus on the arrow keys; adding Shift swaps the focused
   window with its neighbour in that direction.
-- **Switching:** Super+L cycles a desktop through Dwindle -> Scrolling ->
-  Mosaic (`hyprdrive-layout-cycle`), and each desktop keeps its layout across a
-  reload or a reboot. Desktops start in your usual layout; set `mosaic:default`
-  to start new ones in Mosaic. Pick another chord with `mosaic:cycle_bind`
-  (e.g. `"SUPER + M"`, or `"none"` to keep a Super+L of your own), or turn
-  Mosaic off with `mosaic:enabled = false` or in the settings.
-- **Infinite canvas** (off by default, `mosaic:infinite_canvas`): instead of
-  tiling when the windows no longer fit, they keep their sizes and spill past
+- **Layout cycle** runs `hyprmosaic-layout-cycle` and cycles through Dwindle →
+  Scrolling → Mosaic. Each desktop keeps its layout across reloads and reboots.
+  Set `mosaic:cycle_bind` to `"auto"` for the default **Super+Shift+R**, a
+  custom chord such as `"SUPER + M"`, or `"none"` to disable the shortcut.
+  To turn Mosaic off, use the settings or set `mosaic:enabled = false`.
+- **Infinite canvas** (off by default, `mosaic:infinite_canvas`) takes priority
+  over adaptive sizing. Windows keep their sizes and spill past
   the screen: still one tight mosaic cluster, only the gap between windows, on
   a canvas you pan across. Turning it off puts the desktop straight back in the
   mosaic (or its tiles).
@@ -331,13 +327,13 @@ mosaic once they fit again. Each app's size is remembered.
 
   In the overview, the desktop strip shows the whole canvas zoomed out.
 
-It is best on large displays, and it is the part of Hyprdrive most likely to
+It is best on large displays, and it is the part of HyprMosaic most likely to
 have rough edges.
 
 ### Gestures and search tools
 
 **Gestures:** the 3-finger up and down swipes are installed by `make install`.
-Any other gesture can be bound with `hl.plugin.hyprdrive.gesture{...}`: the
+Any other gesture can be bound with `hl.plugin.hyprmosaic.gesture{...}`: the
 overview, workspace or all-workspace swipes, scratchpad show and hide, a
 one-way fullscreen, a close with a way back, a keyboard chord and more. Two
 behaviours are on by default:
@@ -354,7 +350,7 @@ libinput's behaviour.
 **Search tools** (opt-in, see [Network use](#network-use)): `define <word>`
 looks a word up in a dictionary, and `tr <lang> <text>` translates.
 
-**Motion and animation:** one curve and one speed drive everything Hyprdrive
+**Motion and animation:** one curve and one speed drive everything HyprMosaic
 animates, and motion blur can be set per animation (window moves, desktop
 switches, the overview, the dock) or turned off.
 
@@ -370,13 +366,13 @@ switches, the overview, the dock) or turned off.
   and `pkg-config`, Hyprland's headers for the version you run, and the
   development files of pixman, libdrm, pango/cairo, fontconfig, libinput,
   libudev, wayland-server, xkbcommon, libsystemd, gio, glslang and Lua.
-  **You do not have to gather these yourself:** `make` (and `hyprdrive
+  **You do not have to gather these yourself:** `make` (and `hyprmosaic
   update`) runs `scripts/prereqs.sh` first, which lists whatever is missing,
   asks, and installs it with your package manager (pacman, dnf, zypper or
   apt). Where the distro ships no Hyprland headers (Fedora's Hyprland COPR
   builds have no `hyprland-devel`), it makes them once per Hyprland version
   from Hyprland's source at the exact commit your Hyprland was built from,
-  into `~/.local/share/hyprdrive/sdk`. Nothing of Hyprland is built or
+  into `~/.local/share/hyprmosaic/sdk`. Nothing of Hyprland is built or
   installed system-wide. On a system without `make` at all, run
   `bash scripts/prereqs.sh` first.
 - **Optional at runtime:**
@@ -389,113 +385,25 @@ switches, the overview, the dock) or turned off.
 
 ## Install
 
-The plugin is compiled against the Hyprland on your machine, so it is built
-locally rather than downloaded.
+### NixOS
+
+The local Nix package builds the source snapshot under `packages/hyprmosaic` against the configured Hyprland. From that NixOS flake, build it with `nix build --no-link .#hyprmosaic`. It exports `hyprlandPlugin` and `hyprlandLoader`. The module option `my.desktop.hyprland.hyprmosaic.enable` defaults to false. HyprMosaic and Hyprdrive both register the Mosaic layout and require separate sessions.
+
+With the module enabled, load `/etc/hypr/plugins/hyprmosaic.so` and then `/run/current-system/sw/share/hyprmosaic/loader.lua` from your Hyprland Lua configuration. The loader merges the packaged fragments with `~/.config/hypr/hyprmosaic/*.lua`. A user fragment takes precedence over a packaged fragment with the same filename.
+
+A clean Nix installation includes the gesture and scroll bindings, **Super+Shift+R** for the layout cycle, **Super+N** to minimize and **Super+Shift+N** to restore the last minimized window. The settings app writes your shortcut choices to `40-panel.lua`. Super+1 through Super+0 stay available for workspace shortcuts.
 
 ### From source (recommended)
 
-Each Hyprland version has its own branch, and the build stops if the branch
-does not match the Hyprland you have:
+Run `make` from the HyprMosaic checkout to build the working tree, including local edits, and run the checks. The plugin is `hyprmosaic.so`. Keep `.build/hyprmosaic-ime` and `.build/hyprmosaic-tray` next to the plugin when copying it manually.
 
-| Hyprland | Branch            | Release tags  |
-|----------|-------------------|---------------|
-| 0.56     | `hyprland-native` | `vX.Y.Z`      |
-| 0.57     | `hyprland-0.57`   | `vX.Y.Z-hl57` |
-
-The clone below picks the branch from `Hyprland --version`:
+For a native install of an already committed HyprMosaic revision, the helper exports the checked-out commit to a clean build directory.
 
 ```bash
-case $(Hyprland --version | grep -o 'Hyprland 0\.[0-9]*') in
-  "Hyprland 0.57") BRANCH=hyprland-0.57 ;;
-  *) BRANCH=hyprland-native ;;
-esac
-git clone -b $BRANCH https://github.com/dragosol/Hyprdrive.git ~/Projects/Hyprdrive
-cd ~/Projects/Hyprdrive
-make install PREFIX=~/.local
-hyprctl plugin load ~/.local/lib/hyprdrive/hyprdrive.so
-hyprctl reload
-hyprctl configerrors
+ui/bin/hyprmosaic install
 ```
 
-`make install` builds the plugin and runs the checks (`make check`: a symbol
-check and the host tests). It then installs:
-
-- `hyprdrive.so` in `$PREFIX/lib/hyprdrive/`
-- the `hyprdrive-integration` CLI in `$PREFIX/bin/`
-- the Lua fragments in `~/.config/hypr/hyprdrive/`, with their loader, and
-  one `require` line at the end of `~/.config/hypr/hyprland.lua`
-- the settings: the standalone app on plain Hyprland, or the bar panel on
-  Omarchy (see below)
-
-`PREFIX` defaults to `~/.local`. Wherever it points, the loader is written to
-find the `.so` there.
-
-`hl.plugin.load` in the loader only runs when the config is parsed, and a
-`hyprctl reload` does not repeat it. So the first session needs the explicit
-`hyprctl plugin load` above (or a log-out and back in). From then on the
-fragment loads it at every login.
-
-**Updating:** run `hyprdrive update`. It looks up the newest release, asks
-before changing anything, then checks that release out in your checkout,
-builds exactly that commit from scratch, from a fresh export of it (`git
-archive` into a new directory, never in the checkout itself), installs it and
-reloads the plugin.
-The settings show **Update available!** beside the version when there is one;
-clicking it runs the same update in your terminal. `hyprdrive update --check`
-only reports. After a Hyprland upgrade (0.56 to 0.57, or back) it installs the
-newest release of the matching branch. By hand, in your checkout:
-
-```bash
-git pull
-ui/bin/hyprdrive install   # builds the commit checked out, from a fresh export; then offers to reload the plugin
-```
-
-`ui/bin/hyprdrive install` is the same build `hyprdrive update` makes: the
-commit checked out, exported alone, so nothing in the folder that is not part
-of that commit is compiled. It builds first, then reloads: the install replaces
-the plugin file without disturbing the copy that is running, so nothing needs
-unloading or deleting beforehand, and a failed build leaves you with the plugin
-you had. If Hyprland itself was updated since you logged in, it does not
-reload: log out and back in instead, since no plugin can be loaded into a
-Hyprland whose binary was replaced. After a Hyprland update the plugin may
-refuse to load with `[he] Version mismatch` until it is rebuilt the same way,
-or with `hyprdrive update --rebuild`.
-
-**Removal:** run `make uninstall` from the checkout. It removes the plugin, the
-loader and the `require` line (a backup of `hyprland.lua` is kept). It moves
-the fragments aside rather than deleting them, because they may hold your own
-edits. Your saved state in `~/.local/state/hyprdrive` (favourites, stacks,
-Mosaic sizes) is kept.
-
-### With hyprpm
-
-```bash
-hyprpm add https://github.com/dragosol/Hyprdrive origin/hyprland-0.57
-hyprpm enable hyprdrive
-hyprpm reload
-```
-
-Write the branch as `origin/hyprland-0.57`. hyprpm's optional second
-argument is a git revision, not a branch: it clones the repository's default
-branch and then runs `git reset --hard <rev>`. In a fresh clone only the
-default branch exists locally, so a bare `hyprland-0.57` fails with "Could
-not check out revision". `hyprpm update` clones again and resets to the same
-revision, so `origin/hyprland-0.57` keeps following the branch.
-
-hyprpm builds and loads only the `.so`. Tap-Super, the dock, the search and
-stacks all work from that alone. What hyprpm cannot install:
-
-- **The Lua fragments.** Without them there are no 3-finger gestures and no
-  click-to-pick submap. You can bind them yourself with
-  `hl.plugin.hyprdrive.gesture{...}`, or run `make install` from a checkout
-  as well. The fragments find hyprpm's build in
-  `/var/cache/hyprpm/$USER/Hyprdrive/` and do not load it twice.
-- **The settings app.** It lives in `settings/`, which you can run from a
-  checkout as `ui/settings/hyprdrive-settings`.
-- **The `hyprdrive-integration` CLI.**
-
-hyprpm also needs `hyprpm reload` in your autostart to load the plugin at
-login.
+The native installer writes the plugin and helpers to `$PREFIX/lib/hyprmosaic`, the settings launcher to `$PREFIX/bin` and the Lua fragments to `~/.config/hypr/hyprmosaic`. The default prefix is `~/.local`. The Nix build uses its own installation step.
 
 ## Settings
 
@@ -503,44 +411,44 @@ Every option has a row in the settings: one animation curve and speed for
 everything, per-animation motion blur, a trackpad gesture editor, dock and
 overview options, a Search section (what the search shows, what it suggests
 first, what it hides and has learned), Mosaic, dock icons, a Keybinds section that shows every
-Hyprdrive bind as it is bound right now (and lets you change it), and
+HyprMosaic bind as it is bound right now (and lets you change it), and
 AC/battery performance profiles. The
-same keys are plain Lua in `~/.config/hypr/hyprdrive/` if you would rather edit
+same keys are plain Lua in `~/.config/hypr/hyprmosaic/` if you would rather edit
 files.
 
-- **Plain Hyprland: `hyprdrive-settings`**, a standalone Quickshell window
+- **Plain Hyprland: `hyprmosaic-settings`**, a standalone Quickshell window
   (needs `qs` 0.3). Run it, or bind it:
 
   ```lua
-  if hl.plugin.hyprdrive then
-    hl.bind("SUPER + COMMA", hl.plugin.hyprdrive.settings())
-    hl.bind("SUPER + SHIFT + COMMA", hl.plugin.hyprdrive.settings("pane dock"))
+  if hl.plugin.hyprmosaic then
+    hl.bind("SUPER + COMMA", hl.plugin.hyprmosaic.settings())
+    hl.bind("SUPER + SHIFT + COMMA", hl.plugin.hyprmosaic.settings("pane dock"))
   end
   ```
 
-  `hyprdrive-settings --pane ID` opens one section, and `--icons APPID` opens
-  the icon picker for one app. Colours come from Hyprdrive's own palette, so
+  `hyprmosaic-settings --pane ID` opens one section, and `--icons APPID` opens
+  the icon picker for one app. Colours come from HyprMosaic's own palette, so
   the window matches the dock and follows theme reloads. The app is new in
   this branch; tell us what breaks.
 - **Omarchy:** the settings are a panel in Omarchy's bar instead
-  (`dragos.hyprdrive`), and `hyprdrive-settings` hands over to it.
+  (`local.hyprmosaic`), and `hyprmosaic-settings` hands over to it.
 
-**Tray icon.** Hyprdrive puts its mark in your bar's tray (waybar, Quickshell
+**Tray icon.** HyprMosaic puts its mark in your bar's tray (waybar, Quickshell
 bars, KDE and any other StatusNotifierItem tray): click it for the settings;
 right-click for Settings..., Open Overview, Check for Updates..., About
-Hyprdrive (the version) and Quit Tray Icon. Quit hides it until you turn
+HyprMosaic (the version) and Quit Tray Icon. Quit hides it until you turn
 **Settings > General > Show tray icon** back on (on by default; also
-`plugin:hyprdrive:general:tray_icon`). The icon is a small helper,
-`$PREFIX/lib/hyprdrive/hyprdrive-tray`, which the plugin starts and stops: it
+`plugin:hyprmosaic:general:tray_icon`). The icon is a small helper,
+`$PREFIX/lib/hyprmosaic/hyprmosaic-tray`, which the plugin starts and stops: it
 talks D-Bus so the compositor never has to, ends with the plugin or the
 session, and only one runs at a time (its lock is in `$XDG_RUNTIME_DIR`). It
 is drawn in your theme's text colour. Your bar needs a tray for it to show; on
 Omarchy the bar button above is the icon and has the same menu.
-`HYPRDRIVE_TRAY=0` in Hyprland's environment never starts it.
+`HYPRMOSAIC_TRAY=0` in Hyprland's environment never starts it.
 
 ## Omarchy integration
 
-Hyprdrive decides once per session, and again on every config reload, whether
+HyprMosaic decides once per session, and again on every config reload, whether
 this is an Omarchy desktop. On Omarchy it:
 
 - installs the bar panel instead of the standalone settings app, and restarts
@@ -549,7 +457,6 @@ this is an Omarchy desktop. On Omarchy it:
 - adds Omarchy's menu as a column in the search and launches terminal agents
   through `omarchy-launch-tui`
 - takes its colours from the Omarchy theme's `colors.toml`
-- gives Mosaic Super+L
 
 Elsewhere none of that exists, and nothing under `~/.config/omarchy` is
 created.
@@ -569,21 +476,21 @@ Omarchy machine, or a stray `omarchy` script, does not make a desktop Omarchy.
 
 | how | effect |
 | --- | --- |
-| `HYPRDRIVE_NO_OMARCHY=1` in Hyprland's environment | never Omarchy, whatever else says so |
-| `HYPRDRIVE_INTEGRATION=omarchy\|none\|auto` | per session (a test run, a nested instance) |
-| `plugin:hyprdrive:integration = "omarchy" \| "none" \| "auto"` | the standing preference, in your config |
+| `HYPRMOSAIC_NO_OMARCHY=1` in Hyprland's environment | never Omarchy, whatever else says so |
+| `HYPRMOSAIC_INTEGRATION=omarchy\|none\|auto` | per session (a test run, a nested instance) |
+| `plugin:hyprmosaic:integration = "omarchy" \| "none" \| "auto"` | the standing preference, in your config |
 | auto | the detection above |
 
-To see the answer and why: `hyprctl hyprdrive-integration` asks the running
-plugin, and `hyprdrive-integration --why` works without a compositor (it is
+To see the answer and why: `hyprctl hyprmosaic-integration` asks the running
+plugin, and `hyprmosaic-integration --why` works without a compositor (it is
 what `make install` asks). Force a plain install on a machine that has
-Omarchy files with `HYPRDRIVE_NO_OMARCHY=1 ui/bin/hyprdrive install`.
+Omarchy files with `HYPRMOSAIC_NO_OMARCHY=1 ui/bin/hyprmosaic install`.
 
 ## Theming
 
-![Change the Omarchy theme and Hyprdrive follows](https://hyprdrive.shastasia.com/readme/themes.gif)
+![Change the Omarchy theme and HyprMosaic follows](https://hyprdrive.shastasia.com/readme/themes.gif)
 
-Hyprdrive ships no colours of its own. Rounding, blur, shadows and the
+HyprMosaic ships no colours of its own. Rounding, blur, shadows and the
 selection colour come from Hyprland's live values (`decoration:*`,
 `general:col.active_border`). The palette (background, text, accent, selection
 and so on) is resolved in this order:
@@ -599,56 +506,55 @@ The glass of the dock, the search and the strip is tinted with
 with your theme's background, otherwise with your Ghostty terminal's background
 and opacity.
 
-Change your theme and reload, and Hyprdrive follows.
+Change your theme and reload, and HyprMosaic follows.
 
 ## Configuration
 
 All keys are in **[docs/CONFIG.md](docs/CONFIG.md)**, which is generated from
 `Config.cpp`, so it is always complete. Everything lives under
-`plugin:hyprdrive:`, for example:
+`plugin:hyprmosaic:`, for example:
 
 ```lua
-hl.config({ plugin = { hyprdrive = { hot_corner = { enabled = true }, dock = { autohide = false } } } })
+hl.config({ plugin = { hyprmosaic = { hot_corner = { enabled = true }, dock = { autohide = false } } } })
 -- the overview's search and strip at one size on every monitor ("auto" fits each screen)
-hl.config({ plugin = { hyprdrive = { ui_scale = 0.8 } } })
+hl.config({ plugin = { hyprmosaic = { ui_scale = 0.8 } } })
 ```
 
-The fragments in `~/.config/hypr/hyprdrive/` load in filename order. Each one
+The fragments in `~/.config/hypr/hyprmosaic/` load in filename order. Each one
 has a machine-owned half, which is rewritten on reinstall, and a raw-snippet
 block below `BEGIN raw-snippet`, which is yours. Lua's last assignment wins, so
 a line there overrides the generated one above it.
 
-**Dispatchers** (`hl.plugin.hyprdrive.<name>(arg)` in Lua,
-`hyprdrive:<name>` in hyprlang):
+**Dispatchers** (`hl.plugin.hyprmosaic.<name>(arg)` in Lua,
+`hyprmosaic:<name>` in hyprlang):
 
 | dispatcher | argument | what it does |
 | --- | --- | --- |
 | `overview` | `toggle`/`open`/`close` `[monitor\|all]`, `select`, `tab` | open, close, or commit the overview |
 | `navigate` | `left`, `right`, `up`, `down` | move the selection |
 | `window` | `select`, `close`, `click` | act on the overview window under the cursor |
-| `minimize` | `window`, `restore` | minimize into the dock, or restore |
-| `hotkey` | `overlay`, `1`-`10` (optionally `shift`/`ctrl`) | dock slot accelerators (unbound by default) |
+| `minimize` | `only`, `restore [stable_id]`, `window` | minimize a window, restore the latest or a specific minimized window by its Lua stable ID, or toggle minimize/restore with one key |
+| `restore_miniature` | `recent` (optional) | focus and expand the most recently used Mosaic miniature on this desktop (unbound by default) |
 | `stack` | `pin`/`unpin`/`toggle`/`open <path>`, `view`, `sort`, `clear`, ... | dock stacks |
 | `focus` | `l`, `r`, `u`, `d` | Mosaic-aware focus by direction |
 | `swap` | `l`, `r`, `u`, `d` | Mosaic-aware swap with the neighbour in that direction (Hyprland's own swap elsewhere) |
-| `gesture` | a gesture spec | bind a trackpad gesture to a Hyprdrive action (see Gestures) |
+| `gesture` | a gesture spec | bind a trackpad gesture to a HyprMosaic action (see Gestures) |
 | `desktop` | `next`, `prev` | the next / previous desktop along the focused monitor's row (`binds:scroll_desktops_stop_at_empty` / `_populated_only`; Super+scroll, `binds:scroll_desktops`) |
 | `settings` | `open`, `toggle`, `close`, `pane <id>`, `icons <app>` | open the settings |
 | `show_desktop` | `toggle`, `on`, `off` | slide the desktop's windows out of view and back (Super+D) |
 | `debug` | `frames`, `mem`, `gesture <script>`, ... | diagnostics and test hooks, see [docs/DEBUG.md](docs/DEBUG.md) |
 
 ```lua
--- Guarded: if the plugin is unloaded or fails to load, hl.plugin.hyprdrive is
+-- Guarded: if the plugin is unloaded or fails to load, hl.plugin.hyprmosaic is
 -- nil, and an unguarded line would stop Hyprland registering ANY of your binds.
-if hl.plugin.hyprdrive then
-  hl.bind("SUPER + TAB", hl.plugin.hyprdrive.overview("toggle all"))
-  hl.bind("SUPER + H", hl.plugin.hyprdrive.minimize("window"))
+if hl.plugin.hyprmosaic then
+  hl.bind("SUPER + TAB", hl.plugin.hyprmosaic.overview("toggle all"))
 end
 ```
 
 ## Network use
 
-Hyprdrive only goes online for the four features below. The native install
+The following features use network services. The native install
 switches the two search tools on, but they send nothing until you type
 `define` or `tr`; the icon download only runs when you open it in the settings.
 Turn the search tools off in Settings > Search.
@@ -658,10 +564,6 @@ Turn the search tools off in Settings > Search.
 | `search:dictionary = true` | the word after `define` | `en.wiktionary.org` |
 | `search:translate = true` | the text after `tr` | `api.mymemory.translated.net`, or your own `search:translate_endpoint` (e.g. LibreTranslate) |
 | settings -> Icons -> selfh.st | nothing you type; downloads the logo index once a day and the logos you pick | `cdn.jsdelivr.net` |
-| the settings' update check (on; `hyprdrive update --never-check` turns it off) | nothing about you; asks for the latest release at most every 6 hours, only while the settings are open | `api.github.com` |
-
-`hyprdrive update` also fetches the repository with `git` when you install
-an update. The update check follows no redirects and caps every response.
 
 The search tools run `curl` off the compositor thread. Your text is passed as
 an argument, never through a shell.
@@ -675,12 +577,12 @@ an argument, never through a shell.
   changes the plugin ABI, and a new one needs a rebuild at the least, maybe a
   port.
 - **Mosaic is experimental**, and so is the standalone settings app.
-- **Genie minimize is broken** for now, so it stays off whatever the setting
-  says.
+- The dock uses a scale and position animation for minimize and restore.
+  The experimental curved **Genie** distortion is disabled.
 - **hyprlang configs are second-class.** The plugin works, but the shipped
   binds and gestures are Lua fragments.
 - **Trackpad features** were developed on one machine's touchpad. The headless
-  test harness drives gestures synthetically (`hyprdrive:debug gesture`,
+  test harness drives gestures synthetically (`hyprmosaic:debug gesture`,
   [docs/DEBUG.md](docs/DEBUG.md)), so their logic is covered, but your
   libinput settings may still feel different.
 - This is a compositor plugin. A bug in it can take the session down rather
@@ -702,7 +604,7 @@ and every one of them is a crash that already happened.
 
 ## License
 
-Hyprdrive is free software under the GNU General Public License, version 3,
+HyprMosaic is a modified version of Hyprdrive by dragosol. Hyprdrive is free software under the GNU General Public License, version 3,
 from version 1.9.66 on (`LICENSE`, `NOTICE.md`). Earlier versions were BSD
 3-Clause and stay that way. The parts that come from Hypr Development's plugin
 code, and what other people contributed before 1.9.66, keep their BSD 3-Clause notice (`LICENSE.BSD`).

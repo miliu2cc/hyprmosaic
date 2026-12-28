@@ -1,6 +1,6 @@
 # CWindow leftovers: 0.56.2 -> 0.57.2
 
-Scope: the `Desktop::View::CWindow` members Hyprdrive touches that moved, went private or were split into
+Scope: the `Desktop::View::CWindow` members HyprMosaic touches that moved, went private or were split into
 sub-objects in 0.57 (alpha/dim, decoration fades, transformers, X11/XDG surfaces, reported size, suppression,
 target, suspend/hidden, floating/pinned/urgent writes, fullscreen policy, real pos/size, layer above-FS, rules).
 Header root: `<hyprland/src/...>` (SDK `<SDK>/include/hyprland/src`). `HyprCompat.hpp` already pulls in
@@ -27,7 +27,7 @@ Window, WindowMetadata, WindowPresentation, WindowBackend, WindowEffectsControll
 | `w->m_alpha.isBeingAnimated()` (the window's multi-var) | `w->alpha().isBeingAnimated()` | `Types::CMultiAVarContainer<float, uint8_t>& alpha() override;` (Window.hpp). It forwards to `presentation().alpha()`. Container also has `value()`, `goal()`, `warp()`, `forEach`, `operator[](key)`. |
 | `w->alpha(WINDOW_ALPHA_X)` (single var) | `w->presentation().alpha(Desktop::View::WINDOW_ALPHA_X)` | `PHLANIMVAR<float>& alpha(eWindowAlpha type);` (WindowPresentation.hpp). `CWindow::alpha` now takes no argument. `w->alpha()[WINDOW_ALPHA_X]` is equivalent and already compiles. |
 | `w->alphaValue(WINDOW_ALPHA_LAYOUT)` | `w->presentation().alphaValue(WINDOW_ALPHA_LAYOUT)` | `float alphaValue(eWindowAlpha type) const;` also `alphaGoal`, `alphaTotal()`, `alphaTotalGoal()`. |
-| `ls->m_alpha.isBeingAnimated()` (CLayerSurface) | `ls->alpha().isBeingAnimated()` | `m_alpha` is private in LayerSurface.hpp. `ls->alpha()[LS_ALPHA_FADE]` is what Hyprdrive already uses elsewhere. |
+| `ls->m_alpha.isBeingAnimated()` (CLayerSurface) | `ls->alpha().isBeingAnimated()` | `m_alpha` is private in LayerSurface.hpp. `ls->alpha()[LS_ALPHA_FADE]` is what HyprMosaic already uses elsewhere. |
 
 ## 3. Dim, decoration values, border size
 
@@ -36,7 +36,7 @@ Window, WindowMetadata, WindowPresentation, WindowBackend, WindowEffectsControll
 | `*w->m_dimPercent = DIM` | `w->presentation().setDimPercent(DIM)` | `void setDimPercent(float percent);` animates to it (`*m_dimPercent = percent`). |
 | `w->m_dimPercent->setValueAndWarp(D)` | `w->presentation().warpDimPercent(D)` | `void warpDimPercent(float percent);` |
 | read dim | `w->presentation().dimPercent()` | `float dimPercent() const;` returns the current value, not the goal. |
-| `w->updateDecorationValues()` | `w->presentation().refreshValues()` | `void refreshValues();` Recomputes WINDOW_ALPHA_ACTIVE from rules/focus/fullscreen, **calls setDimPercent(goal)** (so it overwrites a Hyprdrive dim), then runs every decoration's `updateState()` and `updateDecorations()`. Hyprland calls it from Group.cpp and Window.cpp:1593. |
+| `w->updateDecorationValues()` | `w->presentation().refreshValues()` | `void refreshValues();` Recomputes WINDOW_ALPHA_ACTIVE from rules/focus/fullscreen, **calls setDimPercent(goal)** (so it overwrites a HyprMosaic dim), then runs every decoration's `updateState()` and `updateDecorations()`. Hyprland calls it from Group.cpp and Window.cpp:1593. |
 | `w->m_borderSizeCacheDirty = true` | `w->presentation().invalidateBorderSize()` | The cache now lives in `CHyprBorderDecoration` (private `m_cachedBorderSize`, `m_borderSizeCacheDirty`). |
 | read border size | `w->presentation().borderSize()` | `int borderSize() const;` |
 | save/restore `m_cachedBorderSize` + dirty flag | `invalidateBorderSize()` at restore | No setter for the cached value. Invalidating costs one recompute on the next read and gives the same result. |
@@ -125,7 +125,7 @@ inline SP<CXDGSurfaceResource> xdgOf(const PHLWINDOW& w) {
 | OLD | NEW | Notes |
 |---|---|---|
 | `w->m_allowedOverFullscreen = b` | `w->fullscreenPolicy().setAllowedOverFullscreen(b)` | Read: `allowedOverFullscreen()`. `w->isAllowedOverFullscreen()` is the effective value. |
-| `w->m_suppressedEvents` with `SUPPRESS_FULLSCREEN` / `SUPPRESS_MAXIMIZE` / `SUPPRESS_FULLSCREEN_OUTPUT` | `struct SFullscreenRequestSuppression { bool fullscreen, maximize, fullscreenOutput; }` via `const SFullscreenRequestSuppression& requestSuppression() const;` / `void setRequestSuppression(const SFullscreenRequestSuppression&);` | The bit enum is gone. activate / activatefocus / x11configurerequest moved to the private `CWindow::m_requestSuppression`. **mapWindow overwrites the whole struct from `suppress_event` rules (Window.cpp:1336)**, so set it after map, as Hyprdrive already does. Checked in `requestClientFullscreen` (Window.cpp:863). |
+| `w->m_suppressedEvents` with `SUPPRESS_FULLSCREEN` / `SUPPRESS_MAXIMIZE` / `SUPPRESS_FULLSCREEN_OUTPUT` | `struct SFullscreenRequestSuppression { bool fullscreen, maximize, fullscreenOutput; }` via `const SFullscreenRequestSuppression& requestSuppression() const;` / `void setRequestSuppression(const SFullscreenRequestSuppression&);` | The bit enum is gone. activate / activatefocus / x11configurerequest moved to the private `CWindow::m_requestSuppression`. **mapWindow overwrites the whole struct from `suppress_event` rules (Window.cpp:1336)**, so set it after map, as HyprMosaic already does. Checked in `requestClientFullscreen` (Window.cpp:863). |
 
 `holdOut` / restore pattern:
 ```cpp
@@ -133,7 +133,7 @@ auto S = w->fullscreenPolicy().requestSuppression();          // copy
 bool& bit = (flag == HOLD_MAXIMIZE) ? S.maximize : S.fullscreen;
 if (bit) return; bit = true;  w->fullscreenPolicy().setRequestSuppression(S);   // restore: bit = false, set again
 ```
-Keep Hyprdrive's own enum for `flag`, since `Desktop::View::SUPPRESS_*` no longer exists.
+Keep HyprMosaic's own enum for `flag`, since `Desktop::View::SUPPRESS_*` no longer exists.
 
 ## 9. Layer surface above fullscreen
 
@@ -177,7 +177,7 @@ bool& Hyprdrive::Priv::hidden(Desktop::View::CWindow& w) { return w.*get(THidden
 
 | Symbol | What 0.57 does internally | Closest option |
 |---|---|---|
-| `w->m_xwaylandSurface` (`m_atoms`, `m_maximized` write, `m_state.requests*`, raw `m_geometry`, `m_sizeHints`) | private `WP<CXWaylandSurface> CX11Backend::m_xwaylandSurface`. `CXWM::m_surfaces` and `windowForXID` are private too, so there is no public window->xsurface path | `Priv::xsurface(w)` (above) returns the same `SP<CXWaylandSurface>` 0.56 gave, with every field Hyprdrive reads still public on `CXWaylandSurface` (`xwayland/XSurface.hpp`). Use the section 6 rows wherever they are enough. |
+| `w->m_xwaylandSurface` (`m_atoms`, `m_maximized` write, `m_state.requests*`, raw `m_geometry`, `m_sizeHints`) | private `WP<CXWaylandSurface> CX11Backend::m_xwaylandSurface`. `CXWM::m_surfaces` and `windowForXID` are private too, so there is no public window->xsurface path | `Priv::xsurface(w)` (above) returns the same `SP<CXWaylandSurface>` 0.56 gave, with every field HyprMosaic reads still public on `CXWaylandSurface` (`xwayland/XSurface.hpp`). Use the section 6 rows wherever they are enough. |
 | `w->m_pendingReportedSize` (TripFrame `sentSize`) | private `std::optional<Vector2D> m_pendingReportedSize` in **both** backends (client units). Set in `configure()` and reset on ack | `TWlPend` / `TX11Pend`, falling back to `backend().reportedSize()` when nullopt. `x>0` tests become `has_value()`. |
 | `w->m_reportedPosition` | X11 only: private `CX11Backend::m_reportedPosition` (X coords, last configure sent). Wayland has none | `TX11Pos`. Wayland callers already gate on `backend().isX11()` at TripFrame:264. Lines 368/384 need the same gate or `{}`. |
 | `w->m_suspended` read (diagnostics, prof counter) | private bool, flipped only by a successful `backend().setSuspended()` | Logic: call `setSuspended(false)` unconditionally (section 7). Counters/log: `TSusp`. |

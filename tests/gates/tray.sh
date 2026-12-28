@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# tray -- the tray icon off Omarchy: the plugin starts ONE hyprdrive-tray, follows the setting on reload, never respawns a dead one, stops it on unload.
-# Protects (owner, 2026-11-26: "a tray icon for hyprdrive so users can easily
+# tray -- the tray icon off Omarchy: the plugin starts ONE hyprmosaic-tray, follows the setting on reload, never respawns a dead one, stops it on unload.
+# Protects (owner, 2026-11-26: "a tray icon for hyprmosaic so users can easily
 # access their settings"; brief: default on, toggling applies live, survives a
 # reload, exactly one instance, exits when the plugin goes away, no crash-loop
 # respawn). Plain Hyprland only: on Omarchy the bar button is the icon.
@@ -11,34 +11,34 @@
 # beside itself); a stub hdpanel stands in for Quit's `hdpanel set ... false`
 # (it writes the setting where the config reads it, then reloads).
 # Asserts:
-#   - started: one hyprdrive-tray of this instance, registered with the watcher;
-#     its lock is $XDG_RUNTIME_DIR/hyprdrive/tray.lock
-#   - its menu's Open Overview opens the overview (hyprctl submap = hyprdrive)
+#   - started: one hyprmosaic-tray of this instance, registered with the watcher;
+#     its lock is $XDG_RUNTIME_DIR/hyprmosaic/tray.lock
+#   - its menu's Open Overview opens the overview (hyprctl submap = hyprmosaic)
 #   - three reloads with the setting unchanged: still that one pid
 #   - setting off + reload: none within 2 s; on + reload: one again (a new pid)
 #   - the helper killed (a crash): two reloads later still none (no respawn);
 #     off + on brings one back
 #   - plugin unload: none within 2 s; load again: one
 #   - Quit Tray Icon in its menu: gone, the setting is off, and a reload keeps it off
-#   - HYPRDRIVE_INTEGRATION=omarchy: none at all
+#   - HYPRMOSAIC_INTEGRATION=omarchy: none at all
 # Control (--control): the config turns the setting off from the start -- the
 # "one helper, registered" checks fail as they must.
 source "$(dirname "$0")/lib.sh"
 gate_begin tray
-TRAY=$ROOT/.build/hyprdrive-tray
+TRAY=$ROOT/.build/hyprmosaic-tray
 [ -x "$TRAY" ] || skip "no $TRAY (run make first)"
 
-# Side by side, hyprtest-readable: the plugin looks for hyprdrive-tray beside its .so.
+# Side by side, hyprtest-readable: the plugin looks for hyprmosaic-tray beside its .so.
 LIB=$GOUT/lib; mkdir -p "$LIB"; chmod 755 "$LIB"
-install -m644 "$SO" "$LIB/hyprdrive.so"
-install -m755 "$TRAY" "$LIB/hyprdrive-tray"
+install -m644 "$SO" "$LIB/hyprmosaic.so"
+install -m755 "$TRAY" "$LIB/hyprmosaic-tray"
 # Quit's hdpanel: the setting off where the config reads it, then a reload --
 # what the real one does through 40-panel.lua.
 cat > "$LIB/hdpanel" <<'SH'
 #!/bin/sh
 printf '%s\n' "$*" >> "$XDG_RUNTIME_DIR/tray-cmd.log"
-[ "$1 $2 $3" = "set plugin:hyprdrive:general:tray_icon false" ] || exit 0
-printf 'hl.config({ plugin = { hyprdrive = { general = { tray_icon = false } } } })\n' > "$XDG_RUNTIME_DIR/tray.lua"
+[ "$1 $2 $3" = "set plugin:hyprmosaic:general:tray_icon false" ] || exit 0
+printf 'hl.config({ plugin = { hyprmosaic = { general = { tray_icon = false } } } })\n' > "$XDG_RUNTIME_DIR/tray.lua"
 exec hyprctl reload
 SH
 chmod 755 "$LIB/hdpanel"
@@ -52,19 +52,19 @@ hl.monitor({ output = "HEADLESS-1", mode = "1920x1080@60", position = "0x0", sca
 hl.monitor({ output = "WL-1", mode = "1920x1080@60", position = "-1920x0", scale = 1 })
 hl.config({ general = { gaps_in = 5, gaps_out = 10, border_size = 2, layout = "dwindle" },
             misc = { disable_hyprland_logo = true, disable_splash_rendering = true, force_default_wallpaper = 0 } })
-hl.plugin.load("$LIB/hyprdrive.so")
-$([ "$CONTROL" = 1 ] && echo 'hl.config({ plugin = { hyprdrive = { general = { tray_icon = false } } } })')
+hl.plugin.load("$LIB/hyprmosaic.so")
+$([ "$CONTROL" = 1 ] && echo 'hl.config({ plugin = { hyprmosaic = { general = { tray_icon = false } } } })')
 -- The gate's switch for the setting ($XDG_RUNTIME_DIR/tray.lua), read on every reload.
 local f = io.open((os.getenv("XDG_RUNTIME_DIR") or "") .. "/tray.lua", "r")
 if f then f:close(); dofile(os.getenv("XDG_RUNTIME_DIR") .. "/tray.lua") end
 LUA
 chmod 644 "$CFG"
 
-# This instance's helpers: hyprtest's hyprdrive-tray processes whose
+# This instance's helpers: hyprtest's hyprmosaic-tray processes whose
 # XDG_RUNTIME_DIR is this rig's (other rigs may run beside it).
 tray_pids() {
     local p
-    for p in $(pgrep -u hyprtest -x hyprdrive-tray 2>/dev/null); do
+    for p in $(pgrep -u hyprtest -x hyprmosaic-tray 2>/dev/null); do
         SU sh -c "tr '\\0' '\\n' < /proc/$p/environ" 2>/dev/null | grep -qx "XDG_RUNTIME_DIR=$RT" && echo "$p"
     done
 }
@@ -72,7 +72,7 @@ ntray() { tray_pids | wc -l; }
 ovs() { dbg search | grep -o ' overviews=[0-9]*' | head -1 | cut -d= -f2; }   # open overviews
 setting() { # on|off -- the gate's switch, then a reload
     if [ "$1" = off ]; then
-        SU sh -c "printf 'hl.config({ plugin = { hyprdrive = { general = { tray_icon = false } } } })\n' > '$RT/tray.lua'"
+        SU sh -c "printf 'hl.config({ plugin = { hyprmosaic = { general = { tray_icon = false } } } })\n' > '$RT/tray.lua'"
     else
         SU rm -f "$RT/tray.lua"
     fi
@@ -83,24 +83,24 @@ bus_of() { SU sh -c "tr '\\0' '\\n' < /proc/$1/environ" 2>/dev/null | sed -n 's/
 bq() { SU env DBUS_SESSION_BUS_ADDRESS="$BUS" gdbus call --session "$@"; }
 registered() { SU cat "$RT/watcher.log" 2>/dev/null | grep -c "org.kde.StatusNotifierItem-$1-1"; }
 
-rig_start --config "$CFG" --env HYPRDRIVE_NO_OMARCHY=1
+rig_start --config "$CFG" --env HYPRMOSAIC_NO_OMARCHY=1
 wait_for 4 '[ "$(ntray)" -ge 1 ]'
 P1=$(tray_pids | head -1)
-check "started: one hyprdrive-tray of this instance" "$(is "$(ntray)" 1)" "$(ntray) running"
+check "started: one hyprmosaic-tray of this instance" "$(is "$(ntray)" 1)" "$(ntray) running"
 if [ -n "$P1" ]; then
     BUS=$(bus_of "$P1")
     # The watcher on the same bus; XDG_RUNTIME_DIR=$RT so hl.sh stop ends it with the rest.
     SU env XDG_RUNTIME_DIR="$RT" DBUS_SESSION_BUS_ADDRESS="$BUS" setsid "$GOUT/stub_watcher" "$RT/watcher.log" >/dev/null 2>&1 &
     wait_for 4 '[ "$(registered "$P1")" -ge 1 ]'
     check "started: registered with the watcher as org.kde.StatusNotifierItem-$P1-1" "$(ge "$(registered "$P1")" 1)" "$(SU cat "$RT/watcher.log" 2>/dev/null | tr '\n' ' ')"
-    check "its lock is \$XDG_RUNTIME_DIR/hyprdrive/tray.lock" "$(SU test -f "$RT/hyprdrive/tray.lock" && echo 1 || echo 0)" "no lock file"
+    check "its lock is \$XDG_RUNTIME_DIR/hyprmosaic/tray.lock" "$(SU test -f "$RT/hyprmosaic/tray.lock" && echo 1 || echo 0)" "no lock file"
     tip=$(bq --dest "org.kde.StatusNotifierItem-$P1-1" --object-path /StatusNotifierItem --method org.freedesktop.DBus.Properties.Get org.kde.StatusNotifierItem ToolTip 2>&1)
-    check "tooltip is Hyprdrive <version>" "$(echo "$tip" | grep -q "Hyprdrive [0-9]" && echo 1 || echo 0)" "$tip"
+    check "tooltip is HyprMosaic <version>" "$(echo "$tip" | grep -q "HyprMosaic [0-9]" && echo 1 || echo 0)" "$tip"
 
     # Open Overview, from the menu, for real.
     bq --dest "org.kde.StatusNotifierItem-$P1-1" --object-path /MenuBar --method com.canonical.dbusmenu.Event -- 2 clicked "<''>" 0 >/dev/null 2>&1
     # Open: the plugin's own count (debug search: overviews=N). Not Hyprland's
-    # submap -- the overview enters "hyprdrive" only when the config binds that
+    # submap -- the overview enters "hyprmosaic" only when the config binds that
     # submap, and this gate's config binds nothing (gate fix 2026-11-26).
     wait_for 3 '[ "$(ovs)" = 1 ]'
     check "menu: Open Overview opens the overview" "$(is "$(ovs)" 1)" "overviews=$(ovs)"
@@ -127,10 +127,10 @@ setting off; sleep 0.5; setting on
 wait_for 3 '[ "$(ntray)" = 1 ]'
 check "...and off + on brings one back" "$(is "$(ntray)" 1)" "$(ntray) running"
 
-hq plugin unload "$LIB/hyprdrive.so" >/dev/null 2>&1
+hq plugin unload "$LIB/hyprmosaic.so" >/dev/null 2>&1
 wait_for 2 '[ "$(ntray)" = 0 ]'
 check "plugin unload: gone within 2 s" "$(is "$(ntray)" 0)" "$(ntray) running"
-hq plugin load "$LIB/hyprdrive.so" >/dev/null 2>&1
+hq plugin load "$LIB/hyprmosaic.so" >/dev/null 2>&1
 wait_for 4 '[ "$(ntray)" = 1 ]'
 check "plugin load again: one" "$(is "$(ntray)" 1)" "$(ntray) running"
 
@@ -139,8 +139,8 @@ if [ -n "$P3" ] && [ -n "$BUS" ]; then
     bq --dest "org.kde.StatusNotifierItem-$P3-1" --object-path /MenuBar --method com.canonical.dbusmenu.Event -- 7 clicked "<''>" 0 >/dev/null 2>&1
     wait_for 3 '[ "$(ntray)" = 0 ]'
     check "menu: Quit Tray Icon: gone" "$(is "$(ntray)" 0)" "$(ntray) running"
-    check "...through hdpanel set plugin:hyprdrive:general:tray_icon false" \
-        "$(SU cat "$RT/tray-cmd.log" 2>/dev/null | grep -qx 'set plugin:hyprdrive:general:tray_icon false' && echo 1 || echo 0)" "$(SU cat "$RT/tray-cmd.log" 2>/dev/null)"
+    check "...through hdpanel set plugin:hyprmosaic:general:tray_icon false" \
+        "$(SU cat "$RT/tray-cmd.log" 2>/dev/null | grep -qx 'set plugin:hyprmosaic:general:tray_icon false' && echo 1 || echo 0)" "$(SU cat "$RT/tray-cmd.log" 2>/dev/null)"
     hq reload >/dev/null 2>&1; sleep 1.5
     check "...and a reload keeps it off" "$(is "$(ntray)" 0)" "$(ntray) running"
 fi
@@ -149,7 +149,7 @@ check "exit without a core dump" "$(is "$CORES" 0)" "$(head -2 "$GOUT/stop.log" 
 check "nothing of this instance left after exit" "$(is "$(ntray)" 0)" "$(ntray) running"
 
 if [ "$CONTROL" != 1 ]; then
-    rig_start --config "$CFG" --env HYPRDRIVE_INTEGRATION=omarchy
+    rig_start --config "$CFG" --env HYPRMOSAIC_INTEGRATION=omarchy
     sleep 2.5
     check "Omarchy (forced): no helper -- the bar button is the icon there" "$(is "$(ntray)" 0)" "$(ntray) running"
 fi

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# search_keys -- type-to-search in the overview: rows and the results pane appear, arrows and Tab walk the zones, Backspace, Escape twice, no match, the long-query field, the strip label, a fresh session after close + reopen.
+# search_keys -- type-to-search in the overview: rows and the results pane appear, arrows walk the zones, Backspace, Escape twice, no match, the long-query field, the strip label, a fresh session after close + reopen.
 # Protects (designed behaviours, Overview/strip/dock "Search", and the search
 # session contract in src/search/SearchSession.hpp) -- state read from the
-# read-only dump `hyprdrive:debug search` (search.lib), not from pixels.
+# read-only dump `hyprmosaic:debug search` (search.lib), not from pixels.
 # Fixtures (one output): gsalpha (has a desktop entry) on desktop 2, gsbeta (has
 # none) on desktop 1 and focused; the overview opened with the dispatcher.
 # Asserts:
@@ -15,8 +15,7 @@
 #      drawn tile moves up from its own card's into the grid)
 #   2. arrows: Up off the column top -> the search field; Down -> back on the
 #      first row (explicit, browsing); Right -> a column-2 row; Left -> column 0
-#   3. Tab: results -> tiles (the visible tile, gsalpha, keyboard-owned) ->
-#      desktops -> results
+#   3. Tab and Shift+Tab keep the same search result selected
 #   4. Escape: the first clears the filter and the pane (overview still open,
 #      gsbeta's tile back, band eases to 0, the placeholder back); the second
 #      closes the overview; between them gsalpha's tile is back on its own card
@@ -40,7 +39,7 @@
 # + the dump), the checks that FAIL -- the named one first, then what follows
 # from the state it leaves:
 #   esc_clear 4 (then 5, 6, 7)   backspace_active 5      band_target 1 (then 2, 3, 8)
-#   up_to_search 2 (then 3, 4)   tab_to_tiles 3 (then 4) first_select 1
+#   up_to_search 2 (then 3, 4)   first_select 1
 #   filter_off 1 (then 3, 6)     field_fixed 7 (then 8)  strip_nudge 8
 #   session_reset 9
 source "$(dirname "$0")/lib.sh"
@@ -87,13 +86,12 @@ else
     subskip "2: Right/Left" "the rig offered no column-2 row"
 fi
 
-# 3. Tab
-$R tap Tab >/dev/null; until_s 2 '[ "$(sk zone)" = tile ]'; snap
-check "3: Tab from the results: the tiles, on the visible tile, keyboard-owned" "$(is "$(sk zone) $(mk $M tile) $(sk kbTile)" "tile gsalpha 1")" "$(line) || $(mline $M | cut -c1-90)"
-$R tap Tab >/dev/null; until_s 2 '[ "$(sk zone)" = desktop ]'
-check "3: Tab again: the desktops" "$(is "$(sk zone)" desktop)" "$(line)"
-$R tap Tab >/dev/null; until_s 2 '[ "$(sk zone)" = result ]'
-check "3: Tab again: back in the results" "$(is "$(sk zone)|$(selrow)" "result|Gsalpha Fixture")" "$(line)"
+# 3. Neither Tab direction changes panes or inserts text.
+for key in Tab Shift+Tab; do
+    $R tap "$key" >/dev/null
+    settle_s "$M"
+    check "3: $key keeps the selected search result" "$(is "$(sq)|$(sk zone)|$(selrow)" "gsalpha|result|Gsalpha Fixture")" "$(line)"
+done
 
 # 4. Escape twice
 $R tap Escape >/dev/null; until_s 2 '[ -z "$(sq)" ]'; settle_s $M

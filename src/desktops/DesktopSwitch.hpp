@@ -10,12 +10,12 @@
 // DESKTOP SWITCHES (user, 2026-10-15). Two things about moving between desktops,
 // both with the pure decisions in DesktopSwitchModel.hpp:
 //
-// SUPER+SCROLL. `hl.plugin.hyprdrive.desktop("next"|"prev")` (hyprlang
-// `hyprdrive:desktop next|prev`) steps the focused monitor to the next or
+// SUPER+SCROLL. `hl.plugin.hyprmosaic.desktop("next"|"prev")` (hyprlang
+// `hyprmosaic:desktop next|prev`) steps the focused monitor to the next or
 // previous desktop BY NUMBER, empty ones included, clamped to
 // 1..max(10, its highest desktop) without wrapping, one step per wheel notch.
-// config/hyprdrive/50-desktop-scroll.lua binds it to <mods>+mouse_down /
-// mouse_up while plugin:hyprdrive:binds:scroll_desktops is on (mods:
+// config/hyprmosaic/50-desktop-scroll.lua binds it to <mods>+mouse_down /
+// mouse_up while plugin:hyprmosaic:binds:scroll_desktops is on (mods:
 // binds:scroll_desktops_mods). With the overview open the wheel never reaches
 // a bind (the overview takes it), so the overview itself treats a wheel with
 // those modifiers held as "next/previous desktop card" whatever its own

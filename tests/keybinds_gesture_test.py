@@ -24,7 +24,7 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-FRAGMENT = ROOT / "config" / "hyprdrive" / "30-keybinds.lua"
+FRAGMENT = ROOT / "config" / "hyprmosaic" / "30-keybinds.lua"
 
 LUA = next((shutil.which(n) for n in ("lua5.5", "lua5.4", "lua", "luajit") if shutil.which(n)), None)
 if not LUA:
@@ -38,10 +38,20 @@ local function any()
     return setmetatable({}, { __call = function() return any() end, __index = function() return any() end })
 end
 hl = setmetatable({}, { __index = function() return any() end })
-hl.bind = function() binds = binds + 1 end
+local bound = {}
+hl.bind = function(chord, action)
+    binds = binds + 1
+    bound[chord] = action
+end
+hl.get_config = function(key)
+    if key == "plugin:hyprmosaic:mosaic:enabled" then return mode ~= "disabled" end
+    if key == "plugin:hyprmosaic:mosaic:cycle_bind" then return mode == "custom" and "SUPER + M" or "auto" end
+end
+hl.dsp = { exec_cmd = function(cmd) return cmd end }
 hl.unbind = function() end
 hl.define_submap = function(_, fn) fn() end
 local hd = setmetatable({}, { __index = function() return function() return "action" end end })
+hd.minimize = function(arg) return arg end
 hd.gesture = function(spec)
     local dir = string.upper(spec.direction)
     if mode == "other" and dir == "UP" then
@@ -58,8 +68,8 @@ hd.gesture = function(spec)
     registered[key] = spec.action or "overview"
     order[#order + 1] = key .. ":" .. (spec.action or "overview")
 end
-hl.plugin = { hyprdrive = hd }
-function hyprdrive_loaded() return true end
+hl.plugin = { hyprmosaic = hd }
+function hyprmosaic_loaded() return true end
 
 local runs = (mode == "twice") and 2 or 1
 local per = {}
@@ -71,6 +81,18 @@ for i = 1, runs do
         os.exit(0)
     end
     per[i] = binds - before
+end
+if mode == "panel" then
+    assert(binds == 2 and not bound["SUPER + N"] and not bound["SUPER + SHIFT + N"] and not bound["SUPER + SHIFT + R"])
+else
+    assert(bound["SUPER + N"] == "only" and bound["SUPER + SHIFT + N"] == "restore")
+    if mode == "disabled" then
+        assert(binds == 4 and not bound["SUPER + SHIFT + R"])
+    elseif mode == "custom" then
+        assert(binds == 5 and bound["SUPER + M"] == "hyprmosaic-layout-cycle" and not bound["SUPER + SHIFT + R"])
+    else
+        assert(bound["SUPER + SHIFT + R"] == "hyprmosaic-layout-cycle")
+    end
 end
 print("OK " .. table.concat(order, ",") .. " binds=" .. table.concat(per, "/"))
 '''
@@ -88,7 +110,9 @@ def expect(ok, what):
 
 def run(mode):
     with tempfile.TemporaryDirectory() as cfg:
-        (pathlib.Path(cfg) / "hypr" / "hyprdrive").mkdir(parents=True)  # no 35-gestures.lua: the factory defaults
+        (pathlib.Path(cfg) / "hypr" / "hyprmosaic").mkdir(parents=True)  # no 35-gestures.lua: the factory defaults
+        if mode == "panel":
+            (pathlib.Path(cfg) / "hypr" / "hyprmosaic" / "40-panel.lua").touch()
         drv = pathlib.Path(cfg) / "driver.lua"
         drv.write_text(DRIVER)
         env = dict(os.environ, XDG_CONFIG_HOME=cfg)
@@ -98,6 +122,10 @@ def run(mode):
 
 out = run("once")
 expect(out.startswith("OK 3UP:overview,3DOWN:canvas_zoom "), "one parse: %s" % out)
+
+for mode in ("panel", "custom", "disabled"):
+    out = run(mode)
+    expect(out.startswith("OK "), "factory shortcuts (%s): %s" % (mode, out))
 
 out = run("twice")
 expect(out.startswith("OK 3UP:overview,3DOWN:canvas_zoom "), "twice in one parse: no error, each gesture once: %s" % out)

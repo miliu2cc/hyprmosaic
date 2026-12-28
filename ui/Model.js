@@ -20,7 +20,7 @@ function asNumber(v, fallback) {
 }
 
 function dockRounded(state) {
-    return asNumber(keyOf(state, "plugin:hyprdrive:dock:corner_radius", 24), 24) > 0
+    return asNumber(keyOf(state, "plugin:hyprmosaic:dock:corner_radius", 24), 24) > 0
 }
 
 function normalizeDirection(direction) {
@@ -80,7 +80,7 @@ function actionNeedsArg(action) {
 }
 
 function argPlaceholder(action) {
-    if (action === "dispatcher") return "exec,notify-send hi   or   hyprdrive:overview toggle"
+    if (action === "dispatcher") return "exec,notify-send hi   or   hyprmosaic:overview toggle"
     if (action === "special") return "special workspace name"
     if (action === "zoom") return "live, toggle, or 2 live"
     if (action === "float") return "toggle, float, or tile"

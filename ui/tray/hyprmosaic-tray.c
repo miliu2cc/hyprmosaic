@@ -1,9 +1,9 @@
-// hyprdrive-tray -- Hyprdrive's icon in the system tray, on plain Hyprland.
+// hyprmosaic-tray -- HyprMosaic's icon in the system tray, on plain Hyprland.
 //
 // A StatusNotifierItem (org.kde.StatusNotifierItem) with a com.canonical.dbusmenu
 // menu: the tray protocol waybar, Quickshell bars (Serpantinum, Caelestia, ...),
 // KDE, AGS and ironbar all host. Left click opens the settings; the menu has
-// Settings..., Open Overview, Check for Updates..., About Hyprdrive and Quit
+// Settings..., Open Overview, Check for Updates..., About HyprMosaic and Quit
 // Tray Icon. On Omarchy the bar button (ui/Panel.qml) is this instead, and the
 // plugin does not start this helper there.
 //
@@ -17,7 +17,7 @@
 // session bus going away ends it too. A StatusNotifierWatcher that goes away
 // (the bar restarting) does not: the item registers again with the next one.
 //
-// ONE INSTANCE: an flock on $XDG_RUNTIME_DIR/hyprdrive/tray.lock (never /tmp; no
+// ONE INSTANCE: an flock on $XDG_RUNTIME_DIR/hyprmosaic/tray.lock (never /tmp; no
 // runtime dir, no tray). A second copy waits up to --wait-lock ms for it -- the
 // plugin reload's hand-over, where the old copy is still exiting -- and then
 // leaves quietly. Every fd this opens is close-on-exec, so nothing it starts
@@ -26,11 +26,11 @@
 // EVERY COMMAND IS AN argv, never a shell line, and none carries anything a
 // host sent: the menu ids pick one of five fixed commands.
 //
-//   hyprdrive-tray [--lifeline] [--color '#rrggbb'] [--lib DIR] [--settings PATH]
+//   hyprmosaic-tray [--lifeline] [--color '#rrggbb'] [--lib DIR] [--settings PATH]
 //                  [--wait-lock MS]
-//   --lib       where hdpanel and hyprdrive are (default: this binary's dir)
-//   --settings  the settings launcher (default: LIB/../../bin/hyprdrive-settings,
-//               else hyprdrive-settings on PATH)
+//   --lib       where hdpanel and hyprmosaic are (default: this binary's dir)
+//   --settings  the settings launcher (default: LIB/../../bin/hyprmosaic-settings,
+//               else hyprmosaic-settings on PATH)
 //   --color     the icon's colour (the plugin passes the theme's text colour)
 
 #include <gio/gio.h>
@@ -49,11 +49,11 @@
 
 #include "tray-icon.h"
 
-#ifndef HYPRDRIVE_RELEASE
-#define HYPRDRIVE_RELEASE "unknown"
+#ifndef HYPRMOSAIC_RELEASE
+#define HYPRMOSAIC_RELEASE "unknown"
 #endif
 
-#define TRAY_KEY "plugin:hyprdrive:general:tray_icon"
+#define TRAY_KEY "plugin:hyprmosaic:general:tray_icon"
 #define ITEM_PATH "/StatusNotifierItem"
 #define MENU_PATH "/MenuBar"
 #define WATCHER "org.kde.StatusNotifierWatcher"
@@ -70,7 +70,7 @@ static const MenuItem MENU[] = {
     {M_OVERVIEW, "Open Overview"},
     {M_UPDATES, "Check for Updates…"},
     {M_SEP1, NULL},
-    {M_ABOUT, "About Hyprdrive"},
+    {M_ABOUT, "About HyprMosaic"},
     {M_SEP2, NULL},
     {M_QUIT, "Quit Tray Icon"},
 };
@@ -150,7 +150,7 @@ static gboolean spawn_argv(const char* const* argv, GChildWatchFunc watch) {
     if (watch)
         flags |= G_SPAWN_DO_NOT_REAP_CHILD;
     if (!g_spawn_async(NULL, (char**)argv, NULL, flags, NULL, NULL, watch ? &pid : NULL, &err)) {
-        g_printerr("hyprdrive-tray: could not start %s: %s\n", argv[0], err->message);
+        g_printerr("hyprmosaic-tray: could not start %s: %s\n", argv[0], err->message);
         g_error_free(err);
         return FALSE;
     }
@@ -167,11 +167,11 @@ static void open_settings(void) {
 static void open_overview(void) {
     // What tapping Super does (OverviewGesture.cpp: "toggle all"), through
     // hyprctl's Lua dispatch: the plugin's dispatchers are Lua functions.
-    const char* argv[] = {"hyprctl", "dispatch", "hl.plugin.hyprdrive.overview(\"toggle all\")", NULL};
+    const char* argv[] = {"hyprctl", "dispatch", "hl.plugin.hyprmosaic.overview(\"toggle all\")", NULL};
     spawn_argv(argv, NULL);
 }
 
-// `hyprdrive update --terminal` exits 3 when it finds no terminal to run in:
+// `hyprmosaic update --terminal` exits 3 when it finds no terminal to run in:
 // then the settings, whose Update section has the same choices as buttons.
 static void update_done(GPid pid, gint status, gpointer data) {
     (void)data;
@@ -181,14 +181,14 @@ static void update_done(GPid pid, gint status, gpointer data) {
 }
 
 static void check_updates(void) {
-    char*       cli    = g_build_filename(g_lib, "hyprdrive", NULL);
+    char*       cli    = g_build_filename(g_lib, "hyprmosaic", NULL);
     const char* argv[] = {cli, "update", "--terminal", NULL};
     spawn_argv(argv, update_done);
     g_free(cli);
 }
 
 static void notify_fallback(void) {
-    const char* argv[] = {"hyprctl", "notify", "1", "6000", "0", "Hyprdrive " HYPRDRIVE_RELEASE, NULL};
+    const char* argv[] = {"hyprctl", "notify", "1", "6000", "0", "HyprMosaic " HYPRMOSAIC_RELEASE, NULL};
     spawn_argv(argv, NULL);
 }
 
@@ -209,8 +209,8 @@ static void show_about(void) {
     g_variant_builder_init(&actions, G_VARIANT_TYPE("as"));
     g_variant_builder_init(&hints, G_VARIANT_TYPE("a{sv}"));
     g_dbus_connection_call(g_bus, "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify",
-                           g_variant_new("(susssasa{sv}i)", "Hyprdrive", 0u, "", "Hyprdrive " HYPRDRIVE_RELEASE,
-                                         "Overview, dock and Mosaic for Hyprland.\nhttps://github.com/dragosol/Hyprdrive", &actions, &hints, 8000),
+                           g_variant_new("(susssasa{sv}i)", "HyprMosaic", 0u, "", "HyprMosaic " HYPRMOSAIC_RELEASE,
+                                         "Modified version of Hyprdrive by dragosol.\nhttps://github.com/dragosol/Hyprdrive", &actions, &hints, 8000),
                            G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, 3000, NULL, notify_done, NULL);
 }
 
@@ -229,13 +229,13 @@ static void quit_tray(void) {
     g_variant_builder_init(&hints, G_VARIANT_TYPE("a{sv}"));
     GVariant* reply = g_dbus_connection_call_sync(
         g_bus, "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify",
-        g_variant_new("(susssasa{sv}i)", "Hyprdrive", 0u, "", "Tray icon off", "Turn it back on in Hyprdrive Settings > General > Show tray icon.",
+        g_variant_new("(susssasa{sv}i)", "HyprMosaic", 0u, "", "Tray icon off", "Turn it back on in HyprMosaic Settings > General > Show tray icon.",
                       &actions, &hints, 8000),
         G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, 1500, NULL, NULL);
     if (reply)
         g_variant_unref(reply);
     else {
-        const char* note[] = {"hyprctl", "notify", "1", "8000", "0", "Hyprdrive: tray icon off. Turn it back on in Settings > General > Show tray icon.", NULL};
+        const char* note[] = {"hyprctl", "notify", "1", "8000", "0", "HyprMosaic: tray icon off. Turn it back on in Settings > General > Show tray icon.", NULL};
         spawn_argv(note, NULL);
     }
     g_main_loop_quit(g_loop);
@@ -285,9 +285,9 @@ static GVariant* item_get(GDBusConnection* c, const char* sender, const char* pa
     if (!strcmp(prop, "Category"))
         return g_variant_new_string("ApplicationStatus");
     if (!strcmp(prop, "Id"))
-        return g_variant_new_string("hyprdrive");
+        return g_variant_new_string("hyprmosaic");
     if (!strcmp(prop, "Title"))
-        return g_variant_new_string("Hyprdrive");
+        return g_variant_new_string("HyprMosaic");
     if (!strcmp(prop, "Status"))
         return g_variant_new_string("Active");
     if (!strcmp(prop, "WindowId"))
@@ -300,7 +300,7 @@ static GVariant* item_get(GDBusConnection* c, const char* sender, const char* pa
         !strcmp(prop, "AttentionMovieName"))
         return g_variant_new_string("");
     if (!strcmp(prop, "ToolTip"))
-        return g_variant_new("(s@a(iiay)ss)", "", empty_pixmaps(), "Hyprdrive " HYPRDRIVE_RELEASE, "");
+        return g_variant_new("(s@a(iiay)ss)", "", empty_pixmaps(), "HyprMosaic " HYPRMOSAIC_RELEASE, "");
     if (!strcmp(prop, "ItemIsMenu"))
         return g_variant_new_boolean(FALSE);
     if (!strcmp(prop, "Menu"))
@@ -341,7 +341,7 @@ static GVariant* menu_props(int id) {
     else
         g_variant_builder_add(&b, "{sv}", "label", g_variant_new_string(it->label));
     g_variant_builder_add(&b, "{sv}", "enabled", g_variant_new_boolean(TRUE));
-    // Check for Updates only where `hyprdrive update` is installed.
+    // Check for Updates only where `hyprmosaic update` is installed.
     g_variant_builder_add(&b, "{sv}", "visible", g_variant_new_boolean(id != M_UPDATES || g_hasUpdater));
     return g_variant_builder_end(&b);
 }
@@ -448,7 +448,7 @@ static void registered(GObject* src, GAsyncResult* res, gpointer data) {
     if (reply)
         g_variant_unref(reply);
     else {
-        g_printerr("hyprdrive-tray: the tray did not take the icon: %s\n", err->message);
+        g_printerr("hyprmosaic-tray: the tray did not take the icon: %s\n", err->message);
         g_error_free(err);
     }
 }
@@ -483,7 +483,7 @@ static void name_acquired(GDBusConnection* c, const char* name, gpointer data) {
 
 static void name_lost(GDBusConnection* c, const char* name, gpointer data) {
     (void)c, (void)data;
-    g_printerr("hyprdrive-tray: lost the bus name %s\n", name);
+    g_printerr("hyprmosaic-tray: lost the bus name %s\n", name);
     g_exitCode = 1;
     g_main_loop_quit(g_loop);
 }
@@ -515,24 +515,24 @@ static void bus_closed(GDBusConnection* c, gboolean remote, GError* err, gpointe
     g_main_loop_quit(g_loop);
 }
 
-// $XDG_RUNTIME_DIR/hyprdrive/tray.lock, held for the whole run. -1: no runtime
+// $XDG_RUNTIME_DIR/hyprmosaic/tray.lock, held for the whole run. -1: no runtime
 // dir, or a directory there this user does not own (refused, not followed).
 static int take_lock(int waitMs) {
     const char* rt = g_getenv("XDG_RUNTIME_DIR");
     if (!rt || rt[0] != '/') {
-        g_printerr("hyprdrive-tray: no XDG_RUNTIME_DIR, so no single-instance lock: not starting\n");
+        g_printerr("hyprmosaic-tray: no XDG_RUNTIME_DIR, so no single-instance lock: not starting\n");
         return -1;
     }
-    char* dir = g_build_filename(rt, "hyprdrive", NULL);
+    char* dir = g_build_filename(rt, "hyprmosaic", NULL);
     if (mkdir(dir, 0700) != 0 && errno != EEXIST) {
-        g_printerr("hyprdrive-tray: cannot make %s: %s\n", dir, g_strerror(errno));
+        g_printerr("hyprmosaic-tray: cannot make %s: %s\n", dir, g_strerror(errno));
         g_free(dir);
         return -1;
     }
     int dfd = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     struct stat st;
     if (dfd < 0 || fstat(dfd, &st) != 0 || st.st_uid != getuid() || (st.st_mode & 022)) {
-        g_printerr("hyprdrive-tray: %s is not a private directory of this user: not starting\n", dir);
+        g_printerr("hyprmosaic-tray: %s is not a private directory of this user: not starting\n", dir);
         if (dfd >= 0)
             close(dfd);
         g_free(dir);
@@ -542,14 +542,14 @@ static int take_lock(int waitMs) {
     int fd = openat(dfd, "tray.lock", O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
     close(dfd);
     if (fd < 0) {
-        g_printerr("hyprdrive-tray: cannot open the lock: %s\n", g_strerror(errno));
+        g_printerr("hyprmosaic-tray: cannot open the lock: %s\n", g_strerror(errno));
         return -1;
     }
     for (int waited = 0;; waited += 100) {
         if (flock(fd, LOCK_EX | LOCK_NB) == 0)
             return fd;
         if (errno != EWOULDBLOCK && errno != EINTR) {
-            g_printerr("hyprdrive-tray: flock: %s\n", g_strerror(errno));
+            g_printerr("hyprmosaic-tray: flock: %s\n", g_strerror(errno));
             close(fd);
             return -1;
         }
@@ -571,7 +571,7 @@ static gboolean parse_color(const char* s) {
     for (const char* p = s; *p; p++)
         if (!g_ascii_isxdigit(*p))
             return FALSE;
-    // #rrggbb or #aarrggbb (Qt's order, as hyprctl hyprdrive-theme prints it)
+    // #rrggbb or #aarrggbb (Qt's order, as hyprctl hyprmosaic-theme prints it)
     const char* rgb = strlen(s) == 8 ? s + 2 : s;
     for (int i = 0; i < 3; i++)
         g_rgb[i] = (guint8)(g_ascii_xdigit_value(rgb[i * 2]) * 16 + g_ascii_xdigit_value(rgb[i * 2 + 1]));
@@ -592,42 +592,42 @@ int main(int argc, char** argv) {
     GOptionEntry entries[] = {
         {"lifeline", 0, 0, G_OPTION_ARG_NONE, &lifeline, "exit when stdin reaches EOF (the plugin's pipe)", NULL},
         {"color", 0, 0, G_OPTION_ARG_STRING, &color, "icon colour, #rrggbb", "COLOR"},
-        {"lib", 0, 0, G_OPTION_ARG_FILENAME, &lib, "directory of hdpanel and hyprdrive", "DIR"},
+        {"lib", 0, 0, G_OPTION_ARG_FILENAME, &lib, "directory of hdpanel and hyprmosaic", "DIR"},
         {"settings", 0, 0, G_OPTION_ARG_FILENAME, &settings, "the settings launcher", "PATH"},
         {"wait-lock", 0, 0, G_OPTION_ARG_INT, &waitMs, "wait this long for another copy to exit (ms)", "MS"},
         {"version", 0, 0, G_OPTION_ARG_NONE, &version, "print the version", NULL},
         {NULL, 0, 0, 0, NULL, NULL, NULL},
     };
     GError*         err = NULL;
-    GOptionContext* ctx = g_option_context_new("-- Hyprdrive's tray icon");
+    GOptionContext* ctx = g_option_context_new("-- HyprMosaic's tray icon");
     g_option_context_add_main_entries(ctx, entries, NULL);
     if (!g_option_context_parse(ctx, &argc, &argv, &err)) {
-        g_printerr("hyprdrive-tray: %s\n", err->message);
+        g_printerr("hyprmosaic-tray: %s\n", err->message);
         return 2;
     }
     g_option_context_free(ctx);
     if (version) {
-        printf("hyprdrive-tray %s\n", HYPRDRIVE_RELEASE);
+        printf("hyprmosaic-tray %s\n", HYPRMOSAIC_RELEASE);
         return 0;
     }
     if (color && !parse_color(color))
-        g_printerr("hyprdrive-tray: ignoring --color %s (want #rrggbb)\n", color);
+        g_printerr("hyprmosaic-tray: ignoring --color %s (want #rrggbb)\n", color);
     signal(SIGPIPE, SIG_IGN);
 
     g_lib = lib ? lib : self_dir();
-    char* lhd = g_build_filename(g_lib, "hyprdrive", NULL);
+    char* lhd = g_build_filename(g_lib, "hyprmosaic", NULL);
     g_hasUpdater = executable(lhd);
     g_free(lhd);
     if (settings)
         g_settings = settings;
     else {
-        char* p = g_build_filename(g_lib, "..", "..", "bin", "hyprdrive-settings", NULL);
-        g_settings = executable(p) ? p : (g_free(p), g_strdup("hyprdrive-settings"));
+        char* p = g_build_filename(g_lib, "..", "..", "bin", "hyprmosaic-settings", NULL);
+        g_settings = executable(p) ? p : (g_free(p), g_strdup("hyprmosaic-settings"));
     }
 
     const int lock = take_lock(waitMs < 0 ? 0 : waitMs);
     if (lock == -2) {
-        g_printerr("hyprdrive-tray: another copy is running\n");
+        g_printerr("hyprmosaic-tray: another copy is running\n");
         return 0;
     }
     if (lock < 0)
@@ -635,7 +635,7 @@ int main(int argc, char** argv) {
 
     g_bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, &err);
     if (!g_bus) {
-        g_printerr("hyprdrive-tray: no session bus: %s\n", err->message);
+        g_printerr("hyprmosaic-tray: no session bus: %s\n", err->message);
         return 1;
     }
     g_dbus_connection_set_exit_on_close(g_bus, FALSE);
@@ -653,7 +653,7 @@ int main(int argc, char** argv) {
     static const GDBusInterfaceVTable MENU_VT  = {menu_call, menu_get, NULL, {0}};
     if (!g_dbus_connection_register_object(g_bus, ITEM_PATH, itemInfo->interfaces[0], &ITEM_VT, NULL, NULL, &err) ||
         !g_dbus_connection_register_object(g_bus, MENU_PATH, menuInfo->interfaces[0], &MENU_VT, NULL, NULL, &err)) {
-        g_printerr("hyprdrive-tray: %s\n", err->message);
+        g_printerr("hyprmosaic-tray: %s\n", err->message);
         return 1;
     }
     // The name the spec asks for; the watcher is told it once we own it.

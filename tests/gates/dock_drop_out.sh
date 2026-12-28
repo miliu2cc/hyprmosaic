@@ -7,7 +7,7 @@
 # (Hyprland refuses pointer focus during a drag) until a plugin reload aborted
 # it (owner: "it just holds the file on my cursor and never drops it and its
 # stuck that way ... seems to have fixed itself in omarchy after i did
-# hyprdrive reload").
+# hyprmosaic reload").
 # The drop target is a kitty whose shell is `cat` into a file, so a drop that
 # lands is seen as the path it pastes; the click probe is tests/gates/lockclient.py,
 # which logs every button it receives.

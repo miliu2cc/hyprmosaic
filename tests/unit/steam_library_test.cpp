@@ -63,7 +63,7 @@ int main() {
         CHECK(OW && OW->name == "Overwatch®" && OW->icon == "steam_icon_2357570" && OW->iconFrom == "theme"); // not the stray .tmp
         const auto* CD = S->app(3321460);
         CHECK(CD && CD->name == "Crimson Desert Enhanced" && CD->iconFrom == "ico");
-        CHECK(CD && CD->icon == "/home/user/.local/share/hyprdrive/icons/steam-3321460-f2602673.png");
+        CHECK(CD && CD->icon == "/home/user/.local/share/hyprmosaic/icons/steam-3321460-f2602673.png");
         if (CD) {
             std::ifstream f(ROOT + CD->icon, std::ios::binary);
             char          sig[4] = {};

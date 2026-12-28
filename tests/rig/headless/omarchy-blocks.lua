@@ -37,7 +37,7 @@
 -- is not a monitor here.
 --
 -- It registers itself as package.loaded["default.hypr.monitor-workspaces"],
--- so Hyprdrive's real publisher in 00-plugin.lua sees blocks on, exactly as on
+-- so HyprMosaic's real publisher in 00-plugin.lua sees blocks on, exactly as on
 -- Omarchy.
 
 local SLOTS = 10

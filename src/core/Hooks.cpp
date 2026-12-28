@@ -78,6 +78,8 @@ bool           hkShouldRenderWindow(void* thisptr, PHLWINDOW window, PHLMONITOR 
     // their desktop slides (a fullscreen app on a canvas usually starts there).
     if (Hyprdrive::FullscreenDesktop::travelling(window, monitor))
         return true;
+    if (!renderingOverview && Hyprdrive::Mosaic::miniatureBox(window))
+        return false;
     if (Hyprdrive::Mosaic::hideDuringSlide(window, monitor))
         return false;
     return rc<bool (*)(void*, PHLWINDOW, PHLMONITOR)>(g_pShouldRenderWindowHook->m_original)(thisptr, window, monitor);
@@ -226,7 +228,7 @@ std::optional<std::pair<PHLMONITOR, Vector2D>> monitorUnderCursor() {
 }
 
 void failNotif(const std::string& reason) {
-    HyprlandAPI::addNotification(HYPRDRIVE_HANDLE, "[hyprdrive] Failure in initialization: " + reason, CHyprColor{1.0, 0.2, 0.2, 1.0}, 5000);
+    HyprlandAPI::addNotification(HYPRDRIVE_HANDLE, "[hyprmosaic] Failure in initialization: " + reason, CHyprColor{1.0, 0.2, 0.2, 1.0}, 5000);
 }
 
 } // namespace PluginDetail

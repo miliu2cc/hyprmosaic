@@ -245,14 +245,14 @@ int main() {
         apply(s, pick("fire", "app:org.mozilla.firefox", T0));
         apply(s, pick("fire", "app:org.mozilla.firefox", T0 + 1));
         const auto TEXT = serialize(s);
-        CHECK(TEXT.starts_with("hyprdrive-search 1\n"));
+        CHECK(TEXT.starts_with("hyprmosaic-search 1\n"));
         CHECK(std::ranges::count(TEXT, '\n') == 4); // header + three records: no raw newline from a field
         auto back = parse(TEXT);
         CHECK(back == s);
         CHECK(back.pins[0].id == "file:/home/u/a\tb\nc\\d.txt");
         CHECK(serialize(back) == TEXT);
 
-        const std::string DAMAGED = "hyprdrive-search 1\r\n"
+        const std::string DAMAGED = "hyprmosaic-search 1\r\n"
                                     "pin\t12\tfire\tapp:firefox\tFirefox\r\n"
                                     "pin\tnot-a-number\tx\tapp:y\tY\n"
                                     "learn\t5\t-3\tq\tapp:z\n"
@@ -268,14 +268,14 @@ int main() {
         CHECK(P.skipped == 4);
         CHECK(!P.foreign);
 
-        const auto NEWER = parse("hyprdrive-search 9\npin\t1\tq\tapp:x\tX\n");
+        const auto NEWER = parse("hyprmosaic-search 9\npin\t1\tq\tapp:x\tX\n");
         CHECK(NEWER.foreign && NEWER.pins.empty());
         const auto HEADLESS = parse("pin\t1\tq\tapp:x\tX\n");
         CHECK(!HEADLESS.foreign && HEADLESS.pins.size() == 1);
-        const auto BADHEAD = parse("hyprdrive-search one\nhide\t1\tapp:x\tX\n");
+        const auto BADHEAD = parse("hyprmosaic-search one\nhide\t1\tapp:x\tX\n");
         CHECK(!BADHEAD.foreign && BADHEAD.hidden.size() == 1 && BADHEAD.skipped == 1);
         // Duplicates (a hand edit): the last wins.
-        const auto DUP = parse("hyprdrive-search 1\npin\t1\tq\tapp:a\tA\npin\t2\tq\tapp:b\tB\n");
+        const auto DUP = parse("hyprmosaic-search 1\npin\t1\tq\tapp:a\tA\npin\t2\tq\tapp:b\tB\n");
         CHECK(DUP.pins.size() == 1 && DUP.pins[0].id == "app:b");
 
         // Random bytes never crash the parser, and what it keeps re-serializes.

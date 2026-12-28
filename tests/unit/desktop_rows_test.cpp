@@ -1,10 +1,10 @@
-// Host test for DesktopPlan.hpp ON ROWS (Row.hpp): every plan Hyprdrive makes
+// Host test for DesktopPlan.hpp ON ROWS (Row.hpp): every plan HyprMosaic makes
 // keeps each desktop inside its monitor's row and never touches another row;
 // Omarchy's guests (merged records) are ordinary members, never a reason to
 // refuse; and -- against a model of Omarchy's own reconcile
 // (omarchy_model.hpp) -- every layout it leaves is a FIXED POINT of it, and
 // no merged record ever describes a desktop other than the one under its id
-// (Hyprdrive has Omarchy drop the record of every desktop it renumbers:
+// (HyprMosaic has Omarchy drop the record of every desktop it renumbers:
 // Rows::renumbering). desktop_plan_test.cpp is the implicit row (blocks off),
 // unchanged.
 #include "DesktopPlan.hpp"
@@ -47,7 +47,7 @@ static Desk desk(Key k, Id id, const Row& row, int windows = 1) {
     return {.key = k, .id = id, .windows = windows, .row = row};
 }
 
-// ---- Hyprdrive renumbering a model world (DesktopOrder::renumber with
+// ---- HyprMosaic renumbering a model world (DesktopOrder::renumber with
 // Rows::renumbering): Omarchy's workspace.created rule for each moved
 // desktop under its old number, the moves, then under each new number that
 // still has a record. Returns how many desktops moved.
@@ -83,7 +83,7 @@ static std::vector<Desk> desksOf(const OmarchyModel::World& w) {
     return out;
 }
 
-// ---- Hyprdrive's compaction over an Omarchy model world (DesktopOrder::compact)
+// ---- HyprMosaic's compaction over an Omarchy model world (DesktopOrder::compact)
 static std::vector<Move> hyprdriveCompact(const OmarchyModel::World& w) {
     std::vector<Desk> desks;
     std::vector<Room> rooms;
@@ -157,7 +157,7 @@ static bool settledWell(const OmarchyModel::World& w) {
         const Row R = Row::block(w.block.at(X.monitor), w.slots);
         // every desktop with windows is in its monitor's row (block or
         // overflow) -- or a guest Omarchy left at its foreign id because the
-        // block had no room (a visitor: Omarchy's, never Hyprdrive's)
+        // block had no room (a visitor: Omarchy's, never HyprMosaic's)
         bool full = true;
         for (Id s = 1; s <= R.capacity; ++s)
             full &= OmarchyModel::taken(w, R.idOf(s));
@@ -438,16 +438,16 @@ int main() {
                 w.merged[ID] = {41, 4, 0};
         CHECK(OmarchyModel::recordsTrue(w));
 
-        // the fixed point: once Hyprdrive compacted, Omarchy changes nothing
+        // the fixed point: once HyprMosaic compacted, Omarchy changes nothing
         // (and its renumbers, whatever the start, are never undone)
-        int  rounds = 0, lastOmarchy = -1, lastHyprdrive = -1;
+        int  rounds = 0, lastOmarchy = -1, lastHyprMosaic = -1;
         for (; rounds < 6; ++rounds) {
             lastOmarchy = OmarchyModel::reconcile(w);
             OmarchyModel::collect(w);
-            lastHyprdrive = applyCompact(w);
+            lastHyprMosaic = applyCompact(w);
             OmarchyModel::collect(w);
             CHECK(OmarchyModel::recordsTrue(w));
-            if (rounds >= 1 && lastOmarchy == 0 && lastHyprdrive == 0)
+            if (rounds >= 1 && lastOmarchy == 0 && lastHyprMosaic == 0)
                 break;
         }
         CHECK(rounds <= 2);
@@ -467,7 +467,7 @@ int main() {
         }
     }
 
-    // ---- ANY SEQUENCE of Hyprdrive's operations (fullscreen trips with
+    // ---- ANY SEQUENCE of HyprMosaic's operations (fullscreen trips with
     // their room made and paid back, strip reorders, heals, compactions)
     // interleaved with Omarchy's reconciles, Hyprland dropping empty
     // desktops, and monitors (a guest's origin among them) coming and going:
@@ -551,7 +551,7 @@ int main() {
                     hyprdriveApply(w, M);
                     break;
                 }
-                case 3: // a display change / config reload: Omarchy, then Hyprdrive compacts
+                case 3: // a display change / config reload: Omarchy, then HyprMosaic compacts
                     OmarchyModel::reconcile(w);
                     OmarchyModel::collect(w);
                     applyCompact(w);
@@ -717,9 +717,9 @@ int main() {
         CHECK(fights == 18);
     }
 
-    // ---- THE ORIGIN REALLY COMES BACK: guests Hyprdrive never moved keep
+    // ---- THE ORIGIN REALLY COMES BACK: guests HyprMosaic never moved keep
     // their records and Omarchy's restore() takes them home; the one
-    // Hyprdrive moved is the external's for good; both rows then compact.
+    // HyprMosaic moved is the external's for good; both rows then compact.
     {
         OmarchyModel::World v;
         v.block[0] = 2;

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# What Hyprdrive needs to build, installed when it is missing (user, 2026-11-04:
+# What HyprMosaic needs to build, installed when it is missing (user, 2026-11-04:
 # "the native installer should just install all the prereqs along with the
 # update, if the user doesn't have them").
 #
@@ -10,24 +10,24 @@
 # `hyprland-dev`). Some do not (Fedora's COPR builds: no hyprland-devel). There
 # this script makes them itself, from Hyprland's source at the very commit the
 # installed binary was built from, into a private SDK:
-#   ${XDG_DATA_HOME:-~/.local/share}/hyprdrive/sdk/hyprland-<version>-<commit>
+#   ${XDG_DATA_HOME:-~/.local/share}/hyprmosaic/sdk/hyprland-<version>-<commit>
 # Nothing of Hyprland is built or installed system-wide: the source headers are
 # copied, the protocol headers generated with hyprwayland-scanner, and version.h
 # filled in from the binary's own `Hyprland --version-json`, so the plugin's
 # ABI hash is the running compositor's.
 #
 #   prereqs.sh            check; install what is missing (asks first); make the SDK
-#   prereqs.sh --yes      ...without asking (also HYPRDRIVE_YES=1)
+#   prereqs.sh --yes      ...without asking (also HYPRMOSAIC_YES=1)
 #   prereqs.sh --make     the Makefile's call: as above, messages on stderr, and
 #                         the SDK's pkgconfig dir (or nothing) on stdout
 #   prereqs.sh --pc-path  only print that dir; never installs anything
 #   prereqs.sh --dry-run  say what would be installed or built, change nothing
-# HYPRLAND_BIN picks the Hyprland to build for; HYPRDRIVE_PREREQS=0 skips the
+# HYPRLAND_BIN picks the Hyprland to build for; HYPRMOSAIC_PREREQS=0 skips the
 # whole check (a packager's build root). Exit 3: this checkout's HYPRLAND_VERSION
 # is another Hyprland minor than the one installed (it names the branch to use).
 set -uo pipefail
 
-MODE=run YES=${HYPRDRIVE_YES:-0} DRY=0
+MODE=run YES=${HYPRMOSAIC_YES:-0} DRY=0
 for a in "$@"; do
     case $a in
         --yes|-y) YES=1 ;;
@@ -38,13 +38,13 @@ for a in "$@"; do
     esac
 done
 [ "$MODE" = make ] && exec 3>&1 1>&2 || exec 3>&1
-say() { printf 'hyprdrive: %s\n' "$*" >&2; }
+say() { printf 'hyprmosaic: %s\n' "$*" >&2; }
 die() { say "$*"; exit 1; }
-[ "${HYPRDRIVE_PREREQS:-1}" = 0 ] && exit 0
+[ "${HYPRMOSAIC_PREREQS:-1}" = 0 ] && exit 0
 
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-DATA=${XDG_DATA_HOME:-$HOME/.local/share}/hyprdrive
-CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/hyprdrive
+DATA=${XDG_DATA_HOME:-$HOME/.local/share}/hyprmosaic
+CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/hyprmosaic
 HYPR=${HYPRLAND_BIN:-$(command -v Hyprland 2>/dev/null || true)}
 
 # ---- the Hyprland to build for ------------------------------------------------
@@ -72,23 +72,23 @@ fi
 
 # ---- the release line ---------------------------------------------------------
 # A checkout builds for ONE Hyprland minor, the one in its HYPRLAND_VERSION;
-# each minor has its own branch (ui/bin/hyprdrive's LINES). Built against
+# each minor has its own branch (ui/bin/hyprmosaic's LINES). Built against
 # another Hyprland it fails, or does not load, so it stops here (exit 3).
 minor() { printf '%s\n' "$1" | sed -n 's/^\([0-9]\{1,4\}\)\.\([0-9]\{1,4\}\).*/\1.\2/p' | head -n 1; }
 WANT=$(minor "$HVER")
 HAVE=$(minor "$(cat "$HERE/HYPRLAND_VERSION" 2>/dev/null)")
 if [ -n "$WANT" ] && [ -n "$HAVE" ] && [ "$WANT" != "$HAVE" ]; then
     FLAVOR=native
-    grep -q '^FLAVOR = "omarchy"' "$HERE/ui/bin/hyprdrive" 2>/dev/null && FLAVOR=omarchy
+    grep -q '^FLAVOR = "omarchy"' "$HERE/ui/bin/hyprmosaic" 2>/dev/null && FLAVOR=omarchy
     case $WANT in
         0.56) [ $FLAVOR = omarchy ] && BR=new-release || BR=hyprland-native ;;
         0.57) BR=hyprland-0.57 ;;
-        *) say "this checkout is for Hyprland $HAVE, and yours is $HVER: Hyprdrive does not support Hyprland $WANT yet."
+        *) say "this checkout is for Hyprland $HAVE, and yours is $HVER: HyprMosaic does not support Hyprland $WANT yet."
            exit 3 ;;
     esac
     say "this checkout is for Hyprland $HAVE, and yours is $HVER: build the $BR branch instead."
     [ -e "$HERE/.git" ] && say "  cd $HERE && git fetch origin && git checkout $BR"
-    say "  or: hyprdrive update"
+    say "  or: hyprmosaic update"
     exit 3
 fi
 
@@ -173,12 +173,12 @@ install_reqs() { # $@ = requirements (tool:x pc:x h:x)
         zypper) CMD=(zypper --non-interactive install $PKGS) ;;
         apt-get) CMD=(apt-get install -y $PKGS) ;;
     esac
-    say "to build Hyprdrive, this system needs: $(echo "$@" | sed 's/pc://g; s/tool://g; s/h://g')"
+    say "to build HyprMosaic, this system needs: $(echo "$@" | sed 's/pc://g; s/tool://g; s/h://g')"
     say "  -> ${CMD[*]}"
     [ $DRY = 1 ] && return 0
     if [ "$YES" != 1 ]; then
         tty_ok || die "run it yourself (as root), then build again."
-        printf 'hyprdrive: install them now? [y/N] ' >&2
+        printf 'hyprmosaic: install them now? [y/N] ' >&2
         read -r ans </dev/tty || ans=""
         [[ $ans == [yY]* ]] || die "not installed; the build needs them."
     fi

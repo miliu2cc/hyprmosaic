@@ -1,17 +1,17 @@
 #pragma once
 
 // INTEGRATION -- THE one answer to "is this an Omarchy desktop?" (native port,
-// docs/native/OMARCHY-AUDIT.md P0-1). Hyprdrive runs on plain Hyprland 0.56 with
+// docs/native/OMARCHY-AUDIT.md P0-1). HyprMosaic runs on plain Hyprland 0.56 with
 // no Omarchy anywhere, and on Omarchy exactly as it always has; everything that
 // only makes sense on Omarchy (the menu column, `omarchy-launch-tui` agents, the
-// default-agent file, colors.toml, the settings panel, Mosaic's Super+L
+// default-agent file, colors.toml, the settings panel, Mosaic's Super+Shift+R
 // takeover...) asks HERE instead of stat()ing its own Omarchy path. A second
 // private check is a second answer, and two answers disagree on exactly the
 // machines that matter: fedora's hyprtest has Omarchy state files and no Omarchy.
 //
 // The rule (precedence, values, why both halves of auto) is in IntegrationRule.hpp.
-// In one line: HYPRDRIVE_NO_OMARCHY=1 > HYPRDRIVE_INTEGRATION > the config key
-// plugin:hyprdrive:integration (auto|omarchy|none, default auto) > auto
+// In one line: HYPRMOSAIC_NO_OMARCHY=1 > HYPRMOSAIC_INTEGRATION > the config key
+// plugin:hyprmosaic:integration (auto|omarchy|none, default auto) > auto
 // (an Omarchy install -- `omarchy` on PATH, ~/.local/share/omarchy/bin/omarchy or
 // $OMARCHY_PATH -- AND ~/.local/state/omarchy/current).
 //
@@ -27,7 +27,7 @@
 //                (Config.hpp, earlyPluginKey).
 //   desktop()    the same as an enum, for a switch.
 //   decision()   desktop + which rule line decided + a human reason, for logs
-//                and `hyprctl hyprdrive-integration`. The reference is stable
+//                and `hyprctl hyprmosaic-integration`. The reference is stable
 //                but its contents change on reevaluate(): copy what you keep.
 //   generation() bumped whenever the ANSWER changes (not on every reload), so a
 //                cache keyed on it rebuilds only when it has to:
@@ -38,27 +38,27 @@
 //
 // ---- Lua (fragments, hyprland.lua) -----------------------------------------
 //
-//   hl.plugin.hyprdrive.integration()  -> "omarchy" | "none", reason
+//   hl.plugin.hyprmosaic.integration()  -> "omarchy" | "none", reason
 //       Evaluated FRESH on each call (env + the key's value at that point of
 //       the parse + the filesystem), not the cached answer: during a parse the
 //       cache still holds the previous parse's result.
-//   hyprdrive_integration() / hyprdrive_omarchy()   (defined in 00-plugin.lua)
+//   hyprmosaic_integration() / hyprmosaic_omarchy()   (defined in 00-plugin.lua)
 //       Use these in fragments: they call the plugin function when it is
 //       loaded and fall back to the same rule in Lua when it is not (first
 //       parse, a hand-copied .so, Omarchy's keybinding scanner's stub `hl`).
 //
 // ---- shell (install scripts, hdpanel, anything outside the compositor) ------
 //
-//   hyprctl hyprdrive-integration [-j]
+//   hyprctl hyprmosaic-integration [-j]
 //       The running plugin's cached answer: "omarchy" or "none" on the first
 //       line, then "source: <line>" and "reason: <text>"; with -j
 //       {"integration": "...", "source": "...", "reason": "..."}.
-//   hyprdrive-integration [-q] [--why] [--offline]     ($PREFIX/bin, from
-//   scripts/hyprdrive-integration)
+//   hyprmosaic-integration [-q] [--why] [--offline]     ($PREFIX/bin, from
+//   scripts/hyprmosaic-integration)
 //       Asks the running plugin when there is one, else applies the same rule
 //       itself. Prints omarchy|none; -q prints nothing and exits 0 for omarchy,
 //       1 for none; --why adds the source and reason. Python:
-//           subprocess.run(["hyprdrive-integration", "-q"]).returncode == 0
+//           subprocess.run(["hyprmosaic-integration", "-q"]).returncode == 0
 //
 // What this does NOT do: decide anything about a feature. "Omarchy" means the
 // Omarchy files and commands are there to be used; whether a given feature then
@@ -87,7 +87,7 @@ namespace Hyprdrive::Integration {
     // PLUGIN_EXIT: unregister the hyprctl command (its lambda is in this .so).
     void shutdown();
 
-    // hl.plugin.hyprdrive.integration -- a lua_CFunction (lua_State*), declared
+    // hl.plugin.hyprmosaic.integration -- a lua_CFunction (lua_State*), declared
     // here without the Lua headers.
     int luaIntegration(lua_State* L);
 }

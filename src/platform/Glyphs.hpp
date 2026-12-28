@@ -50,7 +50,7 @@ namespace Hyprdrive::Glyphs {
     // is scored against (Fonts.cpp) and what the host test walks.
     std::span<const char32_t> named();
 
-    // hyprdrive's own drawing of `cp` as a complete SVG document in `hex`
+    // hyprmosaic's own drawing of `cp` as a complete SVG document in `hex`
     // ("#rrggbb") at `opacity` (0..1); empty when there is none.
     std::string svg(char32_t cp, std::string_view hex, float opacity = 1.F);
     bool        hasSvg(char32_t cp);

@@ -3,13 +3,13 @@
 # Headless: an overview open with search text typed, then a real hyprlock locks
 # the session. The overview must close and drop its query; keys typed while
 # locked must not become search text; no overview may open while locked.
-SO=${1:?usage: lock_gate.sh hyprdrive.so}
+SO=${1:?usage: lock_gate.sh hyprmosaic.so}
 export HL_NAME=lockgate
 H=$(dirname "$(readlink -f "$0")")/hl.sh
 ST=/tmp/hl-$HL_NAME; RT=$ST/rt
 fail=0; pass=0
 ok() { if eval "$1"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $2 ($S)"; fi; }
-state() { S=$($H h dispatch 'hl.plugin.hyprdrive.debug("lockstate")' 2>&1 | grep -o 'locked=.*' | head -1); }
+state() { S=$($H h dispatch 'hl.plugin.hyprmosaic.debug("lockstate")' 2>&1 | grep -o 'locked=.*' | head -1); }
 get() { echo "$S" | grep -o "$1=[0-9]*" | cut -d= -f2; }
 
 $H stop >/dev/null 2>&1

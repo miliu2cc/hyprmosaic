@@ -2,6 +2,7 @@
 #include "Workers.hpp"
 #include "Launch.hpp"
 #include "NativeSearch.hpp"
+#include "PluginPaths.hpp"
 #include "ShellQuote.hpp"
 #include "ToolSearch.hpp"
 
@@ -10,7 +11,6 @@ using namespace Hyprutils::OS;
 
 #include <algorithm>
 #include <cerrno>
-#include <dlfcn.h>
 #include <atomic>
 #include <cctype>
 #include <chrono>
@@ -72,12 +72,8 @@ std::string menuRootTitle() {
     return omarchyMode() ? "Omarchy Menu" : "System";
 }
 
-// Settings THIS process just wrote (the default agent, by Ctrl x2). The poll in
-// searchInputsGeneration would see the file's mtime within 250ms -- or never,
-// when the write lands in the same second as the last one (st_mtime is whole
-// seconds) -- and the caller that wrote it re-reads the rows on the very next
-// line to put the selection on the agent's new slot. So the writer bumps this,
-// and the generation moves before that re-read (D10).
+// Invalidate the results immediately when the menu changes the default agent.
+// The mtime poll can miss two changes in the same second.
 static std::atomic<uint64_t> g_localInputsEpoch{0};
 
 // PROGRAM LOOKUPS, CACHED FOR A FEW SECONDS. Off Omarchy every agent row, the
@@ -484,19 +480,16 @@ bool isAgentQuery(const std::string& query) {
 // process's argument list is readable by every local account in
 // /proc/<pid>/cmdline, and the agent CLIs take an opening prompt only as an
 // argument. So the prompt goes nowhere near a command line: activate() writes
-// it to a fresh 0600 file in $XDG_RUNTIME_DIR/hyprdrive, and the agent is
-// started by agent-run (installed beside hyprdrive.so), which deletes the file,
+// it to a fresh 0600 file in $XDG_RUNTIME_DIR/hyprmosaic, and the agent is
+// started by agent-run (installed beside hyprmosaic.so), which deletes the file,
 // runs the agent on a terminal of its own and types the prompt into it. The
 // command carries only the file's path, in place of PROMPT_FILE_MARK.
-static constexpr std::string_view PROMPT_FILE_MARK = "@HYPRDRIVE_PROMPT_FILE@";
+static constexpr std::string_view PROMPT_FILE_MARK = "@HYPRMOSAIC_PROMPT_FILE@";
 
-// agent-run, beside the hyprdrive.so this code is in (or, in a host test,
+// agent-run, beside the hyprmosaic.so this code is in (or, in a host test,
 // beside the test binary).
 std::string agentRunner() {
-    Dl_info info{};
-    if (dladdr(reinterpret_cast<void*>(&agentRunner), &info) == 0 || !info.dli_fname)
-        return {};
-    return (fs::path(info.dli_fname).parent_path() / "agent-run").string();
+    return Hyprdrive::PluginPaths::sibling("agent-run");
 }
 
 // `cmd` (the agent and its arguments) run by agent-run with the prompt file.
@@ -514,7 +507,7 @@ std::string writePromptFile(const std::string& prompt) {
     const char* RUNTIME = std::getenv("XDG_RUNTIME_DIR");
     if (!RUNTIME || !*RUNTIME)
         return {};
-    const auto DIR = fs::path(RUNTIME) / "hyprdrive";
+    const auto DIR = fs::path(RUNTIME) / "hyprmosaic";
     if (mkdir(DIR.c_str(), 0700) != 0 && errno != EEXIST)
         return {};
     struct stat st {};
@@ -625,7 +618,7 @@ static bool agentLoggedIn(const SAgentDef& AG) {
 static std::string defaultAgentName();
 
 // The SAgentDef the Default Agent pseudo-row stands for off Omarchy: whatever
-// Hyprdrive's default-agent file names, or null.
+// HyprMosaic's default-agent file names, or null.
 static const SAgentDef* nativeDefaultDef() {
     const auto NAME = defaultAgentName();
     if (NAME.empty())
@@ -663,11 +656,11 @@ static bool agentReady(const SAgentDef& AG) {
 }
 
 static std::string agentIconPath(const SAgentDef& AG) {
-    // Off Omarchy: Hyprdrive's own embedded tile (BuiltinIcons, original
+    // Off Omarchy: HyprMosaic's own embedded tile (BuiltinIcons, original
     // artwork), never a path into an Omarchy plugin's assets.
     if (!omarchyMode()) {
         const SAgentDef* SHOWN = isDefaultAgentPseudo(AG) ? nativeDefaultDef() : &AG;
-        return SHOWN ? "hyprdrive-agent-" + SHOWN->prefix : std::string{"utilities-terminal"};
+        return SHOWN ? "hyprmosaic-agent-" + SHOWN->prefix : std::string{"utilities-terminal"};
     }
 
     const std::string id = agentUsageId(AG);
@@ -712,7 +705,7 @@ static SSearchItem agentItem(const SAgentDef& AG, const std::string& prompt) {
     item.id       = "agent:" + AG.prefix;
     item.category = "AI Agent";
     item.icon     = agentIconPath(AG);
-    // Off Omarchy the pseudo-row is Hyprdrive's default agent, by name.
+    // Off Omarchy the pseudo-row is HyprMosaic's default agent, by name.
     const SAgentDef* SHOWN = !omarchyMode() && isDefaultAgentPseudo(AG) ? nativeDefaultDef() : nullptr;
     if (prompt.empty()) {
         item.name          = "/" + AG.prefix + " <prompt>";
@@ -770,7 +763,7 @@ static fs::path hyprdriveDefaultAgentPath() {
 }
 
 // The file the default is READ from: Omarchy's on Omarchy (shared with
-// `omarchy agent`), Hyprdrive's own otherwise.
+// `omarchy agent`), HyprMosaic's own otherwise.
 static fs::path defaultAgentPath() {
     return omarchyMode() ? omarchyDefaultAgentPath() : hyprdriveDefaultAgentPath();
 }
@@ -828,7 +821,7 @@ static bool writeOneLine(const fs::path& path, const std::string& text) {
     fs::create_directories(path.parent_path(), ec);
 
     auto tmp = path;
-    tmp += ".hyprdrive-tmp";
+    tmp += ".hyprmosaic-tmp";
     {
         std::ofstream file(tmp, std::ios::trunc);
         if (!(file << text << '\n'))
@@ -842,14 +835,13 @@ static bool writeOneLine(const fs::path& path, const std::string& text) {
 bool setDefaultAgent(const SSearchItem& item) {
     const auto PREFIX = agentPrefix(item);
 
-    // Written straight to the file, NOT through `omarchy default agent`: that
-    // command also installs the agent and LAUNCHES it, and a double tap in a
-    // search field must not open a terminal.
+    // Write directly so changing the default from the menu does not also
+    // install and launch the agent through `omarchy default agent`.
     if (omarchyMode()) {
         const auto NAME = omarchyAgentName(PREFIX);
         if (NAME.empty() || !writeOneLine(omarchyDefaultAgentPath(), NAME))
             return false;
-        // Mirrored into Hyprdrive's own file, so the choice survives a move
+        // Mirrored into HyprMosaic's own file, so the choice survives a move
         // off Omarchy (or integration = none). Best effort: Omarchy's file is
         // the one that counts here.
         writeOneLine(hyprdriveDefaultAgentPath(), PREFIX);
@@ -1019,7 +1011,7 @@ struct SRawMenuItem {
     std::string checked;
     std::vector<std::string> aliases;
     // "requires": ["grim", "slurp"] -- programs that must resolve for the row
-    // to show (Hyprdrive's own key; Omarchy's menu has none, so it changes
+    // to show (HyprMosaic's own key; Omarchy's menu has none, so it changes
     // nothing there). The built-in System rows use it too.
     std::vector<std::string> needs;
     std::string category = "Omarchy Menu";
@@ -1300,7 +1292,7 @@ static bool evalWhenAtom(std::string expr) {
     if (expr.starts_with("[[") && expr.ends_with("]]"))
         return evalTestBracket(expr.substr(2, expr.size() - 4));
 
-    // The shell's own answers, so a user menu (~/.config/hyprdrive/menu.jsonc)
+    // The shell's own answers, so a user menu (~/.config/hyprmosaic/menu.jsonc)
     // can hide a built-in System row by its id: { "system.reboot": { "when":
     // "false" } }. Same meaning bash gives them; unknown-predicate fail-open
     // would have shown the row.
@@ -1597,7 +1589,7 @@ static void addNativeSystemRows(std::unordered_map<std::string, SRawMenuItem>& o
 }
 
 // ON OMARCHY: Omarchy's menu plus the user's Omarchy extension, as always.
-// OFF IT: the built-in System rows plus ${XDG_CONFIG_HOME:-~/.config}/hyprdrive/
+// OFF IT: the built-in System rows plus ${XDG_CONFIG_HOME:-~/.config}/hyprmosaic/
 // menu.jsonc -- the same schema (and parser) as Omarchy's menu, merged the way
 // Omarchy merges its extension: a known id replaces that row, a new id adds one,
 // "parent" or a dotted id nests it. /usr/share/omarchy is not read even when it
@@ -2269,7 +2261,7 @@ uint64_t searchInputsGeneration() {
         if (OMARCHY) {
             mix(stat(omarchySystemMenu().c_str(), &st) == 0 ? static_cast<uint64_t>(st.st_mtime) : 0);
         } else {
-            // Hyprdrive's own menu, and the program-lookup window: an agent
+            // HyprMosaic's own menu, and the program-lookup window: an agent
             // or grim installed while Hyprland runs shows up within RESOLVE_TTL.
             const auto MENU = Native::configPath("menu.jsonc");
             mix(!MENU.empty() && stat(MENU.c_str(), &st) == 0 ? static_cast<uint64_t>(st.st_mtime) : 0);

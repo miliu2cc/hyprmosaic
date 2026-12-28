@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# anim_off -- with the speed setting at 0 or Hyprland's animations off, every hyprdrive frame source goes idle at once.
-# Protects: the Speed setting (plugin:hyprdrive:anim_scale, "0 = snap") and
-# animations:enabled = false -- nothing hyprdrive draws keeps the compositor
+# anim_off -- with the speed setting at 0 or Hyprland's animations off, every hyprmosaic frame source goes idle at once.
+# Protects: the Speed setting (plugin:hyprmosaic:anim_scale, "0 = snap") and
+# animations:enabled = false -- nothing hyprmosaic draws keeps the compositor
 # repainting (designed behaviours: every motion is animated AND the user's
 # speed setting stretches/snaps it; motion rules [feedback_apple_motion_rules]).
-# `hyprdrive:debug frames` lists, per monitor, why it is repainting right now
+# `hyprmosaic:debug frames` lists, per monitor, why it is repainting right now
 # ("idle" when nothing is); `previews[...]` is the preview cache's book-keeping,
 # not a frame source.
 # Asserts, for anim_scale = 0 and then for animations:enabled = false (anim_scale 1):
@@ -41,7 +41,7 @@ run_steps() {
 if [ "$CONTROL" = 1 ]; then
     MODE="anim_scale 1 (control)"; run_steps
 else
-    MODE="anim_scale 0"; cfg '{plugin={hyprdrive={anim_scale=0}}}'; run_steps
-    MODE="animations off"; cfg '{plugin={hyprdrive={anim_scale=1}}, animations={enabled=false}}'; run_steps
+    MODE="anim_scale 0"; cfg '{plugin={hyprmosaic={anim_scale=0}}}'; run_steps
+    MODE="animations off"; cfg '{plugin={hyprmosaic={anim_scale=1}}, animations={enabled=false}}'; run_steps
 fi
 gate_end

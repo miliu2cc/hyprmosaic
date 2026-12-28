@@ -1,13 +1,12 @@
 #!/bin/bash
 
 # The layout cycle while the settings' Mosaic switch is on: 40-panel.lua binds
-# it to plugin:hyprdrive:mosaic:cycle_bind -- Super+L by default on every
-# desktop (on Omarchy after unbinding its omarchy-hyprland-workspace-layout-
-# toggle). A native `make install` also puts it on PATH as
-# hyprdrive-layout-cycle, so any chord can run it.
+# it to plugin:hyprmosaic:mosaic:cycle_bind -- Super+Shift+R by default on every
+# desktop. A native `make install` also puts it on PATH as
+# hyprmosaic-layout-cycle, so any chord can run it.
 #
 # Cycles the active workspace dwindle -> scrolling -> mosaic -> dwindle. With
-# plugin:hyprdrive:mosaic:enabled off, or the plugin not loaded at all, it is
+# plugin:hyprmosaic:mosaic:enabled off, or the plugin not loaded at all, it is
 # Omarchy's toggle exactly (dwindle <-> scrolling): "mosaic" is a layout the
 # plugin registers, and a workspace rule naming it without the plugin would
 # leave that workspace on whatever Hyprland falls back to.
@@ -20,7 +19,7 @@
 #     one wrote.
 #   - Plain Hyprland: nothing replays that directory, so the layout was lost on
 #     the next reload. Here it goes into a fragment of ours,
-#     ~/.config/hypr/hyprdrive/45-workspace-layouts.lua, which the hyprdrive
+#     ~/.config/hypr/hyprmosaic/45-workspace-layouts.lua, which the hyprmosaic
 #     loader sources like every other fragment. One line per workspace (hdpanel
 #     rewrites the same file when Mosaic is switched off).
 # The confirmation is omarchy-notification-send on Omarchy, notify-send elsewhere
@@ -51,7 +50,7 @@ fi
 # "no such option" (plugin not loaded, or a build without Mosaic) is plain
 # text, not JSON, so jq fails and Mosaic stays out of the cycle.
 mosaic_enabled() {
-  hyprctl getoption plugin:hyprdrive:mosaic:enabled -j 2>/dev/null |
+  hyprctl getoption plugin:hyprmosaic:mosaic:enabled -j 2>/dev/null |
     jq -e 'if has("bool") then .bool elif has("int") then .int != 0 else false end' >/dev/null 2>&1
 }
 
@@ -61,14 +60,14 @@ mosaic_enabled() {
 integration() {
   local here cli name
   here=$(dirname "$(readlink -f "$0")")
-  # $PREFIX/bin (installed as hyprdrive-layout-cycle) or $PREFIX/lib/hyprdrive.
-  for cli in "$here/hyprdrive-integration" "$here/../../bin/hyprdrive-integration" "$(command -v hyprdrive-integration 2>/dev/null)"; do
+  # $PREFIX/bin (installed as hyprmosaic-layout-cycle) or $PREFIX/lib/hyprmosaic.
+  for cli in "$here/hyprmosaic-integration" "$here/../../bin/hyprmosaic-integration" "$(command -v hyprmosaic-integration 2>/dev/null)"; do
     if [[ -n $cli && -x $cli ]]; then
       name=$("$cli" 2>/dev/null | head -1)
       [[ $name == omarchy || $name == none ]] && { echo "$name"; return; }
     fi
   done
-  name=$(hyprctl hyprdrive-integration 2>/dev/null | head -1)
+  name=$(hyprctl hyprmosaic-integration 2>/dev/null | head -1)
   [[ $name == omarchy ]] && { echo omarchy; return; }
   echo none
 }
@@ -102,13 +101,13 @@ if [[ $DESKTOP == omarchy ]]; then
   mkdir -p "$LAYOUTS_DIR"
   printf '%s\n' "$RULE" >"$LAYOUTS_DIR/$ACTIVE_WORKSPACE.lua"
 else
-  FRAGDIR=${HYPRDRIVE_FRAGMENTS:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprdrive}
+  FRAGDIR=${HYPRMOSAIC_FRAGMENTS:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprmosaic}
   FRAG="$FRAGDIR/45-workspace-layouts.lua"
   mkdir -p "$FRAGDIR"
   TMP=$(mktemp "$FRAG.XXXXXX") || exit 1
   {
-    echo "-- hyprdrive fragment 45-workspace-layouts -- each workspace's tiled layout,"
-    echo "-- as the layout cycle (hd-layout-cycle) last left it. Written by hyprdrive;"
+    echo "-- hyprmosaic fragment 45-workspace-layouts -- each workspace's tiled layout,"
+    echo "-- as the layout cycle (hd-layout-cycle) last left it. Written by hyprmosaic;"
     echo "-- one line per workspace. Not used on Omarchy, which keeps its own."
     # Every other workspace's line, then this one's (sorted by number).
     { [[ -f $FRAG ]] && grep -E '^hl\.workspace_rule\(\{ workspace = "-?[0-9]+"' "$FRAG" |
@@ -136,6 +135,6 @@ notifier_running() {
 if [[ $DESKTOP == omarchy ]] && command -v omarchy-notification-send >/dev/null 2>&1; then
   omarchy-notification-send -g 󱂬 "Workspace layout set to $LABEL"
 elif command -v notify-send >/dev/null 2>&1 && notifier_running; then
-  timeout 5 notify-send -a Hyprdrive -t 2000 "Workspace layout set to $LABEL" || true
+  timeout 5 notify-send -a HyprMosaic -t 2000 "Workspace layout set to $LABEL" || true
 fi
 exit 0

@@ -13,7 +13,7 @@
 # Rig: 1920x1080, mosaic + infinite canvas, 3-finger down = canvas_zoom, the
 # 3-finger horizontal = workspace; desktop 1 two windows wider than the screen
 # (a canvas), desktop 2 one small window (no canvas); the pointer on a zoomed
-# window. Asserts, with Hyprdrive motion on (anim_scale 1) and off (0):
+# window. Asserts, with HyprMosaic motion on (anim_scale 1) and off (0):
 #   - cancelled (30% of the swipe): still desktop 1, every window drawn where
 #     it was zoomed out (pos and size, +-1 px), the screen as before;
 #   - past half (70%, slow): desktop 2 shown, its window focused, the screen
@@ -49,18 +49,18 @@ a=[int(x) for x in re.findall(r'-?\d+',sys.argv[1])]; b=[int(x) for x in re.find
 print(1 if a and len(a)==len(b) and all(abs(x-y)<=1 for x,y in zip(a,b)) else 0)" "$1" "$2"; }
 
 rig_start
-dbg "gesture wait 1" | grep -q "expected:" && skip "this build has no synthetic gesture (hyprdrive:debug gesture)"
+dbg "gesture wait 1" | grep -q "expected:" && skip "this build has no synthetic gesture (hyprmosaic:debug gesture)"
 cfg '{general={layout="mosaic"}}'
-cfg '{plugin={hyprdrive={mosaic={infinite_canvas=true}}}}'
-ev 'hl.plugin.hyprdrive.gesture({ fingers = 3, direction = "down", action = "canvas_zoom" })'
-ev 'hl.plugin.hyprdrive.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })'
+cfg '{plugin={hyprmosaic={mosaic={infinite_canvas=true}}}}'
+ev 'hl.plugin.hyprmosaic.gesture({ fingers = 3, direction = "down", action = "canvas_zoom" })'
+ev 'hl.plugin.hyprmosaic.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })'
 go 2; kw zd 700 500
 go 1; kw za 1100 900; kw zb 1100 900
 sleep 1.5
 
 run_case() {
     local tag=$1 anim=$2
-    cfg "{plugin={hyprdrive={anim_scale=$anim}}}"
+    cfg "{plugin={hyprmosaic={anim_scale=$anim}}}"
     go 1; settle 3 geom
     $R ptr move 700 540 >/dev/null; sleep 0.3
     g 'swipe 3 down 500'; sleep 1.2
@@ -91,7 +91,7 @@ run_case off 0
 # new_case TAG ANIM -- past half toward a desktop that does not exist yet
 new_case() {
     local tag=$1 anim=$2
-    cfg "{plugin={hyprdrive={anim_scale=$anim}}}"
+    cfg "{plugin={hyprmosaic={anim_scale=$anim}}}"
     go 1; settle 3 geom
     $R ptr move 700 540 >/dev/null; sleep 0.3
     g 'swipe 3 down 500'; sleep 1.2

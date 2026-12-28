@@ -34,7 +34,7 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin scl
 rig_start
-[ "$CONTROL" = 1 ] && cfg '{plugin={hyprdrive={strip_cleanup_button=false}}}'
+[ "$CONTROL" = 1 ] && cfg '{plugin={hyprmosaic={strip_cleanup_button=false}}}'
 for n in 1 2 5 6; do go $n; kw "w$n" 900 600; done
 go 1; sleep 0.6
 check "start: populated 1 2 5 6" "$(is "$(pop)" '1 2 5 6')" "$(pop)"
@@ -97,7 +97,7 @@ rig_stop
 
 # B. with a fullscreen trip in flight
 rig_start; trace_on
-[ "$CONTROL" = 1 ] && cfg '{plugin={hyprdrive={strip_cleanup_button=false}}}'
+[ "$CONTROL" = 1 ] && cfg '{plugin={hyprmosaic={strip_cleanup_button=false}}}'
 for n in 1 2 5 6; do go $n; kw "w$n" 900 600; done
 go 1; kw w1b 900 600; A=$(addr_of w1b); focus "$A"; fs "$A" set; sleep 1.5
 check "B: trip: the app alone on 2, the rest moved along" "$(is "$(pop) $(win w1b .workspace.id)" '1 2 3 6 7 2')" "$(ids)"
@@ -126,7 +126,7 @@ dclick() { # opens the overview, Super over the strip, onto the button, click
     $R ptr click left >/dev/null; sleep 1.5; $R up Super >/dev/null
 }
 rig_start
-[ "$CONTROL" = 1 ] && cfg '{plugin={hyprdrive={strip_cleanup_button=false}}}'
+[ "$CONTROL" = 1 ] && cfg '{plugin={hyprmosaic={strip_cleanup_button=false}}}'
 for n in 1 2 4; do go $n; kw "w$n" 900 600; done
 go 3; sleep 0.6
 dclick
@@ -136,7 +136,7 @@ check "D: ... w4 moved to 3" "$(is "$(win w4 .workspace.id)" 3)" "$(geom)"
 $R overview >/dev/null; sleep 0.8
 rig_stop
 rig_start
-[ "$CONTROL" = 1 ] && cfg '{plugin={hyprdrive={strip_cleanup_button=false}}}'
+[ "$CONTROL" = 1 ] && cfg '{plugin={hyprmosaic={strip_cleanup_button=false}}}'
 for n in 1 2 5; do go $n; kw "w$n" 900 600; done
 go 6; sleep 0.6
 dclick
@@ -147,7 +147,7 @@ rig_stop
 # E. the setting off: the desktop you are on stays, so no button for it alone
 if [ "$CONTROL" != 1 ]; then
     rig_start
-    cfg '{plugin={hyprdrive={strip_cleanup_takes_current=false}}}'
+    cfg '{plugin={hyprmosaic={strip_cleanup_takes_current=false}}}'
     for n in 1 2 4; do go $n; kw "w$n" 900 600; done
     go 3; sleep 0.6
     $R overview >/dev/null; sleep 1.2
@@ -161,9 +161,9 @@ fi
 # C. Omarchy's blocks: only the row of the strip the button is on
 RIG=$ROOT/tests/rig/headless
 SU bash -c "mkdir -p '$ST/state/omarchy' && chmod 755 '$ST' '$ST/state' '$ST/state/omarchy' && rm -f '$ST/state/omarchy/'* && printf '0\tHEADLESS-1\tHEADLESS-1\n1\tHEADLESS-2\tHEADLESS-2\n' > '$ST/state/omarchy/monitor-workspaces'"
-rig_start --config "$RIG/blocks.lua" --env "HD_BLOCKS_LUA=$RIG/omarchy-blocks.lua" --env "HD_PLUGIN_LUA=$ROOT/config/hyprdrive/00-plugin.lua" \
-    --env "HYPRDRIVE_SO=$SO" --env "XDG_STATE_HOME=$ST/state"
-[ "$CONTROL" = 1 ] && cfg '{plugin={hyprdrive={strip_cleanup_button=false}}}'
+rig_start --config "$RIG/blocks.lua" --env "HD_BLOCKS_LUA=$RIG/omarchy-blocks.lua" --env "HD_PLUGIN_LUA=$ROOT/config/hyprmosaic/00-plugin.lua" \
+    --env "HYPRMOSAIC_SO=$SO" --env "XDG_STATE_HOME=$ST/state"
+[ "$CONTROL" = 1 ] && cfg '{plugin={hyprmosaic={strip_cleanup_button=false}}}'
 popon() { J workspaces | jq -r "[.[] | select(.monitor == \"$1\" and .id > 0 and .windows > 0) | .id] | sort | map(tostring) | join(\" \")"; }
 focus_mon() { ev "hl.dispatch(hl.dsp.focus({ monitor = \"$1\" }))"; sleep 0.2; }
 focus_mon HEADLESS-1; go 1; kw a1 900 600; go 3; kw a3 900 600

@@ -71,13 +71,13 @@ namespace Hyprdrive::Intent {
         }
 
         bool on() {
-            return Config::getValue<bool>("plugin:hyprdrive:mosaic:quiet_new_windows");
+            return Config::getValue<bool>("plugin:hyprmosaic:mosaic:quiet_new_windows");
         }
 
         void trace(const std::string& s) {
-            if (!DebugPaths::flagOn("hyprdrive-mosaic.on"))
+            if (!DebugPaths::flagOn("hyprmosaic-mosaic.on"))
                 return;
-            if (FILE* const F = DebugPaths::openLog("hyprdrive-mosaic.log")) {
+            if (FILE* const F = DebugPaths::openLog("hyprmosaic-mosaic.log")) {
                 std::fprintf(F, "%lld intent %s\n", (long long)std::chrono::duration_cast<std::chrono::milliseconds>(clock::now().time_since_epoch()).count(), s.c_str());
                 std::fclose(F);
             }
@@ -251,7 +251,7 @@ namespace Hyprdrive::Intent {
     }
 
     void init() {
-        Launch::onLaunch = [] { granted("hyprdrive"); };
+        Launch::onLaunch = [] { granted("hyprmosaic"); };
         g_close     = Event::bus()->m_events.window.close.listen([](PHLWINDOW w) {
             std::erase_if(g_quiet, [&](const PHLWINDOWREF& r) { return !r || r.lock() == w; });
             std::erase_if(g_verdicts, [&](const SVerdict& v) { return !v.win || v.win.lock() == w; });
@@ -266,7 +266,7 @@ namespace Hyprdrive::Intent {
             g_lastPress = clock::now();
             // Enter in a launcher (a layer surface with the keyboard) launched something.
             const auto KB = g_pSeatManager ? g_pSeatManager->m_state.keyboardFocus.lock() : SP<CWLSurfaceResource>{};
-            if (layerOf(KB) && !Hyprdrive::Ime::isHelperSurface(KB)) // not Hyprdrive's own field (Ime.hpp)
+            if (layerOf(KB) && !Hyprdrive::Ime::isHelperSurface(KB)) // not HyprMosaic's own field (Ime.hpp)
                 granted("enter in a launcher");
         });
         g_button = Event::bus()->m_events.input.mouse.button.listen([](IPointer::SButtonEvent e, Event::SCallbackInfo&) {
@@ -281,7 +281,7 @@ namespace Hyprdrive::Intent {
             if (!g_warping)
                 g_lastUserMove = clock::now();
         });
-        // Not fatal when missing: then only Hyprdrive's own launches and
+        // Not fatal when missing: then only HyprMosaic's own launches and
         // launchers grant.
         // The first spawnRawProc that is CExecutor's.
         g_spawnHook = FunctionHooks::firstMatch("Intent", "spawnRawProc", rc<void*>(hkSpawn), "CExecutor::spawnRawProc(");

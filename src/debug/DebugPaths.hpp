@@ -59,7 +59,7 @@ namespace Hyprdrive::DebugPaths {
         return DIR;
     }
 
-    // e.g. path("hyprdrive-compat.log") -> /run/user/1000/hyprdrive-compat.log,
+    // e.g. path("hyprmosaic-compat.log") -> /run/user/1000/hyprmosaic-compat.log,
     // or "" when there is no private directory (every open then fails).
     inline std::string pathIn(const std::string& dir, std::string_view name) {
         return dir.empty() ? std::string{} : dir + "/" + std::string{name};
@@ -107,9 +107,9 @@ namespace Hyprdrive::DebugPaths {
     // we could not remove it anyway). Switch files go too: they no longer do
     // anything there.
     inline constexpr std::string_view LEGACY_TMP[] = {
-        "hyprdrive-prof.log",     "hyprdrive-profile.on",   "hyprdrive-stack.log",    "hyprdrive-stacklog.on", "hyprdrive-mosaic.log",
-        "hyprdrive-mosaic.on",    "hyprdrive-openprof.log", "hyprdrive-openprof.on",  "hyprdrive-openprof.ab", "hyprdrive-click.log",
-        "hyprdrive-compat.log",   "ovdbg.log",              "hyprdrive-close.log",
+        "hyprmosaic-prof.log",     "hyprmosaic-profile.on",   "hyprmosaic-stack.log",    "hyprmosaic-stacklog.on", "hyprmosaic-mosaic.log",
+        "hyprmosaic-mosaic.on",    "hyprmosaic-openprof.log", "hyprmosaic-openprof.on",  "hyprmosaic-openprof.ab", "hyprmosaic-click.log",
+        "hyprmosaic-compat.log",   "ovdbg.log",              "hyprmosaic-close.log",
     };
 
     // Ours to remove: a regular file owned by `uid`. Pure: the test feeds it any stat.

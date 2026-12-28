@@ -7,14 +7,14 @@
 // `hyprctl plugin list`, its Lua namespace (`hl.plugin.scrolloverview.*`), its
 // dispatcher prefix (`scrolloverview:overview`), its config-key prefix
 // (`plugin:scrolloverview:*`), its keybind submap, its IPC event, its .so and
-// its state directory. Phase 9 renames all of it to `hyprdrive`.
+// its state directory. Phase 9 renames all of it to `hyprmosaic`.
 //
 // A rename that breaks every existing config is not a rename, it is a
 // migration the user has to perform. So every old name keeps working FOR ONE
 // RELEASE:
 //
 //   * every `plugin:scrolloverview:*` key is registered a second time, from the
-//     same expression as its `plugin:hyprdrive:*` twin -- same type, same
+//     same expression as its `plugin:hyprmosaic:*` twin -- same type, same
 //     default, same range -- and a value the user set on the old name is copied
 //     onto the new one at every config reload, before anything reads it. The
 //     new name wins if both are set;
@@ -30,7 +30,7 @@
 // that fires per use is a warning nobody reads.
 //
 // The warning goes to stderr (the session captures it, so it lands in the
-// journal) and to $XDG_RUNTIME_DIR/hyprdrive-compat.log (DebugPaths.hpp; /tmp
+// journal) and to $XDG_RUNTIME_DIR/hyprmosaic-compat.log (DebugPaths.hpp; /tmp
 // without one), which is the same file-sink
 // convention the dock's flight log already uses. It is deliberately NOT a
 // notification: this fires on any config that has not been migrated yet --
@@ -52,8 +52,8 @@
 namespace Hyprdrive::Compat {
 
 // ------------------------------------------------------------- identity --
-inline constexpr const char* NAME       = "hyprdrive";
-inline constexpr const char* KEY_PREFIX = "plugin:hyprdrive:";
+inline constexpr const char* NAME       = "hyprmosaic";
+inline constexpr const char* KEY_PREFIX = "plugin:hyprmosaic:";
 
 // ------------------------------------------------- compat, ONE RELEASE ---
 inline constexpr const char* LEGACY_NAME       = "scrolloverview";
@@ -83,7 +83,7 @@ void   pairKey(const char* modern, const char* legacy, const std::type_info* und
 // config reload, BEFORE anything in the plugin reads a value.
 void   adoptLegacyValues();
 
-// ~/.local/state/scrolloverview/favorites -> ~/.local/state/hyprdrive/favorites,
+// ~/.local/state/scrolloverview/favorites -> ~/.local/state/hyprmosaic/favorites,
 // once, at load, only when the new one does not exist yet. A dock that forgets
 // the user's pinned apps because the plugin was renamed is a data loss, not a
 // migration.

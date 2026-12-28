@@ -257,29 +257,6 @@ bool scroll(PHLMONITOR monitor, const Vector2D& point, bool up) {
     return true;
 }
 
-void showOverlay() {
-    if (!Config::getValue<bool>(KEY_HOT_KEYS))
-        return;
-
-    // `_optionalNumberOverlay`: the extra shortcut is registered at all only
-    // when one of the two is on, and each effect is gated again on its own key
-    // inside `_showOverlay`. With both off this is a no-op, which is why the
-    // deadline is not moved rather than moved and then ignored twice.
-    if (!Config::getValue<bool>(KEY_HOTKEY_OVERLAY) && !Config::getValue<bool>(KEY_HOTKEY_DOCK))
-        return;
-
-    const float SECS = std::max(0.F, Config::getValue<float>(KEY_SHORTCUT_SECS));
-    g_overlayUntil   = Time::steadyNow() + std::chrono::milliseconds(sc<int>(std::round(SECS * 1000.F)));
-
-    // A keypress is not a frame, and render.pre only fires inside one, so the
-    // first repaint has to be asked for here. Every monitor, because the
-    // reference shows the numbers on every dock it has, not just the focused
-    // one.
-    for (const auto& MONITOR : State::monitorState()->monitors()) {
-        if (MONITOR)
-            damageIfChanged(MONITOR);
-    }
-}
 namespace DockDetail {
 
 // THE POINTER GOES WITH THE FOCUS (user, 2026-11-09: "make clicking the app
@@ -291,7 +268,7 @@ namespace DockDetail {
 // desktop switch or a canvas pan. Not while the overview is up (its close
 // places the pointer itself), not when the click focused nothing new.
 bool pointerFollowsClick() {
-    return Config::getValue<bool>("plugin:hyprdrive:dock:pointer_to_window");
+    return Config::getValue<bool>("plugin:hyprmosaic:dock:pointer_to_window");
 }
 
 void pointerToWindow(const PHLWINDOW& window) {
@@ -387,9 +364,7 @@ static bool clickImpl(PHLMONITOR monitor, const Vector2D& point, bool shift, boo
     if (ITEM == LAYOUT.items.end())
         return false;
 
-    // SUPER / ALT / CTRL held: "open it in an empty workspace" when it is not
-    // running. Read HERE, not in activateItem -- SUPER+number hotkeys go
-    // through activateItem too, with SUPER held by definition.
+    // Super, Alt or Ctrl opens a stopped app on an empty workspace.
     const Input::ModifierMask MODS = g_pInputManager ? g_pInputManager->getModsFromAllKBs() : Input::ModifierMask{HL_MODIFIER_NONE};
     const bool     EMPTY = ctrl || static_cast<bool>(MODS & (HL_MODIFIER_META | HL_MODIFIER_ALT | HL_MODIFIER_CTRL));
     // A folder: the fan (or grid) and the file manager are its two opens, and
@@ -703,8 +678,8 @@ bool dragMove(PHLMONITOR monitor, const Vector2D& point) {
             // The dock panel lists minimized windows on purpose (itemWindows
             // includes them, so a minimized window is reachable from its icon),
             // so this is a case the tear-out has to answer for, not reject.
-            if (Minimize::isMinimized(WINDOW))
-                Minimize::restore(WINDOW);
+            if (Minimize::isMinimized(WINDOW) && !Minimize::restore(WINDOW))
+                return false;
 
             if (const auto OVERVIEW = scrollOverviewForMonitor(monitor)) {
                 // Same story for a window the SEARCH hides (user, 2026-09-24:
@@ -935,7 +910,8 @@ static std::vector<SRow> overlayRows(const std::vector<OverlayMenu::SItem>& item
 
 static uint64_t g_overlaySerial = 0;
 
-bool openOverlayMenu(PHLMONITOR monitor, const CBox& anchor, std::vector<OverlayMenu::SItem> items, std::function<OverlayMenu::SReply(const std::string&)> act, bool byKey) {
+bool openOverlayMenu(PHLMONITOR monitor, const CBox& anchor, std::vector<OverlayMenu::SItem> items, std::function<OverlayMenu::SReply(const std::string&)> act, bool byKey,
+                     PHLWINDOW titleWindow) {
     if (!monitor || items.empty() || !act)
         return false;
     closeMenu();
@@ -945,6 +921,7 @@ bool openOverlayMenu(PHLMONITOR monitor, const CBox& anchor, std::vector<Overlay
     const CBox ANCHOR{anchor.x, anchor.y, std::max(1.0, anchor.width), std::max(1.0, anchor.height)};
     g_menu = SMenu{.monitor = monitor->m_id, .anchor = ANCHOR, .box = {}, .rows = overlayRows(items)};
     g_menu->overlay  = true;
+    g_menu->scope    = titleWindow;
     g_menu->items    = std::move(items);
     g_menu->act      = std::move(act);
     g_menu->serial   = ++g_overlaySerial;
@@ -1114,7 +1091,7 @@ bool menuButtonsArmed(SMenu& menu, const Vector2D& point, float scale) {
 }
 }
 
-// `hyprdrive:debug dockmenu` (docs/DEBUG.md): the hover pane's cells and the
+// `hyprmosaic:debug dockmenu` (docs/DEBUG.md): the hover pane's cells and the
 // open menu's rows, buttons and row previews, in global LOGICAL px -- where a
 // test puts the pointer.
 std::string debugMenuReport(PHLMONITOR monitor) {

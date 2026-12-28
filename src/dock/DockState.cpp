@@ -6,14 +6,6 @@ namespace Hyprdrive::Dock {
 using namespace DockDetail;
 namespace DockDetail {
 
-// The reference keeps one timeout id per dock and restarts it on every press
-// (`_showOverlay`: "Restart the counting if the shortcut is pressed again"). A
-// DEADLINE is the same thing with no timer to leak: restarting is one
-// assignment and asking whether the overlay is up is one comparison. ONE
-// deadline rather than one per monitor because there is one keyboard --
-// `_showOverlay` loops over `allDocks` and hands every dock the same timeout.
-Time::steady_tp g_overlayUntil = Time::steadyNow();
-
 SDockFlight g_flight;
 
 // E12b. THE POLL ONLY RUNS WHEN SOMETHING ASKS. favorites() is on the layout

@@ -26,7 +26,7 @@
 
 namespace Hyprdrive::SizeAck {
     std::string report() {
-        std::string out = "hyprdrive windows:";
+        std::string out = "hyprmosaic windows:";
         for (const auto& W : Desktop::windowState()->windows()) {
             if (!W || !W->mapped())
                 continue;

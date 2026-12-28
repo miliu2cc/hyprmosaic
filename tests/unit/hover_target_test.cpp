@@ -27,7 +27,7 @@ static_assert(!retarget(false, false, false, false, false)); // no target: the f
 static_assert(!retarget(true, false, false, true, false));  // a window named (the dock's chip, the pill): the caller's
 static_assert(retarget(true, true, false, true, false));    // a bind naming the active window (Omarchy's move_window)
 static_assert(!retarget(true, true, true, true, false));    // ... from the plugin's own dispatcher: plugin code names its window
-static_assert(!retarget(false, false, true, true, false));  // nested in an action already retargeted, or a hyprdrive dispatcher
+static_assert(!retarget(false, false, true, true, false));  // nested in an action already retargeted, or a hyprmosaic dispatcher
 
 // retargeted, silent
 static_assert(moveSilently(true, false));  // a hovered window moved by Super+Shift+N: no follow

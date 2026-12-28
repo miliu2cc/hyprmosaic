@@ -13,32 +13,32 @@ import qs.Ui
 // "activation": "on-demand" in the manifest is not read by the shell (a
 // bar-widget's entry QML lives as long as it sits in the bar, one copy per
 // monitor), so the settings panel -- window, content tree, state, the
-// processes that talk to hdpanel -- is HyprdrivePanel.qml behind a Loader that
+// processes that talk to hdpanel -- is HyprMosaicPanel.qml behind a Loader that
 // is active only while the panel is open and for its closing animation. Closed,
 // all of it is destroyed; what stays is this icon, the IPC target and the
 // battery-profile watcher.
 //
-// THE TRAY ICON, ON OMARCHY (owner, 2026-11-26: "a tray icon for hyprdrive so
+// THE TRAY ICON, ON OMARCHY (owner, 2026-11-26: "a tray icon for hyprmosaic so
 // users can easily access their settings"). This button is it: left click
 // opens and closes the settings, as every Omarchy bar panel does; right click
 // is its menu (Settings..., Open Overview, Check for Updates..., About
-// Hyprdrive, Quit Tray Icon), drawn like the Omarchy tray's own menus. Plain
+// HyprMosaic, Quit Tray Icon), drawn like the Omarchy tray's own menus. Plain
 // Hyprland gets the same menu from a StatusNotifierItem instead
-// (ui/tray/hyprdrive-tray.c). Both follow plugin:hyprdrive:general:tray_icon
+// (ui/tray/hyprmosaic-tray.c). Both follow plugin:hyprmosaic:general:tray_icon
 // (Settings > General > Show tray icon): off, the button takes no room in the
 // bar, and the panel still opens through its IPC (`omarchy shell
-// dragos.hyprdrive open`) and the dock's Get Info.
+// local.hyprmosaic open`) and the dock's Get Info.
 Panel {
   id: root
-  moduleName: "dragos.hyprdrive"
-  ipcTarget: "dragos.hyprdrive"
+  moduleName: "local.hyprmosaic"
+  ipcTarget: "local.hyprmosaic"
   manageIpc: false
 
   readonly property bool onBattery: UPower.onBattery === true
   // Kept loaded after a close long enough for the exit animation to finish;
   // KeyboardPanel's card fade is 140 ms, the content's own exit a little less.
   property bool lingering: false
-  // Set by the `icons` IPC call; HyprdrivePanel takes it (and clears it).
+  // Set by the `icons` IPC call; HyprMosaicPanel takes it (and clears it).
   property string pendingIconApp: ""
 
   // The setting, read from the plugin: on until it says off, so a plugin
@@ -61,7 +61,7 @@ Panel {
   // reload=True), so a reload is when to look again.
   Process {
     id: trayRead
-    command: ["hyprctl", "getoption", "plugin:hyprdrive:general:tray_icon", "-j"]
+    command: ["hyprctl", "getoption", "plugin:hyprmosaic:general:tray_icon", "-j"]
     stdout: StdioCollector {
       onStreamFinished: {
         try {
@@ -75,7 +75,7 @@ Panel {
 
   Process {
     id: versionRead
-    command: [root.binPath("hyprdrive"), "version"]
+    command: [root.binPath("hyprmosaic"), "version"]
     stdout: StdioCollector {
       onStreamFinished: {
         var v = text.trim()
@@ -84,11 +84,11 @@ Panel {
     }
   }
 
-  // `hyprdrive update --terminal` exits 3 when there is no terminal to run it
+  // `hyprmosaic update --terminal` exits 3 when there is no terminal to run it
   // in: then the settings, whose Update section has the same choices.
   Process {
     id: updateRun
-    command: [root.binPath("hyprdrive"), "update", "--terminal"]
+    command: [root.binPath("hyprmosaic"), "update", "--terminal"]
     onExited: function(code) { if (code === 3) root.open() }
   }
 
@@ -110,19 +110,19 @@ Panel {
       root.open()
     } else if (id === "overview") {
       // What tapping Super does (OverviewGesture.cpp: "toggle all").
-      Quickshell.execDetached(["hyprctl", "dispatch", "hl.plugin.hyprdrive.overview(\"toggle all\")"])
+      Quickshell.execDetached(["hyprctl", "dispatch", "hl.plugin.hyprmosaic.overview(\"toggle all\")"])
     } else if (id === "updates") {
       if (!updateRun.running) updateRun.running = true
     } else if (id === "about") {
-      Quickshell.execDetached(["notify-send", "-a", "Hyprdrive", "Hyprdrive" + (root.version !== "" ? " " + root.version : ""),
+      Quickshell.execDetached(["notify-send", "-a", "HyprMosaic", "HyprMosaic" + (root.version !== "" ? " " + root.version : ""),
                                "Overview, dock and Mosaic for Hyprland."])
     } else if (id === "quit") {
       // Off for good, through the setting (40-panel.lua: a reload and a
       // relogin keep it off); hdpanel's reload tells the other monitors' bars.
       root.trayShown = false
-      Quickshell.execDetached([root.binPath("hdpanel"), "set", "plugin:hyprdrive:general:tray_icon", "false"])
-      Quickshell.execDetached(["notify-send", "-a", "Hyprdrive", "Tray icon off",
-                               "Turn it back on in Hyprdrive Settings > General > Show tray icon (open them with: omarchy shell dragos.hyprdrive open)."])
+      Quickshell.execDetached([root.binPath("hdpanel"), "set", "plugin:hyprmosaic:general:tray_icon", "false"])
+      Quickshell.execDetached(["notify-send", "-a", "HyprMosaic", "Tray icon off",
+                               "Turn it back on in HyprMosaic Settings > General > Show tray icon (open them with: omarchy shell local.hyprmosaic open)."])
     }
   }
 
@@ -152,8 +152,8 @@ Panel {
     id: profileSettle
     interval: 4000
     onTriggered: Quickshell.execDetached(["bash", "-lc",
-      'c="$HOME/.config/omarchy/plugins/dragos.hyprdrive/bin/hdpanel"; ' +
-      '[ -x "$c" ] || c="$HOME/.local/lib/hyprdrive/hdpanel"; ' +
+      'c="$HOME/.config/omarchy/plugins/local.hyprmosaic/bin/hdpanel"; ' +
+      '[ -x "$c" ] || c="$HOME/.local/lib/hyprmosaic/hdpanel"; ' +
       '[ -x "$c" ] && exec "$c" profile-auto'])
   }
 
@@ -168,7 +168,7 @@ Panel {
     function icons(appId: string): void { root.pendingIconApp = appId; root.open() }
   }
 
-  // The bar icon is hyprdrive's own mark rather than a font glyph (user,
+  // The bar icon is hyprmosaic's own mark rather than a font glyph (user,
   // 2026-09-12). It ships as an alpha mask and is TINTED to the bar's colour
   // the way the tray tints symbolic icons, so light and dark themes and the
   // opened state all behave as the glyph they replace did.
@@ -176,7 +176,7 @@ Panel {
     id: button
     anchors.fill: parent
     bar: root.bar
-    tooltipText: "Hyprdrive" + (root.version !== "" ? " " + root.version : "")
+    tooltipText: "HyprMosaic" + (root.version !== "" ? " " + root.version : "")
     active: root.opened || root.menuOpen
     onPressed: function(b) {
       if (b === Qt.RightButton) root.menuOpen = !root.menuOpen
@@ -188,7 +188,7 @@ Panel {
         Image {
           id: mark
           anchors.fill: parent
-          source: Qt.resolvedUrl("hyprdrive-icon.png")
+          source: Qt.resolvedUrl("hyprmosaic-icon.png")
           sourceSize: Qt.size(128, 128)
           fillMode: Image.PreserveAspectFit
           smooth: true
@@ -222,7 +222,7 @@ Panel {
     { id: "overview", label: "Open Overview" },
     { id: "updates", label: "Check for Updates\u2026" },
     { sep: true },
-    { id: "about", label: "About Hyprdrive" },
+    { id: "about", label: "About HyprMosaic" },
     { sep: true },
     { id: "quit", label: "Quit Tray Icon" }
   ]
@@ -303,7 +303,7 @@ Panel {
   Loader {
     id: panelLoader
     active: root.opened || root.lingering
-    source: Qt.resolvedUrl("HyprdrivePanel.qml")
+    source: Qt.resolvedUrl("HyprMosaicPanel.qml")
     visible: false
     onLoaded: {
       item.host = root

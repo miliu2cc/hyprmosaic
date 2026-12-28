@@ -12,7 +12,7 @@
 // eased; coming back while it still shows lights it again from where it is.
 //
 // ONE DESIGN LANGUAGE: the group's ring and wash fade on BorderFade (the
-// compositor's own `border` animation, what every hover ring in Hyprdrive
+// compositor's own `border` animation, what every hover ring in HyprMosaic
 // rides, reversible mid-fade), in the theme's highlight colour; the dragged
 // window's dim and label are the overview's hold to swap (OverviewDrag.cpp
 // renderSwapLabel), its icon line art beside the word, without the swap's
@@ -99,14 +99,14 @@ namespace Hyprdrive::Mosaic {
         bool warmupOn() {
             if (!Hyprdrive::Config::g_pluginKeysRegistered)
                 return true;
-            static auto& VAL = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:mosaic:stack_warmup");
+            static auto& VAL = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:mosaic:stack_warmup");
             return *VAL != 0;
         }
 
         double holdMs() {
             if (!Hyprdrive::Config::g_pluginKeysRegistered)
                 return 1500.0;
-            static auto& VAL = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:mosaic:stack_hold_ms");
+            static auto& VAL = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:mosaic:stack_hold_ms");
             return std::clamp(sc<double>(*VAL), 500.0, 5000.0);
         }
 
@@ -547,7 +547,7 @@ namespace Hyprdrive::Mosaic {
         bool stacksOn() {
             if (!Hyprdrive::Config::g_pluginKeysRegistered)
                 return false;
-            static auto& VAL = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:mosaic:stack_columns");
+            static auto& VAL = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:mosaic:stack_columns");
             return *VAL != 0;
         }
 

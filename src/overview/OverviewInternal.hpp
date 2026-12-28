@@ -109,6 +109,7 @@ namespace WindowPill = Hyprdrive::WindowPill;
 #include "DropIndicator.hpp"
 #include "OverviewPassElement.hpp"
 #include "Minimize.hpp"
+#include "Mosaic.hpp"
 #include "OverviewRender.hpp"
 #include "Window.hpp"
 #include "SearchProviders.hpp"
@@ -163,7 +164,7 @@ inline Vector2D overviewCardOriginOffsetLive(PHLMONITOR monitor, float overviewS
 
     float bottom = H;
     if (Hyprdrive::Dock::onMonitor(monitor)) {
-        const float ICON = sc<float>(std::clamp(Hyprdrive::Config::getValue<int>("plugin:hyprdrive:dock:icon_size"), 8, 512));
+        const float ICON = sc<float>(std::clamp(Hyprdrive::Config::getValue<int>("plugin:hyprmosaic:dock:icon_size"), 8, 512));
         // Dock.cpp: ICON_PAD 14 on top and bottom, EDGE_MARGIN 4 under the pill.
         const float DOCKH = ICON + 14.F + 14.F + 4.F;
         bottom            = std::max(TOP + 1.F, H - DOCKH * MS);
@@ -250,7 +251,7 @@ inline OvGeom::EAxis axisOf(Hyprdrive::Config::ELayout layout) {
 }
 
 inline PHLWINDOW getOverviewFullscreenVisibilityWindow(Search::CSession& S, const PHLWORKSPACE& workspace, const PHLWINDOW& fallback = {});
-inline constexpr const char* OVERVIEW_SUBMAP = "hyprdrive";
+inline constexpr const char* OVERVIEW_SUBMAP = "hyprmosaic";
 // ONE RELEASE. The submap is defined by the USER's config, not by the plugin,
 // so a config written before the rename binds its clicks under the old name and
 // would simply stop working the day the plugin stopped answering to it.
@@ -748,7 +749,7 @@ inline bool isScreensaverWindow(const PHLWINDOW& window) {
     return window->metadata().appID() == "org.omarchy.screensaver" || window->metadata().initialAppID() == "org.omarchy.screensaver";
 }
 
-inline bool shouldShowOverviewWindow(Search::CSession& S, const PHLWINDOW& window) {
+inline bool overviewWindowEligible(const PHLWINDOW& window) {
     // Z9r5: a window hidden for a dock flight is the proxy's alone -- drawing
     // its tile too would be the double image the spec forbids.
     if (window && window->isHidden())
@@ -768,7 +769,11 @@ inline bool shouldShowOverviewWindow(Search::CSession& S, const PHLWINDOW& windo
     if (Hyprdrive::Compat::pinned(WINDOW) && WINDOW->isFloating())
         return false;
 
-    return overviewMembershipMatches(S, WINDOW);
+    return true;
+}
+
+inline bool shouldShowOverviewWindow(Search::CSession& S, const PHLWINDOW& window) {
+    return overviewWindowEligible(window) && overviewMembershipMatches(S, getOverviewWindowToShow(window));
 }
 
 // THE TILE PREDICATE. A tile is on screen if the membership gate admits it OR
@@ -812,6 +817,9 @@ inline bool overviewTileShown(Search::CSession& S, const PHLWINDOW& window, PHLM
 // would put a window on a desktop it is not on -- the user report 46bccac
 // closed. HOME is the same rule that decides its slot, asked one more time.
 inline bool overviewStripMiniShown(Search::CSession& S, const PHLWINDOW& window, const PHLWORKSPACE& workspace) {
+    if (Hyprdrive::Config::getSpatialOverview())
+        return workspace && overviewWindowEligible(window) && window->m_workspace == workspace && !Hyprdrive::Minimize::isMinimized(window);
+
     if (!workspace || !shouldShowOverviewWindow(S, window))
         return false;
 
@@ -920,6 +928,9 @@ inline float overviewStripBandCeilingL(PHLMONITOR monitor) {
 inline float overviewStripLogicalHeight(Search::CSession& S, PHLMONITOR monitor) {
     if (!monitor)
         return 0.F;
+
+    if (Hyprdrive::Config::getSpatialOverview())
+        return sc<float>(S.layoutOn(monitor->m_id).scene.stripBand);
 
     struct SBandMemo {
         MONITORID id     = MONITOR_INVALID;
@@ -1127,14 +1138,28 @@ inline float axisSize(const Vector2D& size, Hyprdrive::Config::ELayout layout) {
 // tile by calling this. The arithmetic itself is OverviewGeometry's and is
 // unit-tested in tests/unit/geometry_test.cpp; what stays here is the monitor
 // lookup, so no call site had to learn a new vocabulary.
+inline const Hyprdrive::Spatial::SScene& spatialScene(const PHLMONITOR& monitor) {
+    return g_overviewRegistry.search.layoutOn(monitor->m_id).scene;
+}
+
+inline float sceneRenderScale(const PHLMONITOR& monitor, float scale) {
+    return monitor && Hyprdrive::Config::getSpatialOverview() ? sc<float>(spatialScene(monitor).scale) : scale;
+}
+
 inline CBox getOverviewBox(CBox box, PHLMONITOR monitor, float scale, const Vector2D& viewOffset, float offset, Hyprdrive::Config::ELayout layout,
                            bool round = true) {
+    if (Hyprdrive::Config::getSpatialOverview() && spatialScene(monitor).pitch > 0) {
+        auto projected = spatialScene(monitor).project(box, monitor->m_scale, monitor->m_size, viewOffset, offset, scale, Hyprdrive::Config::getWorkspaceGap());
+        if (round)
+            projected.round();
+        return projected;
+    }
     return OvGeom::overviewBox(box, viewportOf(monitor, scale), scale, viewOffset, offset, axisOf(layout), round);
 }
 
 inline CBox getOverviewGlobalBox(CBox globalBox, PHLMONITOR monitor, float scale, const Vector2D& viewOffset, float offset, Hyprdrive::Config::ELayout layout,
                                  bool round = true) {
-    return OvGeom::overviewGlobalBox(globalBox, viewportOf(monitor, scale), scale, viewOffset, offset, axisOf(layout), round);
+    return getOverviewBox({globalBox.pos() - monitor->m_position, globalBox.size()}, monitor, scale, viewOffset, offset, layout, round);
 }
 
 // X22: the top chrome -- search pill, results panel, workspace strip -- is
@@ -1142,7 +1167,15 @@ inline CBox getOverviewGlobalBox(CBox globalBox, PHLMONITOR monitor, float scale
 // with a zero view offset, so it keeps the open/close scale (and with it the
 // inset from the monitor's top edge that keeps it clear of the layer-shell bar
 // -- X10's occlusion finding stands) while refusing to pan with the desktops.
-inline const Vector2D OVERVIEW_CHROME_NO_PAN = {};
+struct SOverviewChromeSpace {};
+inline constexpr SOverviewChromeSpace OVERVIEW_CHROME_NO_PAN{};
+
+inline CBox getOverviewGlobalBox(CBox globalBox, PHLMONITOR monitor, float scale, SOverviewChromeSpace, float offset, Hyprdrive::Config::ELayout layout,
+                                 bool round = true) {
+    if (Hyprdrive::Config::getSpatialOverview())
+        scale = 1.F;
+    return OvGeom::overviewGlobalBox(globalBox, viewportOf(monitor, scale), scale, {}, offset, axisOf(layout), round);
+}
 
 // The pair overviewGridSlot answers with. A single if-init-statement can only
 // declare one thing, and both halves are needed inside the branch.
@@ -1218,6 +1251,12 @@ inline Vector2D overviewCardShift(PHLMONITOR monitor, float scale, float offset,
     return {};
 }
 
+inline CBox overviewWindowGeometry(const PHLWINDOW& window) {
+    if (const auto BOX = Hyprdrive::Mosaic::miniatureBox(window))
+        return *BOX;
+    return window->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+}
+
 inline CBox getOverviewWindowBox(Search::CSession& S, const PHLWINDOW& window, PHLMONITOR monitor, float scale, const Vector2D& viewOffset, float offset, Hyprdrive::Config::ELayout layout,
                                  bool round = true, const CBox* geometryOverride = nullptr) {
     if (!window)
@@ -1227,7 +1266,18 @@ inline CBox getOverviewWindowBox(Search::CSession& S, const PHLWINDOW& window, P
     // of a window's desktop geometry through the grid transform below. Everything
     // the user can see or hit goes through this function; anything that maps raw
     // desktop geometry itself lands somewhere the tile is not.
-    auto geometry = geometryOverride ? *geometryOverride : window->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+    auto geometry = geometryOverride ? *geometryOverride : overviewWindowGeometry(window);
+    if (Hyprdrive::Config::getSpatialOverview()) {
+        if (S.query.text.empty())
+            return getOverviewGlobalBox(geometry, monitor, scale, viewOffset, offset, layout, round);
+        CBox slot;
+        if (!overviewGridSlot(S, window, monitor, slot))
+            return {};
+        slot.scale(monitor->m_scale);
+        if (round)
+            slot.round();
+        return slot;
+    }
 
     // F3-b outbound. It has just stopped matching, so it owns no slot and
     // overviewGridSlot says no, but it is still drawn on the active card for one
@@ -1349,7 +1399,7 @@ inline bool isOverviewPointerOnMonitor(PHLMONITOR monitor) {
 }
 
 inline CBox getOverviewWorkspaceBox(PHLMONITOR monitor, float scale, const Vector2D& viewOffset, float offset, Hyprdrive::Config::ELayout layout) {
-    return OvGeom::overviewWorkspaceBox(viewportOf(monitor, scale), scale, viewOffset, offset, axisOf(layout));
+    return getOverviewBox({{}, monitor->m_size}, monitor, scale, viewOffset, offset, layout);
 }
 
 inline CBox getWorkspaceGlobalBox(PHLWORKSPACE workspace, PHLMONITOR fallbackMonitor) {
@@ -1796,7 +1846,7 @@ inline void moveOverviewTargetNextToWindow(const SP<Layout::ITarget>& target, co
 // the surfaces whose box intersects the backdrop, or bake a second optimized FB
 // that includes it instead of paying per-frame.
 inline void blockOverviewLayerBlurOptimization(size_t firstElement) {
-    if (!Hyprdrive::Config::getValue<bool>("plugin:hyprdrive:live_layer_frost"))
+    if (!Hyprdrive::Config::getValue<bool>("plugin:hyprmosaic:live_layer_frost"))
         return;
 
     auto& passElements = g_pHyprRenderer->context().m_pass.m_passElements;
@@ -1900,7 +1950,7 @@ inline PHLWINDOW getOverviewFullscreenVisibilityWindow(Search::CSession& S, cons
 inline PHLWINDOW overviewFullscreenPathWindow(Search::CSession& S, const PHLWORKSPACE& workspace) {
     // The memoised read, so every overview decision in one frame answers the
     // same thing about mission control -- the grid below asks it too.
-    if (!workspace || isWorkspaceScrolling(workspace) || overviewMissionControlOn())
+    if (!workspace || isWorkspaceScrolling(workspace) || (Hyprdrive::Config::getSpatialOverview() ? !S.query.text.empty() : overviewMissionControlOn()))
         return nullptr;
 
     const auto FULLSCREENWINDOW = getOverviewWindowToShow(Fullscreen::controller()->getFullscreenWindow(workspace));

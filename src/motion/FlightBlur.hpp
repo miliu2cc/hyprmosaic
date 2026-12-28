@@ -39,7 +39,7 @@ namespace Hyprdrive::FlightBlur {
 
     // THE BLUR SITES (user, 2026-09-30: "an entire motion blur section with
     // per-animation curve and strengths with our defaults configured"). Every
-    // place hyprdrive smears motion, with the strength and fade it shipped
+    // place hyprmosaic smears motion, with the strength and fade it shipped
     // with. Config.cpp registers motion_blur:<name>:strength / :fade from this
     // table; shape() reads them.
     enum class ESite : uint8_t {
@@ -103,7 +103,7 @@ namespace Hyprdrive::FlightBlur {
     // drag proxy uses the layout blur's samples).
     bool drawBlurred(PHLMONITOR monitor, const PHLWINDOW& window, const CBox& prevBox, const CBox& box, const std::function<void()>& draw, int samplesOverride = -1);
 
-    // plugin:hyprdrive:layout_motion_blur, clamped.
+    // plugin:hyprmosaic:layout_motion_blur, clamped.
     int layoutSamples();
 
     // HALF AS LONG (user, 2026-09-30): the smear is full at the start of an
@@ -124,7 +124,7 @@ namespace Hyprdrive::FlightBlur {
     // PLUGIN_EXIT: no window may keep an object whose code is being unloaded.
     void detachAll();
 
-    // `hyprdrive:debug motion` appends this: per site, how often its motion
+    // `hyprmosaic:debug motion` appends this: per site, how often its motion
     // asked for a smear (shape), how often the setting left one, and how often
     // a smear was really handed to the renderer -- a site that asks and never
     // draws is the "blur does nothing" bug class, readable without a
@@ -146,10 +146,10 @@ namespace Hyprdrive::FlightBlur {
     // retile, a scrolling tape move, an open) gets the same transformer, fed
     // where it was drawn last frame and where it is now. Not an interactive
     // move/resize, and not whatever `skip` says (a flying window feeds itself).
-    // plugin:hyprdrive:layout_motion_blur samples, 0 = off. Also sweeps.
+    // plugin:hyprmosaic:layout_motion_blur samples, 0 = off. Also sweeps.
     void trackLayoutMotion(PHLMONITOR monitor, const std::function<bool(const PHLWINDOW&)>& skip);
 
-    // The transformer is for Hyprland's OWN window pass only. hyprdrive's own
+    // The transformer is for Hyprland's OWN window pass only. hyprmosaic's own
     // draws of the same window (a dock hover preview, an overview tile) hold one
     // of these around renderWindow: with the transformer on, renderWindow routes
     // the window through an offscreen buffer that ignores the preview's scale

@@ -2,7 +2,7 @@
 
 #include "globals.hpp"
 
-// A FULLSCREEN APP GETS ITS OWN DESKTOP (user, 2026-11-05: "if I open a
+// A MAXIMIZED OR FULLSCREEN APP GETS ITS OWN DESKTOP (user, 2026-11-05: "if I open a
 // fullscreen app or go into fullscreen, it should move the app into the next
 // workspace and bump every window in other workspaces until I exit. it's kinda
 // how macos does it").
@@ -16,9 +16,9 @@
 // An app alone on its desktop keeps that desktop in any case: it is already
 // its own.
 //
-// Real fullscreen only (not maximize). One mechanic (FullscreenDesktop.cpp,
-// "ONE MECHANIC"): the free place after it is used (a missing number counts --
-// that is what an empty desktop is), else room is made and owed back; leaving
+// Both internal modes share a trip; changing between them leaves the trip
+// in place. Hyprland owns the work area and bar. In next mode the whole
+// populated suffix shifts, including across gaps. Leaving
 // fullscreen sends it home, sending it elsewhere leaves it there, closing it
 // ends it -- and whatever was owed is paid back. The desktops slide on the
 // strip's spring (DesktopStrip::glideTo): changing your mind halfway turns the
@@ -62,6 +62,10 @@ namespace Hyprdrive::FullscreenDesktop {
     // desktop (`home` false) or back home at the end of that trip (`home`
     // true): Mosaic puts it back where it stood (MosaicTripHold.hpp).
     bool carrying(const PHLWINDOW& w, bool home);
+    // Minimize changes the target's floating/tiled handler. Hold the owner's
+    // modes before that happens, and resume them on the final target.
+    void beforeMinimize(const PHLWINDOW& w);
+    void afterRestore(const PHLWINDOW& w, bool failedMinimize = false);
     // The dock's "Always Open in" Empty Workspace + Fullscreen moves a new
     // window off `origin` to an empty desktop: closed there, fullscreen, the
     // view goes back to `origin` (FullscreenDesktop.cpp, SOrigin).
@@ -79,6 +83,7 @@ namespace Hyprdrive::FullscreenDesktop {
     // link's and keeps it alive; one MOVED there makes it a desktop of its own.
     // One opening on a beside desktop whose link has just ended (still owed:
     // launched from there a moment before the way back) takes the link up
-    // again; `prompted`, the view goes back to it.
-    void openedOn(const PHLWINDOW& w, bool prompted);
+    // again; `prompted`, the view goes back to it. True when this function
+    // deferred initial focus for a relinked window.
+    bool openedOn(const PHLWINDOW& w, bool prompted);
 }

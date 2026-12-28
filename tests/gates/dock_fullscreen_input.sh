@@ -49,10 +49,10 @@ SU python3 -m pywayland.scanner -i /usr/share/wayland/wayland.xml \
 # a fresh state dir: an interrupted run leaves its store files (and the Get
 # Info list of 6) behind, owned by the rig user
 SU rm -rf "$EV/state" 2>/dev/null
-mkdir -p "$EV/state/hyprdrive"; chmod 777 "$EV/state" "$EV/state/hyprdrive"
+mkdir -p "$EV/state/hyprmosaic"; chmod 777 "$EV/state" "$EV/state/hyprmosaic"
 rig_start --env XDG_STATE_HOME="$EV/state"
 # 1-3 test the input with the dock allowed over fullscreen windows
-cfg '{plugin={hyprdrive={dock={hide_over_fullscreen=false, hide_over_games=false}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_over_fullscreen=false, hide_over_games=false}}}}'
 
 # game LOG CLASS MODE -- the lock client, launched by the compositor (the pointer does not move)
 game() {
@@ -138,7 +138,7 @@ blob() { local d; d=$(pixdiff "$1" "$2"); echo "${d#* }"; }
 away() { $R ptr move 960 540 >/dev/null; sleep 1.2; shot "$EV/$1.png"; }
 
 # ---- 4. the defaults: games and the screensaver only
-cfg '{plugin={hyprdrive={dock={hide_over_fullscreen=false, hide_over_games=true}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_over_fullscreen=false, hide_over_games=true}}}}'
 glassy fsk
 away 4ref; to_pill; shot "$EV/4a.png"
 check "4: default: the edge reveals the dock over a plain fullscreen app" "$(ge "$(blob "$EV/4a.png" "$EV/4ref.png")" 20000)" "blob $(blob "$EV/4a.png" "$EV/4ref.png")"
@@ -152,7 +152,7 @@ check "4: ... and the bottom edge does not bring it back" "$(le "$(blob "$EV/4c.
 unglass org.omarchy.screensaver
 
 # ---- 5. hide over all fullscreen windows
-cfg '{plugin={hyprdrive={dock={hide_over_fullscreen=true}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_over_fullscreen=true}}}}'
 to_pill
 glassy fsk; sleep 0.6; shot "$EV/5a.png"
 away 5ref
@@ -162,14 +162,14 @@ check "5: ... and the bottom edge does not bring it back" "$(le "$(blob "$EV/5b.
 unglass fsk
 
 # ---- 6. both off
-cfg '{plugin={hyprdrive={dock={hide_over_fullscreen=false, hide_over_games=false}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_over_fullscreen=false, hide_over_games=false}}}}'
 glassy org.omarchy.screensaver
 away 6ref; to_pill; shot "$EV/6a.png"
 check "6: both off: the edge reveals it over the screensaver too" "$(ge "$(blob "$EV/6a.png" "$EV/6ref.png")" 20000)" "blob $(blob "$EV/6a.png" "$EV/6ref.png")"
 unglass org.omarchy.screensaver
 
 # ---- 7. per app (Get Info), both settings off
-echo kitty > "$EV/state/hyprdrive/hide-dock-fullscreen-apps"; chmod 666 "$EV/state/hyprdrive/hide-dock-fullscreen-apps"
+echo kitty > "$EV/state/hyprmosaic/hide-dock-fullscreen-apps"; chmod 666 "$EV/state/hyprmosaic/hide-dock-fullscreen-apps"
 glassy kitty
 away 7ref; to_pill; shot "$EV/7a.png"
 check "7: both off, kitty checked in Get Info: kept away from fullscreen kitty" "$(le "$(blob "$EV/7a.png" "$EV/7ref.png")" 3000)" "blob $(blob "$EV/7a.png" "$EV/7ref.png")"

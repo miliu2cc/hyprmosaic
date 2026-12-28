@@ -8,7 +8,7 @@
 // other); a store holding both (edited by hand) is read as Never. Pure, so the
 // host test (tests/unit/attention_model_test.cpp) builds it alone.
 //
-// Every attention request Hyprland or Hyprdrive raises sets the window's
+// Every attention request Hyprland or HyprMosaic raises sets the window's
 // urgent flag and then emits `window.urgent` (CWindow::activate for
 // xdg-activation and foreign-toplevel, XGeometry for X11 DEMANDS_ATTENTION,
 // FullscreenDesktop for a window it moved off a fullscreen app unasked), and

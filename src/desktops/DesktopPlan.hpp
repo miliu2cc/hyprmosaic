@@ -65,14 +65,14 @@ namespace Hyprdrive::DesktopPlan {
     // sharing a number are heal()'s, not a reason to refuse an unrelated plan.)
     //
     // ROWS: every moved desktop must land in ITS row (Desk::row, its monitor's)
-    // -- the hard guarantee that Hyprdrive only ever picks numbers in a
+    // -- the hard guarantee that HyprMosaic only ever picks numbers in a
     // monitor's own block (Row.hpp). The implicit row is every number from 1,
     // so natively this adds nothing.
     //
     // An Omarchy GUEST (a desktop with a merged record) is an ordinary member:
     // nothing here refuses it (user, 2026-11-11: pinning them blocked every
     // trip, payback, reorder and compaction of the row they sat in). Its
-    // record is Omarchy's to drop, and Hyprdrive has Omarchy drop it whenever
+    // record is Omarchy's to drop, and HyprMosaic has Omarchy drop it whenever
     // it renumbers one (Rows::adopt).
     inline Verdict check(const std::vector<Desk>& desks, const std::vector<Move>& moves) {
         std::unordered_map<Key, Id>          final;
@@ -123,6 +123,9 @@ namespace Hyprdrive::DesktopPlan {
         for (const auto& D : desks)
             if (member(D, row) && row.slot(D.id) >= FROM)
                 out.push_back({D.key, row.idOf(row.slot(D.id) + delta)});
+        // Hyprland emits an idChanged event for each write. Free each
+        // destination before another desktop takes its number.
+        std::ranges::sort(out, [delta](const Move& a, const Move& b) { return delta > 0 ? a.to > b.to : a.to < b.to; });
         return out;
     }
     inline std::vector<Move> shiftMoves(const std::vector<Desk>& desks, Id from, int delta) {
@@ -147,6 +150,7 @@ namespace Hyprdrive::DesktopPlan {
             }
         if (top == AT)
             return {};
+        std::ranges::sort(out, {}, &Move::to);
         out.push_back({e, row.idOf(top)});
         return out;
     }

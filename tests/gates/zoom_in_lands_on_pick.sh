@@ -14,7 +14,7 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin zilp
 rig_start
-cfg '{general={layout="mosaic"}, plugin={hyprdrive={mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
+cfg '{general={layout="mosaic"}, plugin={hyprmosaic={mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
 go 1
 W6="zia zib zic zid zie zif"
 drawn() { dbg windows | awk -v C="$1" '$1==C {for(i=1;i<=NF;i++){if($i=="pos")p=$(i+1); if($i=="size")s=$(i+1)}; split(p,a,"/"); split(s,b,"/"); split(a[1],xy,","); split(b[1],wh,"x"); print xy[1], xy[2], wh[1], wh[2]; exit}'; }

@@ -34,11 +34,11 @@ namespace Hyprdrive::CpuPulse {
         std::set<int>                               g_busy; // window pids over the threshold
 
         bool enabled() {
-            static auto& VAL = Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:dock:cpu_pulse");
+            static auto& VAL = Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:dock:cpu_pulse");
             return *VAL != 0;
         }
         float threshold() {
-            static auto& VAL = Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:dock:cpu_pulse_threshold");
+            static auto& VAL = Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:dock:cpu_pulse_threshold");
             return std::max(1.F, sc<float>(*VAL));
         }
 

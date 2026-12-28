@@ -1,6 +1,6 @@
 #pragma once
 
-// FULLSCREEN THROUGH A LAYOUT SWAP, PURE (user, 2026-11-11: `hyprdrive reload`
+// FULLSCREEN THROUGH A LAYOUT SWAP, PURE (user, 2026-11-11: `hyprmosaic reload`
 // took every fullscreen window out of fullscreen on a mosaic desktop -- a
 // running game dropped to windowed; on dwindle it stayed).
 //
@@ -25,7 +25,7 @@
 // live windows.
 //
 // ...AND THROUGH THE GAP BETWEEN UNLOAD AND LOAD (user, 2026-11-11, the
-// laptop: `hyprdrive reload` took three fullscreen windows out of
+// laptop: `hyprmosaic reload` took three fullscreen windows out of
 // fullscreen, and one on a trip "went home"). The unload's carry lasts one
 // call; the plugin is gone until the load. Hyprland's own config reload,
 // scheduled by every `plugin unload` (PluginSystem.cpp), runs REFRESH_ALL,
@@ -72,6 +72,19 @@ namespace Hyprdrive::FullscreenCarry {
     // Worth carrying: well formed, and fullscreen or maximized in either mode.
     constexpr bool worth(SMode m) {
         return validMode(m.internal) && validMode(m.client) && (m.internal != NONE || m.client != NONE);
+    }
+
+    // Desktop ownership follows Hyprland's geometry. A client-only request
+    // (fake fullscreen) never moves a window to a different desktop.
+    constexpr bool dedicated(SMode mode) {
+        return mode.internal == MAXIMIZED || mode.internal == FULLSCREEN;
+    }
+
+    // The window under a returning neighbour may have changed mode while
+    // that neighbour was being placed. Keep the latest active mode, falling
+    // back to its pre-focus snapshot if Hyprland took the owner out of it.
+    constexpr SMode hostMode(SMode before, SMode live) {
+        return dedicated(live) ? live : before;
     }
 
     // The record for this live window: same address AND same desktop. A window

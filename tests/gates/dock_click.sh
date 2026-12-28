@@ -6,7 +6,7 @@
 #   "Switching to a window from the dock previews or overview puts the cursor on
 #    it, centred [10-29, 11-09]"
 #   and the minimize/restore flight ends with the window at its box.
-# `hyprdrive:debug activate <class>` is exactly a left click on the icon (the
+# `hyprmosaic:debug activate <class>` is exactly a left click on the icon (the
 # rig's dock is out of a real pointer's reach). Preview clicks and Ctrl+click
 # are NOT covered: the hook takes no modifiers (Ctrl held on the rig's keyboard
 # is ignored by it) and previews have no hook (see COVERAGE.md).

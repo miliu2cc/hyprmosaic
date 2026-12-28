@@ -32,12 +32,12 @@ source "$(dirname "$0")/lib.sh"
 gate_begin stk
 rig_start
 
-cfg '{general={layout="mosaic"}, plugin={hyprdrive={mosaic={spawn_at_cursor=false}}}}'
+cfg '{general={layout="mosaic"}, plugin={hyprmosaic={mosaic={spawn_at_cursor=false}}}}'
 ev 'hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })'
 ev "hl.animation({ leaf = \"border\", enabled = true, speed = ${BORDER_SPEED:-5.39}, bezier = \"default\" })"
 go 1
 WARM=true; COLS=true; [ "$CONTROL" = 1 ] && { WARM=false; }
-setk() { cfg "{plugin={hyprdrive={mosaic={stack_columns=$1, stack_warmup=$2}}}}"; sleep 0.4; }
+setk() { cfg "{plugin={hyprmosaic={mosaic={stack_columns=$1, stack_warmup=$2}}}}"; sleep 0.4; }
 box() { win "sw$1" '"\(.at[0]) \(.at[1]) \(.size[0]) \(.size[1])"' | tr -d '"'; }
 lay() { J clients | jq -r '[.[] | select(.workspace.id == 1) | "\(.class|ltrimstr("sw"))=\(.at[0]),\(.at[1]),\(.size[0])x\(.size[1])"] | sort | join(" ")'; }
 st() { dbg mosaicstack | sed -n 's/.*\(stack: .*\)/\1/p' | head -1; }
@@ -127,7 +127,7 @@ check "4: moved to the middle of a: the light out within 0.6 s, nothing armed" "
 
 # ---- the zoomed-out canvas
 clear_all
-cfg '{plugin={hyprdrive={mosaic={infinite_canvas=true}}}}'
+cfg '{plugin={hyprmosaic={mosaic={infinite_canvas=true}}}}'
 setk $COLS $WARM
 [ "$CONTROL" = 1 ] && setk false false
 # drawn CLASS -> "x y w h" where the window is drawn now (the zoom draws off the layout)
@@ -209,5 +209,5 @@ check "8: Super let go mid-drag: the light out, the group gone" "$(is "$(v "$S8b
 check "8: ... and nothing stacked" "$(is "$(column)" 0)" "$(geom)"
 check "8: ... still out after the button is let go" "$(is "$(v "$S8c" level) $(v "$S8c" warm) $(v "$S8c" group)" "0.000 0.000 0")" "$S8c"
 
-check "no BUG line in the log" "$(hlog 4000 | grep -c 'hyprdrive\] BUG' | grep -qx 0 && echo 1)" "$(hlog 4000 | grep -m1 'hyprdrive\] BUG')"
+check "no BUG line in the log" "$(hlog 4000 | grep -c 'hyprmosaic\] BUG' | grep -qx 0 && echo 1)" "$(hlog 4000 | grep -m1 'hyprmosaic\] BUG')"
 gate_end

@@ -1,7 +1,7 @@
 .pragma library
 
-// THE PANEL, AS DATA. Every section, card and row the Hyprdrive panel draws,
-// in the order it draws them. HyprdrivePanel.qml renders this and nothing
+// THE PANEL, AS DATA. Every section, card and row the HyprMosaic panel draws,
+// in the order it draws them. HyprMosaicPanel.qml renders this and nothing
 // else, so re-arranging the panel is editing this file; search indexes it.
 //
 // A row's `type` picks its control:
@@ -10,12 +10,12 @@
 //   choice   -- a segmented control / dropdown  (key, options from hdpanel meta)
 //   curve    -- the animation-curve picker      (key)
 //   speed    -- anim_scale shown as a speed     (key)
-//   motion   -- Hyprdrive motion on/off (anim_scale 0 <-> remembered value)
+//   motion   -- HyprMosaic motion on/off (anim_scale 0 <-> remembered value)
 //   blur     -- one motion-blur site: strength (0..1 in 1/8ths) + fade (site, clock)
 //   gestures -- the trackpad map editor
 //   power    -- AC / battery profiles
 //   icons    -- per-app dock icons (bin/hdicons)
-//   bind     -- one of hyprdrive's keybinds: the chords bound to it right now
+//   bind     -- one of hyprmosaic's keybinds: the chords bound to it right now
 //               (hdpanel dump's `binds`, by the row's `bind` id), with a switch
 //               (key, or toggle: an hdpanel bind switch -- `bind-set`) and/or
 //               a chord choice (chordKey) when it has them; `confirm` asks
@@ -28,29 +28,29 @@
 // modifiers held with an arrow key, "wheel" the modifiers held while the
 // wheel turns.
 //
-// `when` names a condition (HyprdrivePanel.qml, rowEnabled) under which the
+// `when` names a condition (HyprMosaicPanel.qml, rowEnabled) under which the
 // row applies; otherwise it is drawn dimmed and does not take input.
 //
 // `group` on a section is the hdpanel group its "Restore defaults" resets.
 
-var P = "plugin:hyprdrive:"
+var P = "plugin:hyprmosaic:"
 
 var sections = [
   {
     id: "general", title: "General", icon: "\uf013", group: "general",
-    subtitle: "What Hyprdrive opens things with.",
+    subtitle: "What HyprMosaic opens things with.",
     cards: [
       { title: "Fullscreen", rows: [
-        { type: "choice", key: P + "general:fullscreen_desktop", label: "Fullscreen apps",
-          desc: "Its own desktop: a fullscreen app gets the desktop right after yours, the others move along a place, and it comes back when you leave fullscreen. An app alone on its desktop keeps it." }
+        { type: "choice", key: P + "general:fullscreen_desktop", label: "Maximized and fullscreen apps",
+          desc: "Choose where a maximized or fullscreen app opens. A window alone on its desktop stays there. Maximized windows leave room for the bar." }
       ]},
       { title: "Windows", rows: [
         { type: "toggle", key: P + "general:open_tiled", label: "Windows float only when you float them",
-          desc: "A window an app opens floating, such as a dialog or a fixed-size window (Wine and Proton windows included), is tiled instead, on every desktop. Mosaic desktops always do this, with the option on or off. Float rules in your config still float a window, and so do splash screens, tool palettes and the hyprdrive-float tag. A window you float yourself stays floating." },
+          desc: "A window an app opens floating, such as a dialog or a fixed-size window (Wine and Proton windows included), is tiled instead, on every desktop. Mosaic desktops always do this, with the option on or off. Float rules in your config still float a window, and so do splash screens, tool palettes and the hyprmosaic-float tag. A window you float yourself stays floating." },
         { type: "toggle", key: P + "general:scratchpad_slide_clears", label: "Scratchpad slides all its windows away",
           desc: "On Mosaic's infinite canvas, when the scratchpad slides away, windows that hang past the edge of the screen are carried all the way off instead of fading where the slide stops. Windows that were out of view stay out of the slide. Off, the slide stops one screen away." },
-        { type: "toggle", key: P + "general:returns_beside_fullscreen", label: "Restored windows go beside fullscreen apps",
-          desc: "A window you restore from the dock, or drag out of a scratchpad, onto a desktop where an app is fullscreen goes to the desktop next to it instead, and the app stays fullscreen. Floating windows like Quick Look still open over it. Moving a window there yourself still takes the app out of fullscreen. Off, it lands behind the fullscreen app." },
+        { type: "toggle", key: P + "general:returns_beside_fullscreen", label: "Restore beside maximized and fullscreen apps",
+          desc: "Send tiled windows restored from the dock or a scratchpad to the adjacent desktop. The original window keeps its mode." },
         { type: "toggle", key: P + "general:games_stay_put", label: "Games don\u2019t pull you back",
           desc: "A game that asks for attention while you are on another desktop (Wine games do it the moment you switch away) is marked in the dock instead of switching you back to it. Off, it takes you back to its desktop." }
       ]},
@@ -61,8 +61,8 @@ var sections = [
           desc: "Click anywhere that isn\u2019t one of the scratchpad\u2019s windows (not the bar or the dock) and the scratchpad hides. That click does nothing else. Off, the click goes to whatever is under it." },
         { type: "toggle", key: P + "general:scratchpad_super_zoom", label: "Hold Super to zoom out",
           desc: "In a scratchpad on Mosaic\u2019s infinite canvas, hold Super and move the pointer to zoom out and see all its windows, as on a desktop. Let go of Super to zoom back in on the window you pointed at. Off, holding Super in a scratchpad only shows window titles." },
-        { type: "toggle", key: P + "general:scratchpad_fullscreen_desktop", label: "Fullscreen leaves the scratchpad",
-          desc: "A window you make fullscreen in a scratchpad that holds other windows goes fullscreen on the empty desktop nearest yours, or on a new one right after yours. Off, it goes fullscreen in the scratchpad. A window alone in a scratchpad goes fullscreen there either way." },
+        { type: "toggle", key: P + "general:scratchpad_fullscreen_desktop", label: "Maximized and fullscreen windows leave shared scratchpads",
+          desc: "Move the window to the nearest empty desktop or a new one on the right. A window alone in a scratchpad stays there." },
         { type: "toggle", key: P + "general:scratchpad_close_with_overview", label: "Super closes the scratchpad",
           desc: "Pressing Super with a scratchpad up hides it, with its close animation, as the overview opens. A scratchpad you opened from the overview hides as Super closes the overview. Off, the scratchpad stays up over the overview and after it." },
         { type: "toggle", key: P + "general:scratchpad_closes_overview", label: "Scratchpad closes the overview",
@@ -70,11 +70,11 @@ var sections = [
       ]},
       { title: "Typing", rows: [
         { type: "toggle", key: P + "general:input_method", label: "Use your input method",
-          desc: "Type into Hyprdrive\u2019s own fields (the overview\u2019s search, a dock menu\u2019s filter and Rename, the stack pane) through your input method, such as fcitx5 or ibus, when one is running: its composition shows underlined in the field and its candidate window under the caret, as in any app. Off, the fields read the keys themselves." }
+          desc: "Type into HyprMosaic\u2019s own fields (the overview\u2019s search, a dock menu\u2019s filter and Rename, the stack pane) through your input method, such as fcitx5 or ibus, when one is running: its composition shows underlined in the field and its candidate window under the caret, as in any app. Off, the fields read the keys themselves." }
       ]},
       { title: "Text", rows: [
         { type: "choice", key: P + "general:text_size", label: "Text size",
-          desc: "Default is Hyprdrive\u2019s own text size. Match the system follows Omarchy\u2019s text size (omarchy display text size). Custom is the size you set below." },
+          desc: "Default is HyprMosaic\u2019s own text size. Match the system follows Omarchy\u2019s text size (omarchy display text size). Custom is the size you set below." },
         { type: "slider", key: P + "general:text_scale", label: "Custom size", min: 0.7, max: 1.15, step: 0.05, fmt: "percent", when: "textCustom",
           desc: "100% is the default size." }
       ]},
@@ -90,7 +90,7 @@ var sections = [
       ]},
       { title: "Tray", rows: [
         { type: "toggle", key: P + "general:tray_icon", label: "Show tray icon",
-          desc: "Hyprdrive\u2019s icon in your bar\u2019s tray (on Omarchy, its bar button): click it for these settings, right-click for the overview, updates and About." }
+          desc: "HyprMosaic\u2019s icon in your bar\u2019s tray (on Omarchy, its bar button): click it for these settings, right-click for the overview, updates and About." }
       ]}
     ]
   },
@@ -101,8 +101,10 @@ var sections = [
       { title: "Opening", rows: [
         { type: "toggle", key: P + "tap_super", label: "Tap Super to open",
           desc: "A quick Super tap, with no other key, toggles the overview." },
+        { type: "toggle", key: P + "spatial_overview", label: "Spatial overview",
+          desc: "Keep windows in place and zoom out to show neighboring desktops when you drag a window." },
         { type: "toggle", key: P + "mission_control", label: "Mission Control grid",
-          desc: "Lay the current desktop out as a grid. Off shows scrolling columns." },
+          desc: "Arrange windows in a grid when Spatial overview is off." },
         { type: "toggle", key: P + "strip", label: "Desktop strip",
           desc: "Live thumbnails of every desktop along the top." },
         { type: "toggle", key: P + "strip_cleanup_button", label: "Clean Up button", when: "stripOn",
@@ -244,21 +246,21 @@ var sections = [
   },
   {
     id: "animation", title: "Animation", icon: "", group: "animation",
-    subtitle: "One curve and one speed for everything hyprdrive moves.",
+    subtitle: "One curve and one speed for everything hyprmosaic moves.",
     cards: [
       { title: "Motion", rows: [
-        { type: "motion", key: P + "anim_scale", label: "Hyprdrive motion",
+        { type: "motion", key: P + "anim_scale", label: "HyprMosaic motion",
           desc: "Off snaps the overview, flights and hover eases into place." },
         { type: "toggle", key: "animations:enabled", label: "Compositor animations",
           desc: "Hyprland's own window and workspace animations." }
       ]},
       { title: "Curve", rows: [
         { type: "curve", key: P + "animation:curve", label: "Animation curve", when: "motionOn",
-          desc: "Shapes every hyprdrive animation except the dock stacks." }
+          desc: "Shapes every hyprmosaic animation except the dock stacks." }
       ]},
       { title: "Speed", rows: [
         { type: "speed", key: P + "anim_scale", label: "Speed", when: "motionOn",
-          desc: "Scales every hyprdrive animation at once." }
+          desc: "Scales every hyprmosaic animation at once." }
       ]},
       // Hyprland's own desktop slide, by what caused the switch. Off makes that
       // kind instant; nothing changes while the compositor does not animate
@@ -284,7 +286,7 @@ var sections = [
           desc: "Tiles gliding to new slots as a search filters them." }
       ]},
       // Mosaic's infinite canvas (Mosaic.cpp canvasEase): its own curve, so a
-      // pan can glide on Serpantinum whatever the rest of hyprdrive uses.
+      // pan can glide on Serpantinum whatever the rest of hyprmosaic uses.
       { title: "Infinite canvas", rows: [
         { type: "curve", key: P + "animation:canvas_curve", label: "Canvas pan curve", when: "canvasMotionOn",
           desc: "How the canvas glides when focus brings a window into view, and on the Super zoom." },
@@ -369,19 +371,25 @@ var sections = [
     // `experimental`: an accent "Experimental" pill beside the title, in the
     // nav and on the page -- it works, and it is still finding its shape.
     id: "mosaic", title: "Mosaic", icon: "", group: "mosaic", experimental: true,
-    subtitle: "Windows at their own size, centred. Best on large displays.",
+    subtitle: "Window sizes, live miniatures and the infinite canvas.",
     cards: [
       { title: "Desktop mode", rows: [
-        // `confirm`: switching it on changes Super+L, so the panel asks first.
+        // `confirm`: switching it on changes Super+Shift+R, so the panel asks first.
         { type: "toggle", key: P + "mosaic:enabled", label: "Mosaic",
-          desc: "Windows keep their natural size and gather in the middle of the desktop. When they no longer fit, the desktop tiles them, and goes back to the mosaic once they fit again. Drag a window's corner to resize it. Super+L cycles Dwindle → Scrolling → Mosaic. Recommended for large displays: on a laptop screen only a couple of windows fit before it tiles.",
+          desc: "Windows gather in the middle of the desktop at their preferred sizes. Drag a corner to resize a window. Super+Shift+R cycles Dwindle → Scrolling → Mosaic.",
           confirm: {
             title: "Add Mosaic as a third desktop mode?",
-            body: "Super+L will cycle Dwindle → Scrolling → Mosaic instead of switching between two. Turning Mosaic off puts Super+L back the way it was.",
+            body: "Super+Shift+R will cycle Dwindle → Scrolling → Mosaic. Turning Mosaic off puts Super+Shift+R back the way it was.",
             allow: "Allow", glyph: ""
           } },
         { type: "toggle", key: P + "mosaic:default", label: "Make Mosaic the default", when: "mosaicOn",
-          desc: "New desktops, and any you have not set with Super+L, start in Mosaic. Off restores the previous default." },
+          desc: "New desktops, and any you have not set with Super+Shift+R, start in Mosaic. Off restores the previous default." },
+        { type: "toggle", key: P + "mosaic:adaptive", label: "Adapt windows to available space", when: "mosaicOn",
+          desc: "Shrink less recently used windows first. Focus a live miniature to bring it back." },
+        { type: "slider", key: P + "mosaic:miniature_size", label: "Miniature size", min: 64, max: 1024, step: 8, unit: "px", when: "mosaicOn",
+          desc: "Length of the longer side of each miniature." },
+        { type: "slider", key: P + "mosaic:restore_margin", label: "Restore margin", min: 0, max: 256, step: 4, unit: "px", when: "mosaicOn",
+          desc: "Extra space to wait for before restoring a window automatically. This keeps small resizes from repeatedly switching its size." },
         { type: "toggle", key: P + "mosaic:spawn_at_cursor", label: "Open windows at the pointer", when: "mosaicOn",
           desc: "A new window lands where the pointer is, and the others make room around it. Off, new windows join the cluster wherever it packs them." },
         { type: "toggle", key: P + "mosaic:quiet_new_windows", label: "Windows you didn't open stay quiet", when: "mosaicOn",
@@ -393,7 +401,7 @@ var sections = [
         { type: "toggle", key: P + "mosaic:stack_warmup", label: "Light up while holding", when: "stackOn",
           desc: "While you hold a dragged window above or below another, the group lights up a little more every moment, with a bar filling in the gap, so you can see the hold counting. Off, nothing shows until the hold is complete." },
         { type: "toggle", key: P + "mosaic:infinite_canvas", label: "Infinite canvas", when: "mosaicOn",
-          desc: "When windows no longer fit the screen, they keep their size and spill onto a canvas you pan across, instead of tiling. Hold Super and move the pointer to see every window on it." },
+          desc: "Keep windows at their preferred sizes on a canvas you can pan. This takes priority over adaptive sizing. Hold Super and move the pointer to see every window." },
         { type: "choice", key: P + "mosaic:canvas_directions", label: "Canvas directions", when: "canvasOn",
           desc: "Horizontal: one strip of windows. All directions: a grid of them." },
         { type: "toggle", key: P + "mosaic:edge_push", label: "Push past the edge", when: "canvasOn",
@@ -408,12 +416,12 @@ var sections = [
           desc: "Hold Super and move the pointer, on any desktop: no titles, the window under the pointer, or every window." }
       ]},
       // The chords Mosaic takes while it is on (hdpanel chord_options). Auto
-      // is Super+L for the cycle on every desktop; for the focus keys it is
+      // is Super+Shift+R for the cycle on every desktop; for the focus keys it is
       // Omarchy's Super+arrows there and nothing on plain Hyprland, where the
       // arrows are the user's own.
       { title: "Keys", rows: [
         { type: "choice", key: P + "mosaic:cycle_bind", label: "Cycle key", when: "mosaicOn", custom: "chord",
-          desc: "Cycles the current desktop Dwindle → Scrolling → Mosaic. Auto is Super+L (on Omarchy in place of its two-way toggle)." },
+          desc: "Cycles the current desktop Dwindle → Scrolling → Mosaic. Auto is Super+Shift+R." },
         { type: "choice", key: P + "mosaic:focus_binds", label: "Focus keys", when: "mosaicOn", custom: "arrows",
           desc: "With the arrow keys, move focus by position on a Mosaic desktop and as usual elsewhere. Auto is Super+arrows on Omarchy and no keys on plain Hyprland." }
       ]}
@@ -421,11 +429,11 @@ var sections = [
   },
   {
     // After Mosaic, so every section before it keeps its Alt+number.
-    // Every hyprdrive keybind, as Hyprland holds it right now: a `bind` row
-    // shows its chords from hdpanel (`hyprctl hyprdrive-binds`), so the list
+    // Every hyprmosaic keybind, as Hyprland holds it right now: a `bind` row
+    // shows its chords from hdpanel (`hyprctl hyprmosaic-binds`), so the list
     // never claims a key that is not bound.
     id: "keybinds", title: "Keybinds", icon: "\uf11c", group: "keybinds",
-    subtitle: "Hyprdrive's own keys, and what they are bound to right now. Click a key with a pencil, or pick Custom…, to change it.",
+    subtitle: "HyprMosaic's own keys, and what they are bound to right now. Click a key with a pencil, or pick Custom…, to change it.",
     cards: [
       { title: "Desktops", rows: [
         { type: "bind", bind: "desktop", key: P + "binds:scroll_desktops", label: "Scroll through desktops",
@@ -453,8 +461,11 @@ var sections = [
       ]},
       { title: "Windows", rows: [
         { type: "bind", bind: "minimize", toggle: "minimize", label: "Minimize", chordEdit: true,
-          desc: "Minimizes the active window into the dock. Takes its key (Super+H unless you change it) from anything else bound to it; off gives it back.",
+          desc: "Minimizes the active window into the dock. Takes its key (Super+N unless you change it) from anything else bound to it; off gives it back.",
           confirm: { title: "Take a key to minimize?", body: "Its key will minimize the active window, replacing whatever that key does now. Turning this off gives it back.", allow: "Allow", glyph: "\uf11c" } },
+        { type: "bind", bind: "restore", toggle: "restore", label: "Restore last minimized window", chordEdit: true,
+          desc: "Brings back the most recently minimized window. The default shortcut is Super+Shift+N.",
+          confirm: { title: "Take a key to restore a window?", body: "This shortcut will restore the most recently minimized window, replacing whatever that key does now. Turning this off gives it back.", allow: "Allow", glyph: "\uf11c" } },
         { type: "bind", bind: "show_desktop", toggle: "show_desktop", label: "Show desktop", chordEdit: true,
           desc: "Slides every window on the current desktop off the screen, each by its nearest edge, so the desktop shows. Press it again at any point, even halfway, and they turn round and come back to their places; so does switching desktops, opening the overview or a new window, or picking one of them in the dock. Takes its key (Super+D unless you change it) from anything else bound to it; off gives it back.",
           confirm: { title: "Take a key to show the desktop?", body: "Its key will slide the current desktop's windows out of view and back, replacing whatever that key does now. Turning this off gives it back.", allow: "Allow", glyph: "\uf11c" } },
@@ -463,22 +474,17 @@ var sections = [
           confirm: { title: "Take a key to switch windows?", body: "Its key will switch to the last window you used, replacing whatever that key does now. Turning this off gives it back.", allow: "Allow", glyph: "\uf11c" } },
         { type: "bind", bind: "settings", toggle: "settings", label: "Open these settings", chordEdit: true,
           desc: "Opens these settings. Takes its key (Super+Comma unless you change it) from anything else bound to it; off gives it back.",
-          confirm: { title: "Take a key for the settings?", body: "Its key will open the Hyprdrive settings, replacing whatever that key does now. Turning this off gives it back.", allow: "Allow", glyph: "\uf11c" } }
+          confirm: { title: "Take a key for the settings?", body: "Its key will open the HyprMosaic settings, replacing whatever that key does now. Turning this off gives it back.", allow: "Allow", glyph: "\uf11c" } }
       ]},
       { title: "Mosaic", rows: [
         { type: "bind", bind: "layout_cycle", chordKey: P + "mosaic:cycle_bind", custom: "chord", label: "Mosaic layout cycle", when: "mosaicOn",
-          desc: "Dwindle → Scrolling → Mosaic on the current desktop, while Mosaic is on. Auto is Super+L." },
+          desc: "Dwindle → Scrolling → Mosaic on the current desktop, while Mosaic is on. Auto is Super+Shift+R." },
         { type: "bind", bind: "focus", chordKey: P + "mosaic:focus_binds", custom: "arrows", label: "Mosaic-aware focus and swap", when: "mosaicOn",
           desc: "With the arrow keys, move focus by position on a Mosaic desktop and as usual elsewhere; add Shift to swap windows the same way. While Mosaic is on. Auto is Super+arrows on Omarchy and no keys on plain Hyprland." }
       ]},
-      { title: "Dock", rows: [
-        { type: "bind", bind: "hotkeys", key: P + "dock:hot_keys", label: "Dock hotkeys",
-          desc: "Super+1…0 open or focus the dock's first ten apps instead of switching desktops. Off by default; off gives the keys back.",
-          confirm: { title: "Use Super+1…0 for the dock?", body: "Super+1…0 will open the dock's apps instead of switching desktops. Turning this off gives them back to desktop switching.", allow: "Allow", glyph: "\uf11c" } }
-      ]},
       { title: "Other", rows: [
-        { type: "bind", bind: "other", label: "Other hyprdrive binds",
-          desc: "Anything else in your config that calls a hyprdrive dispatcher." }
+        { type: "bind", bind: "other", label: "Other hyprmosaic binds",
+          desc: "Anything else in your config that calls a hyprmosaic dispatcher." }
       ]}
     ]
   },
@@ -487,7 +493,7 @@ var sections = [
     // preferences for search in a new Search section"). Last, so every section
     // before it keeps its Alt+number. Its keys kept their names when they moved
     // here from Overview; the lists are the plugin's file
-    // ($XDG_STATE_HOME/hyprdrive/search), through hdpanel search-prefs.
+    // ($XDG_STATE_HOME/hyprmosaic/search), through hdpanel search-prefs.
     id: "search", title: "Search", icon: "\uf002", group: "search",
     subtitle: "What the overview's search finds, what comes first, and what it has learned.",
     cards: [
@@ -496,6 +502,8 @@ var sections = [
           desc: "How large the text in the search results is: the headings, the rows and the preview on the right. The search bar keeps its size. The rows grow with the text, so a larger size can show fewer results at once. It adds to the Text size in General." },
         { type: "slider", key: P + "search:results_text_scale", label: "Custom size", min: 0.8, max: 1.5, step: 0.05, fmt: "percent", when: "resultsTextCustom",
           desc: "100% is the default size." },
+        { type: "toggle", key: P + "search:quick_jump", label: "Jump to a matching window",
+          desc: "Press Super and the letter on a window preview to switch to it. Plain letters keep typing into search." },
         { type: "toggle", key: P + "search:browse_on_click", label: "Browse on click",
           desc: "Clicking the search bar opens the results before you type: the menu, your folders and the AI tools." }
       ]},
@@ -518,7 +526,7 @@ var sections = [
       ]},
       { title: "What comes first", rows: [
         { type: "toggle", key: P + "search:learn", label: "Learn from what I pick",
-          desc: "Pick a result that wasn't first for what you typed, twice, and it comes first for that from then on. Unused for 60 days, it is forgotten. Off by default: it keeps short searches you typed in ~/.local/state/hyprdrive/search." },
+          desc: "Pick a result that wasn't first for what you typed, twice, and it comes first for that from then on. Unused for 60 days, it is forgotten. Off by default: it keeps short searches you typed in ~/.local/state/hyprmosaic/search." },
         { type: "toggle", key: P + "search:tags", label: "Search tags",
           desc: "Right-click a result and pick Add Tag… to give it words of your own; typing one lists that result even when its name does not match. Off, the tags are kept but unused." },
         { type: "searchlist", list: "pins", label: "Suggested first",
@@ -554,9 +562,9 @@ var links = [
 
 // The curve presets, as CSS cubic-bezier control points (Motion.cpp owns the
 // numbers; these draw the previews). Only decel is shown: it is the curve
-// most of hyprdrive's motion travels on.
+// most of hyprmosaic's motion travels on.
 var curves = [
-  { value: "hyprdrive", label: "Hyprdrive", note: "The house curves", decel: [0.16, 1, 0.3, 1] },
+  { value: "hyprmosaic", label: "HyprMosaic", note: "The house curves", decel: [0.16, 1, 0.3, 1] },
   // Serpantinum's family (ilyamiro/serpantinum): each with its InCubic exit and OutBack pop.
   { value: "serpantinum", label: "Serpantinum \u00b7 Windows", note: "myBezier \u2014 its Hyprland windows", decel: [0.05, 0.9, 0.1, 1.05] },
   { value: "serpantinum_glide", label: "Serpantinum \u00b7 Glide", note: "OutQuint \u2014 long travel", decel: [0.22, 1.09, 0.46, 1] },

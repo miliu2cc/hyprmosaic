@@ -3,7 +3,7 @@
 visible"). The Omarchy shell keeps the panel it compiled when it started
 (omacom/omarchy#6981), so hdpanel compares the panel's QML/JS with the shell
 process (dump's "ui", `shell-stale`), and make install restarts a stale shell:
-once, not for a reinstall of the same files, not when `hyprdrive update` asks
+once, not for a reinstall of the same files, not when `hyprmosaic update` asks
 it to wait, and not when no shell is running.
 
 Every shell here is a fake -- a python named quickshell in a throwaway tree --
@@ -79,14 +79,14 @@ with tempfile.TemporaryDirectory() as tmp:
         p.wait()
 
     try:
-        os.environ.pop("HYPRDRIVE_UI_DIR", None)
+        os.environ.pop("HYPRMOSAIC_UI_DIR", None)
         os.environ["OMARCHY_PATH"] = str(tmp / "omarchy")
         hd = load("hdpanel", HDPANEL)
 
         ui = tmp / "ui"
         ui.mkdir()
         old = time.time() - 300
-        for n in ("HyprdrivePanel.qml", "Panel.qml", "Schema.js", "Model.js"):
+        for n in ("HyprMosaicPanel.qml", "Panel.qml", "Schema.js", "Model.js"):
             (ui / n).write_text("// %s\n" % n)
             os.utime(ui / n, (old, old))
 
@@ -144,12 +144,12 @@ with tempfile.TemporaryDirectory() as tmp:
         out = p.communicate(timeout=20)[0].strip()
         expect(out == str(p.pid), "the shell above a wrapper is the host (%r, want %d)" % (out, p.pid))
 
-        env = dict(os.environ, HYPRDRIVE_UI_DIR=str(ui))
+        env = dict(os.environ, HYPRMOSAIC_UI_DIR=str(ui))
         r = subprocess.run([str(HDPANEL), "shell-stale"], env=env, capture_output=True, text=True)
         expect(r.returncode == 1, "shell-stale: the shell is newer than the panel -> 1 (%d %r)" % (r.returncode, r.stdout))
-        os.utime(ui / "HyprdrivePanel.qml", (after, after))
+        os.utime(ui / "HyprMosaicPanel.qml", (after, after))
         r = subprocess.run([str(HDPANEL), "shell-stale"], env=env, capture_output=True, text=True)
-        expect(r.returncode == 0 and "HyprdrivePanel.qml" in r.stdout,
+        expect(r.returncode == 0 and "HyprMosaicPanel.qml" in r.stdout,
                "shell-stale: the panel is newer -> 0, and says what changed (%d %r)" % (r.returncode, r.stdout))
         stop(shell)
         stop(other)
@@ -157,18 +157,18 @@ with tempfile.TemporaryDirectory() as tmp:
         # MAKE INSTALL, against a copy of what it reads (not the 150 MB .so).
         root = tmp / "root"
         (root / "scripts").mkdir(parents=True)
-        for f in ("scripts/install-fragments.sh", "scripts/fragment.py", "manifest.json", "config/hyprdrive.lua"):
+        for f in ("scripts/install-fragments.sh", "scripts/fragment.py", "manifest.json", "config/hyprmosaic.lua"):
             (root / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / f, root / f)
-        shutil.copytree(ROOT / "config/hyprdrive", root / "config/hyprdrive")
+        shutil.copytree(ROOT / "config/hyprmosaic", root / "config/hyprmosaic")
         # ui/ holds the panel, its back ends (bin/) and, in the native tree, the
         # standalone settings app (settings/, whose Schema.js is a link).
         shutil.copytree(ROOT / "ui", root / "ui", symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
         # The native tree's install also reads these, and copies the panel only
         # on a desktop it takes for Omarchy: an install ($OMARCHY_PATH, below)
         # and Omarchy's state directory.
-        if (ROOT / "scripts/hyprdrive-integration").exists():
-            shutil.copy2(ROOT / "scripts/hyprdrive-integration", root / "scripts/hyprdrive-integration")
+        if (ROOT / "scripts/hyprmosaic-integration").exists():
+            shutil.copy2(ROOT / "scripts/hyprmosaic-integration", root / "scripts/hyprmosaic-integration")
         home = tmp / "home"
         (home / ".local/state/omarchy/current").mkdir(parents=True)
         stub = tmp / "stub"
@@ -176,18 +176,24 @@ with tempfile.TemporaryDirectory() as tmp:
         log = tmp / "restarts.log"
         (stub / "omarchy-restart-shell").write_text('#!/bin/sh\necho restart >> "$RESTARTS"\n')
         (stub / "omarchy-restart-shell").chmod(0o755)
+        (stub / "hyprctl").write_text('#!/bin/sh\necho "$*" >> "$HOME/hyprctl.log"\nexit 1\n')
+        (stub / "hyprctl").chmod(0o755)
+        runtime = tmp / "run"
+        runtime.mkdir(mode=0o700)
         # Nothing of the session's: no Hyprland to ask (the native install's
         # Omarchy check would ask the running plugin), no forced integration.
         ienv = {k: v for k, v in os.environ.items() if k not in (
-            "HYPRDRIVE_SHELL_RESTART", "HYPRDRIVE_UI_DIR", "HYPRLAND_INSTANCE_SIGNATURE",
-            "HYPRDRIVE_INTEGRATION", "HYPRDRIVE_NO_OMARCHY")}
+            "HYPRMOSAIC_SHELL_RESTART", "HYPRMOSAIC_UI_DIR", "HYPRLAND_INSTANCE_SIGNATURE",
+            "HYPRMOSAIC_INTEGRATION", "HYPRMOSAIC_NO_OMARCHY", "HYPRMOSAIC_FRAGMENTS")}
         ienv.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), XDG_STATE_HOME=str(home / ".local/state"),
+                    XDG_RUNTIME_DIR=str(runtime), PREFIX=str(home / ".local"),
                     PATH="%s:/usr/bin:/bin" % stub, OMARCHY_PATH=str(tmp / "omarchy"), RESTARTS=str(log))
 
         def install(**extra):
             r = subprocess.run(["bash", str(root / "scripts/install-fragments.sh")], env=dict(ienv, **extra),
                                capture_output=True, text=True)
             expect(r.returncode == 0, "install-fragments.sh exits 0 (%d: %s)" % (r.returncode, r.stderr[-400:]))
+            expect(not (home / "hyprctl.log").exists(), "the fixture installer runs without compositor IPC")
             return r
 
         def restarts():
@@ -198,8 +204,8 @@ with tempfile.TemporaryDirectory() as tmp:
         r = install()
         expect(restarts() == 1 and "shell restart:" in r.stdout,
                "a shell older than the panel just installed is restarted (%d)" % restarts())
-        panel = home / ".config/omarchy/plugins/dragos.hyprdrive"
-        expect((panel / "HyprdrivePanel.qml").is_file(), "the panel was copied")
+        panel = home / ".config/omarchy/plugins/local.hyprmosaic"
+        expect((panel / "HyprMosaicPanel.qml").is_file(), "the panel was copied")
         stop(s1)
         time.sleep(0.3)
         s2 = fake_shell(tmp / "omarchy/shell")  # the restarted shell, clearly after the copy
@@ -211,8 +217,8 @@ with tempfile.TemporaryDirectory() as tmp:
                "a reinstall of the same files keeps their times, the manifest's too")
         with open(root / "ui/Schema.js", "a") as fh:
             fh.write("\n// changed\n")
-        install(HYPRDRIVE_SHELL_RESTART="0")
-        expect(restarts() == 1, "HYPRDRIVE_SHELL_RESTART=0 (hyprdrive update): not restarted here")
+        install(HYPRMOSAIC_SHELL_RESTART="0")
+        expect(restarts() == 1, "HYPRMOSAIC_SHELL_RESTART=0 (hyprmosaic update): not restarted here")
         install()
         expect(restarts() == 2, "nothing new to copy, but the shell is still older than the panel: restarted")
         stop(s2)

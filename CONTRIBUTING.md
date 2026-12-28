@@ -1,4 +1,4 @@
-# Contributing to Hyprdrive
+# Contributing to HyprMosaic
 
 This is a compositor plugin. A mistake here does not throw an exception, it
 takes the user's session down mid-sentence, so the rules below are not style
@@ -10,7 +10,7 @@ preferences — every one of them is a bug that already happened.
 | --- | --- |
 | `src/<area>/` | the plugin, one folder per subsystem (`src/README.md` is the map) |
 | `ui/` | the settings page (QML), its schema, and the command-line back ends in `ui/bin/` |
-| `config/` | the Lua fragments `make install` puts in `~/.config/hypr/hyprdrive/` |
+| `config/` | the Lua fragments `make install` puts in `~/.config/hypr/hyprmosaic/` |
 | `scripts/` | what the build and the installer run, and nothing else |
 | `tests/` | `make check`: host unit tests (`tests/unit/`), tool tests, and the gates that need a compositor (`tests/gates/`, driven by `tests/rig/`) |
 | `docs/` | `CONFIG.md` (generated) and `DEBUG.md` |
@@ -34,7 +34,7 @@ make all
   that reaches it — once, that was a mid-close tile ease, minutes after login,
   with no crash report because `ld.so`'s error path is `_exit(127)`. Never ship
   a build whose symcheck failed.
-- **`rm -f hyprdrive.so` before `make` while the compositor has it mapped.**
+- **`rm -f hyprmosaic.so` before `make` while the compositor has it mapped.**
   The link otherwise truncates the inode that is currently loaded.
 - After any unclean stop — power loss, a paused VM, a full disk — run
   `find .build -size 0 -delete` before trusting a build. Truncated objects keep
@@ -107,8 +107,8 @@ Two of these exist, both read from the environment exactly once:
 
 | variable | what it turns on |
 | --- | --- |
-| `HYPRDRIVE_PROFILE` | `Prof::` — keystroke-to-paint timing for the search path |
-| `HYPRDRIVE_MEMBERSHIP_SHADOW` | `Membership::` — recomputes the cached half of the overview membership gate on every call and logs any disagreement to `~/.local/state/hyprdrive/membership-shadow.log`. This is how you re-prove the bump set after adding a mutator. |
+| `HYPRMOSAIC_PROFILE` | `Prof::` — keystroke-to-paint timing for the search path |
+| `HYPRMOSAIC_MEMBERSHIP_SHADOW` | `Membership::` — recomputes the cached half of the overview membership gate on every call and logs any disagreement to `~/.local/state/hyprmosaic/membership-shadow.log`. This is how you re-prove the bump set after adding a mutator. |
 
 Both are consulted from **inside the render pass**, so "off" has to mean a
 predictable branch and not a cheaper function: the flag is checked at the CALL
@@ -121,8 +121,8 @@ Anything new that instruments a hot path follows the same shape.
 ## Configuration keys
 
 `docs/CONFIG.md` is generated. Add the key to `Config.cpp` — one `addKey(...)`
-line with `KEY("tail")`, never a spelled-out `plugin:hyprdrive:` literal, because
-the registration body is run **twice**: once under `plugin:hyprdrive:` and once
+line with `KEY("tail")`, never a spelled-out `plugin:hyprmosaic:` literal, because
+the registration body is run **twice**: once under `plugin:hyprmosaic:` and once
 under the deprecated `plugin:scrolloverview:` prefix. Registering the alias from
 the same expression is the point; a hand-copied twin drifts, and a default that
 drifts between the two names is a compat layer that lies. Then:
@@ -146,7 +146,7 @@ six of them. Do not reintroduce one.
 
 ## Config fragments and the raw-snippet block
 
-`~/.config/hypr/hyprdrive/*.lua` is the surface the settings app writes through.
+`~/.config/hypr/hyprmosaic/*.lua` is the surface the settings app writes through.
 Every fragment is split by two marker lines:
 
 ```
@@ -176,7 +176,7 @@ fragment without the markers is not a fragment; `fragment.py check` says so.
 
 ## The compat aliases expire
 
-Phase 9 renamed every user-facing surface from `scrolloverview` to `hyprdrive`
+Phase 9 renamed every user-facing surface from `scrolloverview` to `hyprmosaic`
 and kept the old names working **for one release**. `Compat.hpp` carries the list; read it rather than
 this paragraph, because the old name is deliberately spelled in several places
 outside it — `OVERVIEW_SUBMAP_LEGACY` in `OverviewInternal.hpp`, the

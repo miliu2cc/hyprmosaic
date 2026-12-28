@@ -119,8 +119,8 @@ SP<Render::ITexture> text(const std::string& str, const CHyprColor& color, int f
 
 // ONE UI GLYPH -- a Font Awesome codepoint the plugin names (""), or an
 // Omarchy menu entry's icon. Drawn from the icon font (Fonts::iconFamily for
-// plugin:hyprdrive:glyph_font; `family` first when the caller names one that
-// is installed) when it covers the codepoint, else hyprdrive's own SVG of it
+// plugin:hyprmosaic:glyph_font; `family` first when the caller names one that
+// is installed) when it covers the codepoint, else hyprmosaic's own SVG of it
 // (Glyphs::svg) at px x px in `color`, else nothing -- nullptr, which every
 // caller already treats as "no glyph". A string with no PUA codepoint (an
 // emoji) is plain text(). Never a tofu box, and never the "fl" ligature some

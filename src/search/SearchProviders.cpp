@@ -52,7 +52,7 @@ namespace SearchProviders {
         using SPClock = std::chrono::steady_clock;
         SPClock::time_point w_genStart;
         bool spTrace() {
-            static const bool ON = std::getenv("HYPRDRIVE_PROFILE") != nullptr || std::getenv("SCROLLOVERVIEW_PROFILE") != nullptr;
+            static const bool ON = std::getenv("HYPRMOSAIC_PROFILE") != nullptr || std::getenv("SCROLLOVERVIEW_PROFILE") != nullptr;
             return ON;
         }
         double sinceGen() {
@@ -630,7 +630,7 @@ namespace SearchProviders {
                         R.stale = false; // nothing will answer; do not leave rows "pending" forever
                 }
                 if (g_busFailures.fetch_add(1) == 0)
-                    std::fprintf(stderr, "[hyprdrive] search providers: no session bus (sd_bus_open_user failed); GNOME search providers are off\n");
+                    std::fprintf(stderr, "[hyprmosaic] search providers: no session bus (sd_bus_open_user failed); GNOME search providers are off\n");
                 g_busFailedAt = steadyNs();
                 g_running     = false;
                 return; // ensureWorker() joins this thread before it starts another
@@ -677,7 +677,7 @@ namespace SearchProviders {
                         for (auto& R : g_results)
                             R.stale = false;
                     }
-                    std::fprintf(stderr, "[hyprdrive] search providers: lost the session bus (%s); reconnecting on a later search\n", std::strerror(-r));
+                    std::fprintf(stderr, "[hyprmosaic] search providers: lost the session bus (%s); reconnecting on a later search\n", std::strerror(-r));
                     g_busFailedAt = steadyNs();
                     break;
                 }

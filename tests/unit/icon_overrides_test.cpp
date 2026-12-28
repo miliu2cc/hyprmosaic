@@ -17,9 +17,9 @@ using Hyprdrive::IconOverrides::parse;
 
 int main() {
     {
-        const auto M = parse("org.gnome.Nautilus\t/home/u/.local/share/hyprdrive/icons/files-3f9a.svg\nomamail\tmail-client\n");
+        const auto M = parse("org.gnome.Nautilus\t/home/u/.local/share/hyprmosaic/icons/files-3f9a.svg\nomamail\tmail-client\n");
         CHECK(M.size() == 2);
-        CHECK(M.at("org.gnome.Nautilus") == "/home/u/.local/share/hyprdrive/icons/files-3f9a.svg");
+        CHECK(M.at("org.gnome.Nautilus") == "/home/u/.local/share/hyprmosaic/icons/files-3f9a.svg");
         CHECK(M.at("omamail") == "mail-client");
     }
     {

@@ -6,7 +6,7 @@
 //     FullscreenDesktop play them. Invariants after every step:
 //       - no window floats where the enforcer is on without the user's
 //         intent, a rule, the tag, or a Leave (or the budget's logged give-up);
-//       - the fullscreen app never shares its desktop;
+//       - independent windows go beside the owner, its dialogs stay above it;
 //     and once everything opened has closed: the desktops are the ones it
 //     started with, and the view -- unless the user moved it -- is back on
 //     the fullscreen app.
@@ -43,21 +43,26 @@ static SWindowFacts factsOf(unsigned m) {
 static void rulings() {
     for (unsigned m = 0; m < 512; ++m)
         for (int i = 0; i < 3; ++i)
-            for (unsigned p = 0; p < 16; ++p)
+            for (unsigned p = 0; p < 32; ++p)
                 for (int pr = 0; pr < 2; ++pr) {
                     const SWindowFacts W  = factsOf(m);
                     const EIntent      IN = EIntent(i);
-                    const SPlaceFacts  P{.enforce = !!(p & 1), .fullscreenApp = !!(p & 2), .sameApp = !!(p & 4), .stay = !!(p & 8)};
+                    const SPlaceFacts  P{.enforce = !!(p & 1), .fullscreenApp = !!(p & 2), .sameApp = !!(p & 4), .stay = !!(p & 8), .ownerIsParent = !!(p & 16)};
                     const SOutcome     O = decide(W, IN, P, pr);
                     // Not placeable: never touched.
                     if (!W.placeable)
                         CHECK(O.kind == EOutcome::Leave);
-                    // The over-fullscreen tag: over a fullscreen app it floats in place, whatever the option.
-                    if (W.placeable && P.fullscreenApp && W.overFullscreen)
+                    // A parented file chooser may belong to a different process.
+                    // A parentless modal is considered the owner's only by app id.
+                    const bool OWN_DIALOG = (W.child && P.ownerIsParent) || (!W.child && W.modal && P.sameApp);
+                    if (W.placeable && P.fullscreenApp && (W.overFullscreen || OWN_DIALOG)) {
                         CHECK(O.kind == EOutcome::Float && O.why == EWhy::OverFullscreen);
-                    if (W.placeable && P.fullscreenApp && W.overFullscreen)
+                        CHECK(!retile(W, IN, P));
                         continue;
-                    // Beside over a fullscreen app, whatever the option, floats and dialogs included...
+                    }
+                    if (W.placeable && W.floating && !W.passing && !W.tagged && !W.ruleFloat && IN == EIntent::None)
+                        CHECK(retile(W, IN, P) == P.enforce);
+                    // Independent documents (even from the same process) go beside it.
                     if (W.placeable && P.fullscreenApp && !P.stay && !(W.passing && P.sameApp))
                         CHECK(O.kind == EOutcome::Beside && O.prompted == !!pr);
                     // ...never under fullscreen_desktop = stay, never without a fullscreen app.
@@ -82,7 +87,7 @@ static void rulings() {
                     // Tile: at its own size exactly when it fixes its size.
                     if (O.kind == EOutcome::Tile)
                         CHECK(O.ownSize == W.fixedSize);
-                    // Dialog-ness (a parent, modal) decides nothing.
+                    // Outside the owner exception, use the regular placement rules.
                     const SWindowFacts PLAIN = {.placeable = W.placeable, .passing = W.passing, .floating = W.floating, .ruleFloat = W.ruleFloat,
                                                 .tagged = W.tagged, .fixedSize = W.fixedSize};
                     CHECK(decide(PLAIN, IN, P, pr) == O);
@@ -164,7 +169,7 @@ static void place(SWorld& w, std::mt19937& rng, bool prompted) {
     SWin win{.id = w.nextId++, .desk = w.view, .facts = factsOf(rng())};
     win.facts.placeable = rng() % 8 != 0;
     win.floating        = win.facts.floating || win.facts.ruleFloat || win.facts.tagged;
-    const SPlaceFacts P{.enforce = w.desks[w.view], .fullscreenApp = w.view == w.appDesk, .sameApp = rng() % 2 == 0};
+    const SPlaceFacts P{.enforce = w.desks[w.view], .fullscreenApp = w.view == w.appDesk, .sameApp = rng() % 2 == 0, .ownerIsParent = rng() % 2 == 0};
     SOutcome          O = decide(win.facts, win.intent, P, prompted);
     if (O.kind == EOutcome::Beside) {
         if (w.link && w.desks.contains(w.link->space))
@@ -196,9 +201,8 @@ static void place(SWorld& w, std::mt19937& rng, bool prompted) {
     if (O.kind == EOutcome::Tile)
         win.floating = false;
     win.overApp = win.desk == w.appDesk;
-    // (Only what may stay over it: never placeable, the app's own passing
-    // window, or one tagged to float over it.)
-    CHECK(!win.overApp || O.kind == EOutcome::Leave || (O.kind == EOutcome::Float && O.why == EWhy::OverFullscreen && win.facts.overFullscreen));
+    const bool OWN_DIALOG = (win.facts.child && P.ownerIsParent) || (!win.facts.child && win.facts.modal && P.sameApp);
+    CHECK(!win.overApp || O.kind == EOutcome::Leave || (O.kind == EOutcome::Float && O.why == EWhy::OverFullscreen && (win.facts.overFullscreen || OWN_DIALOG)));
     if (O.kind == EOutcome::Float && O.why == EWhy::OverFullscreen)
         win.floating = true;
     w.wins.push_back(win);
@@ -235,7 +239,7 @@ static void invariants(const SWorld& w) {
     for (const auto& W : w.wins) {
         CHECK(W.desk != w.appDesk || W.overApp); // the app alone on its desktop
         if (W.floating && w.desks.contains(W.desk) && w.desks.at(W.desk) && W.facts.placeable && !W.facts.passing)
-            CHECK(W.intent == EIntent::Float || W.facts.tagged || W.facts.ruleFloat || (W.overApp && W.facts.overFullscreen));
+            CHECK(W.intent == EIntent::Float || W.facts.tagged || W.facts.ruleFloat || (W.overApp && (W.facts.overFullscreen || W.facts.child || W.facts.modal)));
     }
 }
 

@@ -12,7 +12,7 @@ It also TYPES, reading "<id> <command>" lines from the FIFO $HL_VKBD_FIFO
     tap <Name>[+<Name>]  e.g. tap Escape, tap Super+Tab, tap Ctrl+Shift+t
     down <Name> / up <Name>
 Typing through this one long-lived device matters: wtype adds a NEW keyboard
-device per call, and hyprdrive's overview treats that like a fresh keyboard
+device per call, and hyprmosaic's overview treats that like a fresh keyboard
 (the first key of `wtype term` closed the overview, "erm" went to kitty).
 Keymap: us, compiled with libxkbcommon via ctypes (no xkbcli on fedora).
 """

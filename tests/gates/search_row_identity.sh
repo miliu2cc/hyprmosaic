@@ -38,7 +38,7 @@ SN=
 search_start
 
 M=HEADLESS-1
-PREFS=$GOUT/state/hyprdrive/search
+PREFS=$GOUT/state/hyprmosaic/search
 centre() { awk -F'[, x]' '{ printf "%d %d", $1 + $3 / 2, $2 + $4 / 2 }'; }
 hitbox() { echo "$SN" | grep -A99 "^  mon $M " | grep "^    hit $1 " | grep -o 'box [0-9,]*' | cut -c5- | head -1; }
 rowname() { echo "$SN" | sed -n "s/^  row $1 c[0-9] [a-z-]* \"\\(.*\\)\".*/\\1/p" | head -1; }
@@ -50,9 +50,9 @@ now() { srch | sed -n 1p | cut -c19-; }
 up() { [ -n "$(addr_of "$1")" ] && echo 1 || echo 0; }
 # prefs LINE... -- the search preferences file, whole, as the settings write it
 prefs() {
-    local body='hyprdrive-search 1\n' l
+    local body='hyprmosaic-search 1\n' l
     for l in "$@"; do body+="$l\\n"; done
-    SU sh -c "mkdir -p '$GOUT/state/hyprdrive' && printf '$body' > '$PREFS.tmp' && mv '$PREFS.tmp' '$PREFS'"
+    SU sh -c "mkdir -p '$GOUT/state/hyprmosaic' && printf '$body' > '$PREFS.tmp' && mv '$PREFS.tmp' '$PREFS'"
 }
 PIN_A='pin\t1796000000\tgs\tapp:gsalpha\tGsalpha Fixture'
 PIN_L='pin\t1796000001\tgs\tapp:gslaunch\tGslaunch Fixture'

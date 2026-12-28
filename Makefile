@@ -3,9 +3,9 @@ CXX ?= g++
 # The Lua Hyprland itself is linked to (scripts/lua_pc.sh): its headers' constants
 # must match the liblua the compositor runs. Arch has `lua` 5.5 (Hyprland's) AND
 # `lua54` (via libinput); the old "lua5.4 whenever it exists" pick crashed
-# `hyprctl hyprdrive-binds` (dragosol/Hyprdrive#1).
+# `hyprctl hyprmosaic-binds` (dragosol/Hyprdrive#1).
 # THE PREREQUISITES (scripts/prereqs.sh): before anything compiles, whatever the
-# build needs and the system lacks is installed (it asks first; HYPRDRIVE_YES=1
+# build needs and the system lacks is installed (it asks first; HYPRMOSAIC_YES=1
 # does not), and where the distro ships no Hyprland headers of the installed
 # version (Fedora) they are made from Hyprland's source into a private SDK,
 # whose pkgconfig dir comes back here. Not for the goals that compile nothing.
@@ -15,7 +15,7 @@ ifeq ($(.SHELLSTATUS),3)
 $(error This checkout is for another Hyprland version (see above))
 endif
 ifneq ($(.SHELLSTATUS),0)
-$(error Hyprdrive cannot be built until the prerequisites above are installed)
+$(error HyprMosaic cannot be built until the prerequisites above are installed)
 endif
 ifneq ($(HYPRLAND_SDK_PC),)
 export PKG_CONFIG_PATH := $(HYPRLAND_SDK_PC)$(if $(PKG_CONFIG_PATH),:$(PKG_CONFIG_PATH))
@@ -47,7 +47,7 @@ SRCS := $(wildcard src/*/*.cpp src/*/*/*.cpp)
 # checkout of this tree, a .cpp git does not track is not compiled, so a stray
 # file left in a reused checkout cannot end up in the plugin -- make says which
 # it skipped (`git add` one to build it). A tree that is not its own git
-# checkout (a tarball, the export `hyprdrive update` builds in) compiles what
+# checkout (a tarball, the export `hyprmosaic update` builds in) compiles what
 # it holds, as before.
 GIT_TOP := $(shell git rev-parse --show-toplevel 2>/dev/null)
 ifeq ($(GIT_TOP),$(realpath $(CURDIR)))
@@ -74,10 +74,10 @@ CXXFLAGS := -fPIC $(OPT) -g -std=c++2b -Wno-narrowing -I.build $(SRC_INC) -inclu
 # font covers the UI glyphs. Hyprland's pango already loads it; linking it
 # names the dependency instead of leaning on the host's.
 LDLIBS   := $(shell pkg-config --libs libsystemd gio-2.0 gio-unix-2.0 fontconfig xcb xcb-res)
-# The tray icon's helper (ui/tray/hyprdrive-tray.c): plain C on GIO, which the
+# The tray icon's helper (ui/tray/hyprmosaic-tray.c): plain C on GIO, which the
 # plugin links already, so it adds no dependency.
 TRAY_FLAGS := $(shell pkg-config --cflags --libs gio-2.0 gio-unix-2.0)
-# The input-method helper (ui/ime/hyprdrive-ime.c): plain C on libwayland-client,
+# The input-method helper (ui/ime/hyprmosaic-ime.c): plain C on libwayland-client,
 # its two protocols generated from the XML vendored beside it.
 IME_FLAGS   := $(shell pkg-config --cflags --libs wayland-client)
 WL_SCANNER  := $(shell pkg-config --variable=wayland_scanner wayland-scanner 2>/dev/null || command -v wayland-scanner)
@@ -88,9 +88,9 @@ ifeq ($(CXX),g++)
 endif
 
 # The tray icon's helper (see its rule below).
-TRAY := .build/hyprdrive-tray
+TRAY := .build/hyprmosaic-tray
 # The input-method helper (see its rule below).
-IME := .build/hyprdrive-ime
+IME := .build/hyprmosaic-ime
 IME_PROTOS := text-input-unstable-v3 wlr-layer-shell-unstable-v1 xdg-shell # layer-shell names xdg_popup
 
 VERSION_HEADER = .build/PluginVersion.hpp
@@ -105,23 +105,23 @@ VERSION_SCRIPT = scripts/generate-plugin-version.sh
 # the host tests: they cost a second, they need no compositor, and a pure
 # function that is only ever checked by photographing a tile is checked three
 # minutes and one fixture at a time.
-all: hyprdrive.so $(TRAY) $(IME) check
+all: hyprmosaic.so $(TRAY) $(IME) check
 
-hyprdrive.so: $(OBJS)
+hyprmosaic.so: $(OBJS)
 	$(CXX) -shared $(OBJS) -o $@ $(LDLIBS)
 
 # THE TRAY ICON off Omarchy (src/platform/TrayIcon.hpp): a StatusNotifierItem
 # process the plugin starts, so D-Bus never runs on the compositor thread. Its
 # tooltip and About carry the release in manifest.json.
 TRAY_VERSION := $(shell sed -n 's/^ *"version": *"\([0-9A-Za-z.+-]*\)".*/\1/p' manifest.json | head -n 1)
-$(TRAY): ui/tray/hyprdrive-tray.c ui/tray/tray-icon.h manifest.json
+$(TRAY): ui/tray/hyprmosaic-tray.c ui/tray/tray-icon.h manifest.json
 	@mkdir -p .build
-	$(CC) -O2 -g -Wall -Wextra -std=gnu11 -DHYPRDRIVE_RELEASE='"$(TRAY_VERSION)"' -Iui/tray $< -o $@ $(TRAY_FLAGS)
+	$(CC) -O2 -g -Wall -Wextra -std=gnu11 -DHYPRMOSAIC_RELEASE='"$(TRAY_VERSION)"' -Iui/tray $< -o $@ $(TRAY_FLAGS)
 
-# INPUT METHODS in Hyprdrive's own text fields (src/core/Ime.hpp): an invisible
+# INPUT METHODS in HyprMosaic's own text fields (src/core/Ime.hpp): an invisible
 # layer surface with text-input-v3 on it, at the field's caret. The plugin
 # starts it from beside the .so; without it the fields type as they always did.
-$(IME): ui/ime/hyprdrive-ime.c $(addprefix ui/ime/,$(addsuffix .xml,$(IME_PROTOS)))
+$(IME): ui/ime/hyprmosaic-ime.c $(addprefix ui/ime/,$(addsuffix .xml,$(IME_PROTOS)))
 	@mkdir -p .build/ime
 	@for p in $(IME_PROTOS); do \
 	    $(WL_SCANNER) client-header ui/ime/$$p.xml .build/ime/$$p-client-protocol.h && \
@@ -143,7 +143,7 @@ $(VERSION_HEADER): FORCE $(VERSION_SCRIPT)
 
 FORCE:
 
-check: hyprdrive.so $(TRAY) $(IME)
+check: hyprmosaic.so $(TRAY) $(IME)
 	bash scripts/symcheck.sh
 	bash scripts/keycheck.sh
 	bash scripts/gen_keys_table.sh --check
@@ -175,7 +175,7 @@ check: hyprdrive.so $(TRAY) $(IME)
 # Not part of `check`: it adds about 30 s to the host tests' 85 (measured
 # 2026-11-11 on fedora, 8 jobs busy elsewhere), past what every build should
 # pay. Run it after touching a pure function or a worker. Needs no compositor
-# and no hyprdrive.so; g++ without libasan falls back to clang++.
+# and no hyprmosaic.so; g++ without libasan falls back to clang++.
 check-asan:
 	HOST_TEST_SANITIZE=1 bash tests/host_tests.sh
 
@@ -184,24 +184,24 @@ PREFIX ?= $(HOME)/.local
 # gates: the behaviour gates on the headless rig (tests/gates/run.sh; see
 # tests/README.md). NOT part of all/check: they need the rig's user hyprtest via
 # passwordless sudo, mutter and kitty, and take ~6 min. Builds nothing: it tests
-# the hyprdrive.so already here (make first). GATES=name... runs some;
+# the hyprmosaic.so already here (make first). GATES=name... runs some;
 # GATES_ARGS=--control runs each gate's control instead.
 gates:
 	bash tests/gates/run.sh $(GATES_ARGS) $(GATES)
 
-# check, not just hyprdrive.so: `make install` used to skip symcheck entirely,
+# check, not just hyprmosaic.so: `make install` used to skip symcheck entirely,
 # which is how an undefined-symbol .so reached ~/.local/lib and killed every
 # login until the plugin was moved aside (2026-09-15).
 #
 # Native and Omarchy alike (scripts/install-fragments.sh asks
-# scripts/hyprdrive-integration which one this is): the .so and the scratchpad
-# glyph under $(PREFIX)/lib/hyprdrive, the hyprdrive-integration CLI in
+# scripts/hyprmosaic-integration which one this is): the .so and the scratchpad
+# glyph under $(PREFIX)/lib/hyprmosaic, the hyprmosaic-integration CLI in
 # $(PREFIX)/bin, the Lua fragments + loader in ~/.config/hypr, one require line
 # in hyprland.lua, and the settings panel ONLY on Omarchy -- elsewhere the
-# standalone settings app (settings/: $(PREFIX)/bin/hyprdrive-settings, its
-# QML in $(PREFIX)/share/hyprdrive, hdpanel/hdicons in lib). Force a native
-# install on a machine with Omarchy files: HYPRDRIVE_NO_OMARCHY=1 make install.
-install: hyprdrive.so check
+# standalone settings app (settings/: $(PREFIX)/bin/hyprmosaic-settings, its
+# QML in $(PREFIX)/share/hyprmosaic, hdpanel/hdicons in lib). Force a native
+# install on a machine with Omarchy files: HYPRMOSAIC_NO_OMARCHY=1 make install.
+install: hyprmosaic.so check
 	$(MAKE) --no-print-directory install-only PREFIX="$(PREFIX)"
 
 # install-only: the copy step alone, with NO prerequisites -- for installing a
@@ -214,27 +214,27 @@ install: hyprdrive.so check
 # The installed copy carries no debug information (it is most of the file: about
 # 240 MB with it, 9 MB without). Function names stay, so a crash report still
 # names where it died; KEEP_DEBUG=1 make install keeps line numbers for gdb.
-# The build's own hyprdrive.so is left as it is.
+# The build's own hyprmosaic.so is left as it is.
 install-only:
-	@[ -s hyprdrive.so ] || { echo "install-only: no hyprdrive.so -- run make (build + check) first" >&2; exit 1; }
-	install -Dm755 hyprdrive.so $(PREFIX)/lib/hyprdrive/.hyprdrive.so.new
+	@[ -s hyprmosaic.so ] || { echo "install-only: no hyprmosaic.so -- run make (build + check) first" >&2; exit 1; }
+	install -Dm755 hyprmosaic.so $(PREFIX)/lib/hyprmosaic/.hyprmosaic.so.new
 ifeq ($(KEEP_DEBUG),)
-	strip --strip-debug $(PREFIX)/lib/hyprdrive/.hyprdrive.so.new
+	strip --strip-debug $(PREFIX)/lib/hyprmosaic/.hyprmosaic.so.new
 endif
-	mv -f $(PREFIX)/lib/hyprdrive/.hyprdrive.so.new $(PREFIX)/lib/hyprdrive/hyprdrive.so
-	install -Dm644 assets/scratchpad-symbolic.svg $(PREFIX)/lib/hyprdrive/scratchpad-symbolic.svg
-	install -Dm755 ui/bin/agent-run $(PREFIX)/lib/hyprdrive/agent-run
+	mv -f $(PREFIX)/lib/hyprmosaic/.hyprmosaic.so.new $(PREFIX)/lib/hyprmosaic/hyprmosaic.so
+	install -Dm644 assets/scratchpad-symbolic.svg $(PREFIX)/lib/hyprmosaic/scratchpad-symbolic.svg
+	install -Dm755 ui/bin/agent-run $(PREFIX)/lib/hyprmosaic/agent-run
 	# The layout cycle beside the .so too: the overview's desktop menu (Layout)
 	# runs it from there, as search runs agent-run. Off Omarchy the fragments
-	# step below replaces it with its link to $(PREFIX)/bin/hyprdrive-layout-cycle.
-	install -Dm755 ui/bin/hd-layout-cycle $(PREFIX)/lib/hyprdrive/hd-layout-cycle
+	# step below replaces it with its link to $(PREFIX)/bin/hyprmosaic-layout-cycle.
+	install -Dm755 ui/bin/hd-layout-cycle $(PREFIX)/lib/hyprmosaic/hd-layout-cycle
 	PREFIX="$(PREFIX)" bash scripts/install-fragments.sh
 
 uninstall:
 	PREFIX="$(PREFIX)" bash scripts/uninstall.sh
 
 clean:
-	rm -rf .build hyprdrive.so
+	rm -rf .build hyprmosaic.so
 
 # 1.9.50 moved the sources into src/, and a .build/ left by an older release holds
 # .d files that name ./AppInfo.cpp and the rest. Reading them stopped every update

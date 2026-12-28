@@ -1,6 +1,6 @@
 #pragma once
 
-// The search's half of the overview's arrow, Tab and Return keys: what they do
+// The search's half of the overview's arrow and Return keys: what they do
 // while the keyboard is in the results or the search field. The overview keeps
 // its guards (modifiers, Super+W, one press per overview), the tile and desktop
 // zones, and every effect on itself -- damage(), the tile hover, close() -- and
@@ -34,12 +34,6 @@ namespace Search {
     // Tile, Desktop): into the results, on the first drawn hit or else row 0.
     // False: not entered, moveSelection("down") takes it.
     bool downIntoResults(CSession& S, MONITORID monitor);
-
-    // Tab onto the results, if there are any: Result zone, explicit, Browsing,
-    // the selection kept when it is still a row (else 0). `rowsFirst` is the
-    // Desktop branch's order (the rows are asked before the pane test); without
-    // it the pane test comes first and the rows only when it holds.
-    bool tabIntoResults(CSession& S, bool rowsFirst);
 
     // tabAcrossMonitors' search stop: the results when the pane has rows, else
     // the bare search field.

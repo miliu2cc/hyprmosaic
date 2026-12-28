@@ -14,6 +14,7 @@
 #include "Dock.hpp"
 #include "DockStacks.hpp"
 #include "OverviewRender.hpp"
+#include "Window.hpp"
 #include "FlightController.hpp"
 
 #include <hyprland/src/managers/SeatManager.hpp>
@@ -85,29 +86,30 @@ namespace Hyprdrive::Mosaic {
     // algorithm behind a desktop private, so "is this window on a mosaic
     // desktop" is answered from here instead.
     std::vector<CMosaicAlgorithm*> g_instances;
+    bool g_stopping = false;
 
         // remembered sizes (MosaicSizes.cpp)
         std::unordered_map<std::string, Vector2D> g_sizes;
         bool                                      g_sizesLoaded = false;
         std::vector<SKept> g_windowSizes;
 
-    // TRACE, for the next odd recording: `touch $XDG_RUNTIME_DIR/hyprdrive-mosaic.on`
+    // TRACE, for the next odd recording: `touch $XDG_RUNTIME_DIR/hyprmosaic-mosaic.on`
     // and every resize step and arrangement decision lands in
-    // $XDG_RUNTIME_DIR/hyprdrive-mosaic.log (DebugPaths.hpp).
+    // $XDG_RUNTIME_DIR/hyprmosaic-mosaic.log (DebugPaths.hpp).
     bool traceOn() {
         static bool                                  on      = false;
         static std::chrono::steady_clock::time_point checked = {};
         const auto                                   NOW     = std::chrono::steady_clock::now();
         if (NOW - checked > std::chrono::seconds(1)) {
             checked = NOW;
-            on      = Hyprdrive::DebugPaths::flagOn("hyprdrive-mosaic.on");
+            on      = Hyprdrive::DebugPaths::flagOn("hyprmosaic-mosaic.on");
         }
         return on;
     }
     void trace(const std::string& line) {
         if (!traceOn())
             return;
-        if (FILE* const F = Hyprdrive::DebugPaths::openLog("hyprdrive-mosaic.log")) {
+        if (FILE* const F = Hyprdrive::DebugPaths::openLog("hyprmosaic-mosaic.log")) {
             std::fprintf(F, "%lld %s\n",
                          static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count() % 100000000),
                          line.c_str());
@@ -119,10 +121,10 @@ namespace Hyprdrive::Mosaic {
     // that no longer fits tiles, as before. On: it spills onto a canvas the view
     // pans across -- a strip (horizontal) or a grid (all directions).
     bool canvasOn() {
-        return Hyprdrive::Config::getValue<bool>("plugin:hyprdrive:mosaic:infinite_canvas");
+        return Hyprdrive::Config::getValue<bool>("plugin:hyprmosaic:mosaic:infinite_canvas");
     }
     bool canvasAllDirections() {
-        return Hyprdrive::Config::getValue<std::string>("plugin:hyprdrive:mosaic:canvas_directions") == "all";
+        return Hyprdrive::Config::getValue<std::string>("plugin:hyprmosaic:mosaic:canvas_directions") == "all";
     }
     // THE PAN'S MOTION (user, 2026-10-26: "when I focus on a window it pans it
     // into view smoothly with a serpantinum curve, adjustable in the animation
@@ -137,14 +139,14 @@ namespace Hyprdrive::Mosaic {
         // Hot reads (Config.hpp): every canvas tick.
         if (!Hyprdrive::Config::g_pluginKeysRegistered)
             return 0.0;
-        static auto& VAL = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:animation:canvas_pan_ms");
+        static auto& VAL = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:animation:canvas_pan_ms");
         const double MS  = sc<double>(*VAL);
         return std::max(0.0, MS);
     }
     float canvasEase(double t) {
         if (!Hyprdrive::Config::g_pluginKeysRegistered)
             return Hyprdrive::Motion::easeNamed(std::string{}, Hyprdrive::Motion::ERole::DECEL, sc<float>(t));
-        static auto& VAL = Hyprdrive::Config::valueRef<std::string>("plugin:hyprdrive:animation:canvas_curve");
+        static auto& VAL = Hyprdrive::Config::valueRef<std::string>("plugin:hyprmosaic:animation:canvas_curve");
         return Hyprdrive::Motion::easeNamed(*VAL, Hyprdrive::Motion::ERole::DECEL, sc<float>(t));
     }
     // A swipe or a Super-pan is moving the view: focus landing on a window
@@ -169,7 +171,7 @@ namespace Hyprdrive::Mosaic {
     // push through, especially going down"), half again at the bottom, where
     // the dock is.
     double pushPressure(int axis, double sign) {
-        const double PX = sc<double>(Hyprdrive::Config::getValue<Hyprlang::INT>("plugin:hyprdrive:mosaic:edge_push_resistance"));
+        const double PX = sc<double>(Hyprdrive::Config::getValue<Hyprlang::INT>("plugin:hyprmosaic:mosaic:edge_push_resistance"));
         return std::max(0.0, PX) * (axis == 1 && sign > 0 ? 1.5 : 1.0);
     }
     // ON THE DOCK (user, 2026-11-09: "being mouseovered on dock, dock context
@@ -212,7 +214,7 @@ namespace Hyprdrive::Mosaic {
     // came to show the dock, and nothing under it takes the focus.
     bool pointerInDockBand(const Vector2D& p) {
         const auto MON = State::monitorState()->query().vec(p).run();
-        if (!MON || !Hyprdrive::Config::getValue<bool>("plugin:hyprdrive:dock:autohide"))
+        if (!MON || !Hyprdrive::Config::getValue<bool>("plugin:hyprmosaic:dock:autohide"))
             return false;
         const auto L = Hyprdrive::Dock::layout(MON);
         if (L.pill.width < 1 || L.pill.height < 1)
@@ -234,7 +236,8 @@ namespace Hyprdrive::Mosaic {
             return;
         const double CX     = (P.x + S.x / 2.0 - monitor->m_position.x) * SCALE;
         const double BOTTOM = (P.y + S.y - monitor->m_position.y - 14.0) * SCALE;
-        OverviewRender::labelPill(monitor, w->metadata().title().empty() ? w->metadata().appID() : w->metadata().title(), CX, BOTTOM, alpha, SCALE);
+        const auto title = OverviewWindow::previewTitle(w);
+        OverviewRender::labelPill(monitor, title.empty() ? w->metadata().appID() : title, CX, BOTTOM, alpha, SCALE);
     }
 
         // corner grab, Super gesture, canvas clock (MosaicGestures.cpp)
@@ -267,13 +270,18 @@ namespace Hyprdrive::Mosaic {
     }
 
     void shutdown() {
+        // Hyprland removes targets one at a time during removeAlgo(). Each
+        // removal normally repacks the survivors and may arm another timer.
+        g_stopping = true;
         stackShutdown();
         if (g_slideTimer)
             wl_event_source_remove(g_slideTimer);
         g_slideTimer = nullptr;
         // Nothing left drawn off its box, no clock left to fire into unmapped code.
-        for (auto* A : g_instances)
+        for (auto* A : g_instances) {
             A->endZoomNow();
+            clearMiniatures(A);
+        }
         g_superCanvas    = nullptr;
         g_super          = ESuper::IDLE;
         g_labelFades.clear();
@@ -311,7 +319,7 @@ namespace Hyprdrive::Mosaic {
     // to switch focus between windows in mosaic"). Hyprland's own movefocus
     // looks for a window whose edge lines up with the focused one's across the
     // gap -- what dwindle and scrolling always have, and a mosaic's centred,
-    // bunched cluster mostly does not. hl.plugin.hyprdrive.focus("l"|"r"|"u"|"d"),
+    // bunched cluster mostly does not. hl.plugin.hyprmosaic.focus("l"|"r"|"u"|"d"),
     // bound to Super+arrows while Mosaic is on (the panel's fragment): on a
     // mosaic desktop, the window whose centre lies that way, nearest along the
     // direction and closest across it; anywhere else -- or with nothing that
@@ -334,13 +342,15 @@ namespace Hyprdrive::Mosaic {
             !std::ranges::any_of(g_instances, [&](const CMosaicAlgorithm* a) { return a->holds(from) && (a->arrangedAsMosaic() || a->arrangedAsCanvas()); }))
             return nullptr;
         const Vector2D D  = dir == Math::DIRECTION_RIGHT ? Vector2D{1, 0} : dir == Math::DIRECTION_LEFT ? Vector2D{-1, 0} : dir == Math::DIRECTION_UP ? Vector2D{0, -1} : Vector2D{0, 1};
-        const auto     C0 = from->middle();
+        const auto     ORIGIN = miniatureBox(from);
+        const auto     C0 = ORIGIN ? ORIGIN->middle() : from->middle();
         PHLWINDOW      best;
         double         bestScore = 1e18;
         for (const auto& W : Desktop::windowState()->windows()) {
             if (!W || W == from || !W->mapped() || W->isHidden() || W->m_workspace != from->m_workspace || !onMosaic(W))
                 continue;
-            const auto   V     = W->middle() - C0;
+            const auto   MINI  = miniatureBox(W);
+            const auto   V     = (MINI ? MINI->middle() : W->middle()) - C0;
             const double ALONG = V.x * D.x + V.y * D.y;
             if (ALONG <= 1.0)
                 continue;
@@ -366,7 +376,7 @@ namespace Hyprdrive::Mosaic {
 
     // SWAP BY DIRECTION (user, 2026-10-16: "I also need windows to be switchable
     // with keyboard commands like in pure dwindle, while in mosaic").
-    // hl.plugin.hyprdrive.swap("l"|"r"|"u"|"d"), bound to Super+Shift+arrows
+    // hl.plugin.hyprmosaic.swap("l"|"r"|"u"|"d"), bound to Super+Shift+arrows
     // with the focus binds: Hyprland's swapwindow looks for the window across a
     // shared edge, as movefocus does, and finds none in a bunched cluster. On a
     // mosaic desktop the focused window trades places with the window focus
@@ -527,7 +537,7 @@ namespace Hyprdrive::Mosaic {
     }
 
     // THE GAP BETWEEN UNLOAD AND LOAD (FullscreenCarry.hpp, SHandover).
-    constexpr const char* HANDOVER_ENV = "HYPRDRIVE_FS_CARRY";
+    constexpr const char* HANDOVER_ENV = "HYPRMOSAIC_FS_CARRY";
 
     static long long steadyMs() {
         return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -598,6 +608,7 @@ namespace Hyprdrive::Mosaic {
     }
 
     void registerLayout(HANDLE handle) {
+        g_stopping = false;
         // Before the algo exists: windows re-arrive inside addTiledAlgo.
         loadKept();
         // A desktop going back to mosaic leaves dwindle through
@@ -630,6 +641,10 @@ namespace Hyprdrive::Mosaic {
             restoreGap(*GAP);
         Hyprdrive::Config::registerDispatcher("focus", onFocusDispatcher);
         Hyprdrive::Config::registerDispatcher("swap", onSwapDispatcher);
+        Hyprdrive::Config::registerDispatcher("restore_miniature", [](std::string) {
+            restoreRecentMiniature();
+            return SDispatchResult{};
+        });
         stackInit();
         g_desktopShownHook = Event::bus()->m_events.workspace.active.listen([](PHLWORKSPACE ws) { zoomFollowsDesktop(ws); });
         g_floatingHook = Event::bus()->m_events.window.floating.listen([](PHLWINDOW w) { onFloating(w); });
@@ -709,7 +724,7 @@ namespace Hyprdrive::Mosaic {
                     }
                 }
             }
-            Log::logger->log(Log::WARN, Log::logFnName(), "[hyprdrive] unload: a mosaic layout outlives the unload on {}; {}",
+            Log::logger->log(Log::WARN, Log::logFnName(), "[hyprmosaic] unload: a mosaic layout outlives the unload on {}; {}",
                              WHERE, swapped ? "swapped to Hyprland's fallback before dlclose" : "its listeners are dropped");
         }
         if (CARRY)

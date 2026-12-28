@@ -10,7 +10,7 @@
 // video, glycin for images, evince for PDFs...) are run on a worker thread of
 // this module -- never on the compositor, and never on the stack reader, whose
 // folder listings must not wait behind a slow video -- into
-// ~/.cache/hyprdrive/thumbnails.
+// ~/.cache/hyprmosaic/thumbnails.
 
 #include <cstdint>
 #include <functional>

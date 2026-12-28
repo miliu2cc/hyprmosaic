@@ -94,7 +94,7 @@ namespace Hyprdrive::XGeometry {
     // PLUGIN_INIT; Hyprland unhooks at unload.
     void installStateRequestFix();
 
-    // `hyprdrive:debug xgeom`: what check() would see right now, without
+    // `hyprmosaic:debug xgeom`: what check() would see right now, without
     // acting -- which condition lets it through or stops it.
     std::string status();
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# overview_gesture_size -- a swipe-opened overview draws its tiles at the size a key-opened one does, with Hyprdrive motion off and on.
+# overview_gesture_size -- a swipe-opened overview draws its tiles at the size a key-opened one does, with HyprMosaic motion off and on.
 # Protects: the fix for #10 ("if I turn off the animation ... the size can get
-# very smaller even if I move it barely", 3-finger swipe up, Hyprdrive motion
+# very smaller even if I move it barely", 3-finger swipe up, HyprMosaic motion
 # off). The strip draws every window of a desktop as a mini, and the tile pass
 # a tile: for the length of that draw the window's size is the mini's / the
 # tile's (Window.cpp renderOverviewWindow). A box query for the window from
@@ -13,7 +13,7 @@
 # instead of 880). GridSolve.hpp: the grid takes the sizes the frame observed
 # before it drew, never a size a draw has imposed.
 # The query on the reporter's machine is one the rig does not make, so this
-# gate makes it: `hyprdrive:debug probe_draw self` asks for the drawn window's
+# gate makes it: `hyprmosaic:debug probe_draw self` asks for the drawn window's
 # own box from inside every draw, strip minis included (docs/DEBUG.md).
 # Rig: 1920x1080 at scale 1.5 with a 26 px top bar, gaps 5/10, border 2 (the
 # reporter's Omarchy), the horizontal overview at 0.82, the 3-finger
@@ -46,7 +46,7 @@ sample() {
         end=$(( $(date +%s%3N) + '"$ms"' ))
         while [ $(date +%s%3N) -lt $end ]; do t=$(date +%s%3N)
             for c in '"$*"'; do for k in drawn tile; do
-                echo "$t $(hyprctl dispatch "hl.plugin.hyprdrive.debug(\"$k $c\")" 2>&1 | grep -o "$k $c [0-9 -]*")"
+                echo "$t $(hyprctl dispatch "hl.plugin.hyprmosaic.debug(\"$k $c\")" 2>&1 | grep -o "$k $c [0-9 -]*")"
             done; done
         done' > "$file"
 }
@@ -70,7 +70,7 @@ setup() {
 declare -A REF
 ref() {
     local tag=$1 anim=$2; shift 2
-    cfg "{plugin={hyprdrive={anim_scale=$anim}}}"
+    cfg "{plugin={hyprmosaic={anim_scale=$anim}}}"
     dbg probe_draw off >/dev/null
     $R overview >/dev/null; sleep 1.5
     sample 300 "$GOUT/$tag.ref" "$@"
@@ -129,11 +129,11 @@ run_case() {
 rig_start
 # The synthetic gesture is the native tree's (docs/DEBUG.md `gesture`); a
 # build without it (the Omarchy flavour) cannot be driven here.
-dbg "gesture wait 1" | grep -q "expected:" && skip "this build has no synthetic gesture (hyprdrive:debug gesture)"
+dbg "gesture wait 1" | grep -q "expected:" && skip "this build has no synthetic gesture (hyprmosaic:debug gesture)"
 setup 1.5
 cfg '{general={gaps_in=5,gaps_out=10,border_size=2,layout="dwindle"}}'
-cfg '{plugin={hyprdrive={scale=0.82,layout="horizontal",workspace_gap=40}}}'
-ev 'hl.plugin.hyprdrive.gesture({ fingers = 3, direction = "up" })'
+cfg '{plugin={hyprmosaic={scale=0.82,layout="horizontal",workspace_gap=40}}}'
+ev 'hl.plugin.hyprmosaic.gesture({ fingers = 3, direction = "up" })'
 sleep 0.5
 go 1; kw a1
 sleep 1

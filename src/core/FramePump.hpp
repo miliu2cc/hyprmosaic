@@ -12,7 +12,7 @@
 // FramePump.cpp (`SOURCES`): a reason name, a pure-as-possible predicate, and
 // the slot in Dock::needsFramesReason's chain it is asked at. Nothing else:
 // the dock asks the table at those slots, from its two call sites, and the
-// name is what `hyprdrive:debug frames` prints.
+// name is what `hyprmosaic:debug frames` prints.
 
 #include <hyprland/src/SharedDefs.hpp>
 #include <hyprland/src/desktop/DesktopTypes.hpp>
@@ -45,7 +45,7 @@ namespace Hyprdrive::FramePump {
     };
 
     struct SSource {
-        const char* name;                          // what `hyprdrive:debug frames` prints
+        const char* name;                          // what `hyprmosaic:debug frames` prints
         bool (*active)(const PHLMONITOR& monitor); // never null; monitor is never null
         ESlot       slot;
     };

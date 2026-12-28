@@ -2,6 +2,7 @@
 
 #include "OverviewMenuModel.hpp"
 #include "SearchRowRefModel.hpp"
+#include "SearchJump.hpp"
 #include <optional>
 
 #define WLR_USE_UNSTABLE
@@ -131,7 +132,7 @@ struct COverviewFrostCache {
     bool     cardWallpaperDirty  = true;
     bool     overviewStateValid  = false;
     float    lastOverviewScale   = 1.F;
-    int      lastBackdropWallpaperMode = -1; // wallpaper mode * 8 + plugin:hyprdrive:backdrop
+    int      lastBackdropWallpaperMode = -1; // wallpaper mode * 8 + plugin:hyprmosaic:backdrop
     Time::steady_tp lastBackdropBuild{};     // LIVE's 30-a-second cap
     uint64_t        lastBackdropSeq = 0;     // the wallpaper commits LIVE last saw (g_wallpaperSeq)
     Vector2D lastOverviewViewOffset    = Vector2D{};
@@ -268,7 +269,8 @@ class COverview : public IOverview {
     PHLWINDOW                             tileMenuWindow() const;
     // Each frame: a tile's menu whose window went (closed by its app) closes.
     void                                  holdTileMenu();
-    void superChanged();
+    void superChanged(bool held);
+    bool jumpToSearchWindow(const IKeyboard::SKeyEvent& event);
     struct SDeskDrag {
         bool                                   pressed = false, live = false;
         PHLWORKSPACEREF                        ws;
@@ -291,7 +293,7 @@ class COverview : public IOverview {
     bool                                  stripSettle    = false; // ...even with the order unchanged (dropped home)
     int                                   stripCellEdges = -1;    // renderStripCell: -1 from its index, else bit0 left, bit1 right
     // The recorded frame cadence for an output, kept across closes, for
-    // `hyprdrive:debug frames`. See the note in Overview.cpp.
+    // `hyprmosaic:debug frames`. See the note in Overview.cpp.
     static std::string frameCadence(MONITORID monitor);
 
     // THE search session, shared with every other overview (the registry owns
@@ -301,6 +303,7 @@ class COverview : public IOverview {
     // This monitor's slot in the per-monitor search session state (SearchSession.hpp).
     MONITORID      searchMonitorId() const;
     SSearchLayout& searchLayoutHere() const;
+    bool           cancelSpatialDrag();
 
     // A config reload rebuilt Hyprland's config from disk, which wipes the
     // overrides this overview installed while open (workspace animations off,
@@ -346,8 +349,7 @@ class COverview : public IOverview {
     // close without a selection
     void         close() override;
     void         selectHoveredWorkspace() override;
-    // Multi-monitor Tab: search -> each monitor's grid (left to right) -> search.
-    // False with a single overview (the one-monitor cycle applies).
+    // Explicit overview("tab") dispatcher for multi-monitor navigation.
     bool tabAcrossMonitors();
     void         performPrimaryClickAction() override;
     bool         moveSelection(const std::string& direction) override;
@@ -356,6 +358,16 @@ class COverview : public IOverview {
 
   private:
     void   ensureTrailingWorkspace();
+    void   updateSpatialScene(const PHLMONITOR& monitor);
+    void   setSpatialDragging(bool active);
+    void   drawSpatialTargets(const PHLMONITOR& monitor);
+    void   drawSpatialNumber(const PHLMONITOR& monitor, const PHLWORKSPACE& workspace, const CBox& card, float alpha) const;
+    void   drawSpatialBackdropWindows(const PHLMONITOR& monitor, const Time::steady_tp& now);
+    CBox   spatialCard(size_t index) const;
+    CBox   spatialGap(size_t before) const;
+    size_t spatialInsertAt(const Vector2D& point) const;
+    PHLWORKSPACE insertSpatialDesktop(size_t before);
+    bool   dismissSpatialSearch(const Vector2D& point);
     void   ensureNoWorkspaceGaps();
     void   rebuildWorkspaceImages();
     void   seedRememberedSelections();
@@ -564,7 +576,7 @@ class COverview : public IOverview {
     // Whether the idle pulse owes a REPAINT rather than just frame callbacks.
     bool   needsIdleRepaint() const;
     // One line of "what on this overview is still asking for frames", for
-    // `hyprdrive:debug frames`. Reads state only (2026-09-15).
+    // `hyprmosaic:debug frames`. Reads state only (2026-09-15).
     std::string frameDebugLine() const override;
 
     // ADAPTIVE PREVIEW PULSE. One entry per window whose tile this overview has
@@ -803,6 +815,17 @@ class COverview : public IOverview {
     };
     std::unordered_map<const Desktop::View::CWindow*, SLastTile> lastTileBoxes;
 
+    struct SSearchPreview {
+        PHLWINDOWREF window;
+        CBox         box;
+        Vector2D     slot;
+        char         letter = 0;
+    };
+    std::vector<SSearchPreview>       searchPreviews;
+    Hyprdrive::SearchJump::CBindings searchJumps;
+    bool                              searchJumpHeld = false;
+    void                              renderSearchHints(PHLMONITOR monitor, float fade);
+
     bool                             stripUiContains(const Vector2D& point) const;
     bool                             pointerOnChrome(const CBox& box) const;
     // The label above a hovered, non-empty desktop's strip cell.
@@ -873,7 +896,7 @@ class COverview : public IOverview {
         onKeyboardKey(event, info);
     }
     std::string                      stripCleanupReport() const;
-    // `hyprdrive:debug search`: what this overview's last search frame published.
+    // `hyprmosaic:debug search`: what this overview's last search frame published.
     std::string                      searchReport() const;
   private:
     void                             renderClosingTiles(PHLMONITOR monitor, size_t cardIdx, const Time::steady_tp& now);
@@ -1024,6 +1047,15 @@ class COverview : public IOverview {
     PHLWORKSPACE                     startedOn;
 
     PHLANIMVAR<float>                scale;
+    PHLANIMVAR<float>                spatialZoom;
+    PHLANIMVAR<float>                previewHeight;
+    double                           spatialScroll = 0;
+    Time::steady_tp                  spatialScrolledAt{};
+    bool                             swallowDragRelease = false;
+    bool                             spatialFilterActive = false;
+    PHLWINDOWREF                     beforeSearch;
+    PHLWINDOWREF                     spatialSelection;
+    CBox                             selectionOrigin;
     PHLANIMVAR<Vector2D>             viewOffset;
     PHLANIMVAR<float>                workspaceInsertProgress;
     PHLANIMVAR<float>                workspaceInsertFadeProgress;
@@ -1169,10 +1201,6 @@ bool overviewToggleSushiForSelection(Search::CSession& S);
 // SPACE while the overview search is up: true if consumed as Quick Look,
 // false if the key should type a space into the query.
 bool overviewHandleSearchSpace(Search::CSession& S);
-// Double-tap Shift: launch a new instance of the selected app even if one
-// is already open. True if the tap was consumed as that launch.
-bool overviewHandleShiftTap(Search::CSession& S);
-bool overviewHandleCtrlTap(Search::CSession& S);
 // ESC / BACKSPACE / Left in a submenu with nothing typed: up one level, the
 // keyboard left in the results. False when there is no submenu to leave.
 bool overviewMenuBack(Search::CSession& S);

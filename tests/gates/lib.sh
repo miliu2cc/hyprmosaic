@@ -9,7 +9,7 @@
 # Exit status: 0 PASS, 1 FAIL, 77 SKIP, 78 KNOWN-FAIL (only known failures).
 #
 # Environment (set by tests/gates/run.sh; a gate also runs alone with defaults):
-#   GATE_SO       absolute path of the hyprdrive.so under test (default: the tree's)
+#   GATE_SO       absolute path of the hyprmosaic.so under test (default: the tree's)
 #   GATE_CONTROL  1 = run the gate's CONTROL variant (the feature's option off, or a
 #                 build with the bug): the gate's checks must then FAIL
 #   GATE_CONTROL_SO  the build-with-the-bug for gates whose control is a build
@@ -29,7 +29,7 @@ set -u
 GATES_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$GATES_DIR/../.." && pwd)
 R=$ROOT/tests/rig/headless/hl.sh
-SO=${GATE_SO:-$ROOT/hyprdrive.so}
+SO=${GATE_SO:-$ROOT/hyprmosaic.so}
 CONTROL=${GATE_CONTROL:-0}
 K="kitty -o cursor_blink_interval=0 -o remember_window_size=no -o initial_window_width=900 -o initial_window_height=600"
 SU() { sudo -n -u hyprtest "$@"; }
@@ -42,7 +42,7 @@ gate_begin() {
     export HL_NAME=${HL_NAME:-g$GATE_TAG}
     case $HL_NAME in g*) ;; *) echo "RESULT FAIL HL_NAME must start with g"; exit 1 ;; esac
     ST=/tmp/hl-$HL_NAME; RT=$ST/rt
-    TRACE=$RT/hyprdrive-mosaic.log; REFUSED=$RT/hyprdrive-desktops.log
+    TRACE=$RT/hyprmosaic-mosaic.log; REFUSED=$RT/hyprmosaic-desktops.log
     GOUT=${GATE_OUT:-/tmp/hdg-$HL_NAME}; mkdir -p "$GOUT"; chmod 755 "$GOUT"
     trap _gate_cleanup EXIT
     trap 'exit 130' INT TERM
@@ -91,8 +91,8 @@ rig_stop() {
 # hq <hyprctl args> -- hyprctl against THIS instance, one sudo, no restaging
 hq() { SU env XDG_RUNTIME_DIR="$RT" HYPRLAND_INSTANCE_SIGNATURE="$SIG" hyprctl "$@"; }
 ev() { hq eval "$*" >/dev/null; }
-dbg() { hq dispatch "hl.plugin.hyprdrive.debug(\"$*\")" 2>&1; }   # a topic's report
-trace_on() { SU touch "$RT/hyprdrive-mosaic.on"; sleep 1.1; }       # read once a second
+dbg() { hq dispatch "hl.plugin.hyprmosaic.debug(\"$*\")" 2>&1; }   # a topic's report
+trace_on() { SU touch "$RT/hyprmosaic-mosaic.on"; sleep 1.1; }       # read once a second
 trace() { SU cat "$TRACE" 2>/dev/null; }
 refused() { SU cat "$REFUSED" 2>/dev/null; }
 hlog() { $R log "${1:-400}"; }
@@ -238,7 +238,7 @@ hover_binds() {
     ev 'hl.bind("SUPER + ALT + F", hl.dsp.window.fullscreen({ mode = "maximized" }))'
     ev 'hl.bind("SUPER + SHIFT + 3", hl.dsp.window.move({ workspace = "3" }))'
     ev 'hl.bind("SUPER + SHIFT + 4", function() local w = hl.get_active_window(); if w then hl.dispatch(hl.dsp.window.move({ workspace = "4", follow = true, window = "address:" .. w.address })) end end)'
-    ev 'hl.bind("SUPER + H", hl.plugin.hyprdrive.minimize())'
+    ev 'hl.bind("SUPER + H", hl.plugin.hyprmosaic.minimize())'
 }
 # hover_actions STEP HOVER NOHOVER H F -- each action with the pointer on H (HOVER H:
 # a function putting it there; non-zero when it cannot) and F focused: H is acted
@@ -293,7 +293,7 @@ hover_actions() {
     # Super+H: H minimized, F untouched
     on "$H"; $R tap Super+H >/dev/null; sleep 1.2
     check "$S H: Super+H over $H: minimized, $F untouched" "$(is "$([ "$(hst "$H" | cut -d' ' -f1)" -lt 0 ] && echo min) $(hst "$F")" "min $f0")" "$H $(hst "$H"), $F $(hst "$F")"
-    hq dispatch 'hl.plugin.hyprdrive.minimize("restore")' >/dev/null 2>&1; wait_for 3 "[ \"\$(hst $H | cut -d' ' -f1)\" = $HW ]"; sleep 0.6
+    hq dispatch 'hl.plugin.hyprmosaic.minimize("restore")' >/dev/null 2>&1; wait_for 3 "[ \"\$(hst $H | cut -d' ' -f1)\" = $HW ]"; sleep 0.6
     back
     # no target: the focused window, every action
     on "$F" >/dev/null 2>&1; $NOHOVER; sleep 0.3
@@ -307,7 +307,7 @@ hover_actions() {
     back; focus "$FA"; $NOHOVER; sleep 0.3
     $R tap Super+H >/dev/null; sleep 1.2
     check "$S 0: Super+H over no target: $F minimized" "$([ "$(hst "$F" | cut -d' ' -f1)" -lt 0 ] 2>/dev/null && echo 1)" "$F $(hst "$F")"
-    hq dispatch 'hl.plugin.hyprdrive.minimize("restore")' >/dev/null 2>&1; wait_for 3 "[ \"\$(hst $F | cut -d' ' -f1)\" = $FW ]"; sleep 0.6
+    hq dispatch 'hl.plugin.hyprmosaic.minimize("restore")' >/dev/null 2>&1; wait_for 3 "[ \"\$(hst $F | cut -d' ' -f1)\" = $FW ]"; sleep 0.6
     back; focus "$FA"; $NOHOVER; sleep 0.3
     $R tap Super+Shift+3 >/dev/null; sleep 1
     check "$S 0: Super+Shift+3 over no target: $F on 3, $H untouched" "$(is "$(hst "$F" | cut -d' ' -f1) $(hst "$H")" "3 $h0")" "$F $(hst "$F"), $H $(hst "$H")"

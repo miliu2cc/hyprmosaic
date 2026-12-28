@@ -15,30 +15,20 @@
 #include "Rows.hpp"
 #include "DesktopOrder.hpp"
 #include "OverviewMenuModel.hpp"
+#include "PluginPaths.hpp"
 
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/layout/supplementary/WorkspaceAlgoMatcher.hpp>
 #include <hyprutils/os/Process.hpp>
 
-#include <dlfcn.h>
-#include <filesystem>
-
 using namespace OverviewDetail;
 namespace OM = Hyprdrive::OverviewMenu;
 
 namespace {
-    // The layout cycle's script, beside hyprdrive.so (make install puts it
+    // The layout cycle's script, beside hyprmosaic.so (make install puts it
     // there, as it does agent-run), or "" -- no per-desktop layout row then.
     const std::string& layoutScript() {
-        static const std::string PATH = [] {
-            static const char ANCHOR = 0;
-            Dl_info           info{};
-            if (!dladdr(&ANCHOR, &info) || !info.dli_fname)
-                return std::string{};
-            std::error_code ec;
-            const auto      P = std::filesystem::path(info.dli_fname).parent_path() / "hd-layout-cycle";
-            return std::filesystem::exists(P, ec) && ::access(P.c_str(), X_OK) == 0 ? P.string() : std::string{};
-        }();
+        static const std::string PATH = Hyprdrive::PluginPaths::executable("hd-layout-cycle");
         return PATH;
     }
 
@@ -102,7 +92,7 @@ OM::SDeskFacts COverview::deskFacts(size_t idx) const {
                                 .windows = windowsOn(images[i]->pWorkspace).size()});
     d.layouts = d.ordinary && !layoutScript().empty();
     d.layout  = tiledLayoutOf(WS);
-    d.mosaic  = Hyprdrive::Config::getValue<bool>("plugin:hyprdrive:mosaic:enabled");
+    d.mosaic  = Hyprdrive::Config::getValue<bool>("plugin:hyprmosaic:mosaic:enabled");
     return d;
 }
 

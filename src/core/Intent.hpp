@@ -4,7 +4,7 @@
 
 // WINDOWS YOU DID NOT ASK FOR (user, 2026-11-04: "when a window opens
 // unprompted (e.g. loading screen or some other windows that I didn't
-// explicitly launch via keyboard or via hyprdrive), mosaic should keep me
+// explicitly launch via keyboard or via hyprmosaic), mosaic should keep me
 // focused on the window I was last focused on and not try to take my attention
 // away, including keeping my cursor on the last focused window if I wasn't
 // moving it").
@@ -14,7 +14,7 @@
 // before Hyprland's focus), whether YOU asked for it. You did when:
 //   * something was launched for you lately -- any exec Hyprland ran (a
 //     keybind, the Lua config, hyprctl dispatch: CExecutor::spawnRawProc),
-//     a launch of Hyprdrive's own (the dock, the overview's search: Launch::wrap)
+//     a launch of HyprMosaic's own (the dock, the overview's search: Launch::wrap)
 //     or Enter / a click in a launcher or the bar (a layer surface). Such a
 //     grant lasts GRANT_S; the first window that maps takes it, and that app's
 //     further windows ride on it (a splash, then its main window);

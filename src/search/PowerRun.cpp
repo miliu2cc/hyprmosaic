@@ -39,7 +39,7 @@ namespace Hyprdrive::Power {
             if (g_host.log)
                 g_host.log(line);
             else
-                std::cerr << "[hyprdrive] " << line << std::endl;
+                std::cerr << "[hyprmosaic] " << line << std::endl;
         }
 
         // An idle daemon OF THIS USER AND THIS SESSION that runs its lock

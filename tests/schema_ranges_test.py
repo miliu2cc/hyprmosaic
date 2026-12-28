@@ -9,7 +9,7 @@ registers every float key through luaRange (src/core/LuaRange.hpp), each bound
 one float step wider.
 
 For each slider on a registered float key (ui/Schema.js), every value its snap()
-(ui/HyprdrivePanel.qml) can produce is checked against Hyprland's comparison
+(ui/HyprMosaicPanel.qml) can produce is checked against Hyprland's comparison
 with the widened float bounds, and the slider's own range must lie inside the
 registered one. The same check with the UNWIDENED bounds must refuse some of
 them (the bug), or this test could not see it.
@@ -24,7 +24,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 from configkeys import parse  # noqa: E402
 
-PREFIX = "plugin:hyprdrive:"
+PREFIX = "plugin:hyprmosaic:"
 
 
 def f32(x):
@@ -49,7 +49,7 @@ def accepts(v, lo, hi):
 
 
 def snap_values(lo, hi, step):
-    """Every value HyprdrivePanel.qml's snap() can return for this slider."""
+    """Every value HyprMosaicPanel.qml's snap() can return for this slider."""
     n = int(round((hi - lo) / step))
     out = set()
     for k in range(n + 1):

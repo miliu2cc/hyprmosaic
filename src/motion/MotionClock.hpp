@@ -20,7 +20,7 @@
 // -- they round differently, so a site keeps the one it had.
 // tests/unit/motion_math_test.cpp holds both to the expressions they replaced.
 //
-// THE SPEED SETTING, ONE MEANING (plugin:hyprdrive:anim_scale; larger is
+// THE SPEED SETTING, ONE MEANING (plugin:hyprmosaic:anim_scale; larger is
 // slower). The effective scale is that key, clamped to >= 0, and 0 whenever
 // Hyprland's animations:enabled is 0 (owner, 2026-11-10: "snap everything when
 // animations are off"):

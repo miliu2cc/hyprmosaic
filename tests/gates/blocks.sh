@@ -6,13 +6,13 @@
 # workspaces generated on config switch" + "no limit" (a full block overflows).
 # The rig has no Omarchy: tests/rig/headless/blocks.lua runs the emulation
 # omarchy-blocks.lua (renumbers with hl.dsp.workspace.change_id, as Omarchy 4.5
-# does) and loads Hyprdrive through the real 00-plugin.lua publisher.
+# does) and loads HyprMosaic through the real 00-plugin.lua publisher.
 # Asserts:
 #   A. two outputs, HEADLESS-1 = block 0, HEADLESS-2 = block 1; windows on 1 2
 #      (output 1) and 11 12 13 (output 2). Twice: a scale change on output 1
 #      then `hyprctl reload` -> no populated desktop outside its output's
 #      block, no empty unshown desktop, ZERO changeworkspaceid events (no
-#      fight), Hyprdrive renumbers nothing. Output 2's row reads 11=1 12=2 13=3;
+#      fight), HyprMosaic renumbers nothing. Output 2's row reads 11=1 12=2 13=3;
 #      its overview creates nothing below 11 and its spare is 14; Super+scroll
 #      on it walks 11..14 only. Fullscreen with a second window on 11: the app
 #      gets 12, the rest of block 1 moves up (13 14), block 0 untouched.
@@ -35,13 +35,13 @@
 #   own script; never committed) the REAL script runs instead of the emulation
 #   (blocks.lua), and each case also checks it was the one loaded and that none
 #   of its hl.on / hl.timer callbacks raised.
-# Control: --so 3423fe4 (/home/dragos/Projects/hyprdrive-native/hyprdrive.so,
+# Control: --so 3423fe4 (/home/dragos/Projects/hyprmosaic-native/hyprmosaic.so,
 # before blocks): the scale change compacts to one global row and every reload
 # renumbers back -- A and C fail (changeworkspaceid > 0, desktops outside their
 # block, empties below 21).
 source "$(dirname "$0")/lib.sh"
 gate_begin blk
-control_build "3423fe4, e.g. /home/dragos/Projects/hyprdrive-native/hyprdrive.so"
+control_build "3423fe4, e.g. /home/dragos/Projects/hyprmosaic-native/hyprmosaic.so"
 
 source "$(dirname "$0")/blocks.lib"
 
@@ -60,7 +60,7 @@ echo "      A rounds: changeworkspaceid $N1 then $N2 [$(cwlist)]; ids $IDS1 -> $
 check "A: round 1 (scale + reload): zero changeworkspaceid" "$(is "$N1" 0)" "$N1: $(cwlist)"
 check "A: round 2: zero changeworkspaceid (no fight)" "$(is "$N2" 0)" "$N2: $(cwlist)"
 check "A: ids kept: 1 2 | 11 12 13" "$(is "$IDS2" '1 2|11 12 13')" "$IDS1 -> $IDS2"
-check "A: Hyprdrive renumbered nothing" "$(is "$(( $(ncompact) - C0 ))" 0)" "$(refused | tail -2 | tr '\n' ';')"
+check "A: HyprMosaic renumbered nothing" "$(is "$(( $(ncompact) - C0 ))" 0)" "$(refused | tail -2 | tr '\n' ';')"
 check "A: nothing outside its block" "$(is "$(outside HEADLESS-1 1 10)|$(outside HEADLESS-2 11 20)" '|')" "$(outside HEADLESS-1 1 10)|$(outside HEADLESS-2 11 20)"
 check "A: no empty unshown desktops" "$(is "$(empties)" '')" "$(empties)"
 if [ "$CONTROL" != 1 ]; then
@@ -129,7 +129,7 @@ N2=$(round 1); IDS2=$(popon HEADLESS-1)
 echo "      C rounds: changeworkspaceid $N1 then $N2 [$(cwlist)]; ids $IDS1 -> $IDS2"
 check "C: block 2: two config switches, zero changeworkspaceid" "$(is "$N1 $N2" '0 0')" "$N1 $N2: $(cwlist)"
 check "C: 21 22 23 24 kept" "$(is "$IDS2" '21 22 23 24')" "$IDS1 -> $IDS2"
-check "C: Hyprdrive renumbered nothing" "$(is "$(( $(ncompact) - C0 ))" 0)" "$(refused | tail -2 | tr '\n' ';')"
+check "C: HyprMosaic renumbered nothing" "$(is "$(( $(ncompact) - C0 ))" 0)" "$(refused | tail -2 | tr '\n' ';')"
 if [ "$CONTROL" != 1 ]; then
     check "C: labels 1..4" "$(is "$(rowsline HEADLESS-1)" '21=1 22=2 23=3 24=4')" "$(rowsline HEADLESS-1)"
 fi

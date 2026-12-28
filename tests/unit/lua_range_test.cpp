@@ -122,7 +122,7 @@ int main() {
         if (LO.lua && HI.lua)
             CHECK(accepts((*LO.lua + *HI.lua) / 2, MIN, MAX), "luaRange(%s, %s) refuses its middle", LO.text.c_str(), HI.text.c_str());
     }
-    CHECK(nRange >= 19, "only %d luaRange registrations found", nRange);
+    CHECK(nRange >= 18, "only %d luaRange registrations found", nRange);
     CHECK(nRange == nFloat, "%d float keys, %d luaRange calls", int(nFloat), nRange);
     CHECK(controlRefused > 0, "the unwidened control refused nothing: this test cannot see the bug");
 

@@ -23,12 +23,11 @@
 //   * a static float RULE in the config is honoured: Float. Only what the app
 //     or toolkit asks for (a dialog hint, a transient, min == max, a layout's
 //     refusal) is overridden;
-//   * the `hyprdrive-float` tag, and the user's own toggle, are intent: Float;
+//   * the `hyprmosaic-float` tag, and the user's own toggle, are intent: Float;
 //   * splash screens and utility / tool palettes are NOT tiled: Leave;
-//   * BESIDE: a window that opens over a fullscreen app goes to the next
-//     desktop -- whatever the option, tiled or floating, a dialog or not --
-//     except under fullscreen_desktop = stay, and except the app's own passing
-//     windows (its splash, its tool palette stay with it).
+//   * BESIDE: an independent window opening over a maximized or fullscreen
+//     app goes to the next desktop, except under fullscreen_desktop = stay.
+//     Its own transients, modal dialogs and palettes stay with the app.
 //
 // No Hyprland types: tests/unit/placement_model_test.cpp.
 
@@ -53,11 +52,11 @@ namespace Hyprdrive::PlacementModel {
         bool passing   = false;
         bool floating  = false; // floating as it maps, for whatever reason
         bool ruleFloat = false; // ...because a static window rule says so
-        bool tagged    = false; // the hyprdrive-float tag
+        bool tagged    = false; // the hyprmosaic-float tag
         bool fixedSize = false; // min == max (OwnSizeTile::fixedSize)
         bool child     = false; // a parent window (xdg parent, X11 transient-for)
         bool modal     = false;
-        // The hyprdrive-over-fullscreen tag (a window rule): over a fullscreen
+        // The hyprmosaic-over-fullscreen tag (a window rule): over a fullscreen
         // app it floats right there, on top, instead of going beside it --
         // Sushi's quick-look previews (user, 2026-12-08).
         bool overFullscreen = false;
@@ -68,6 +67,7 @@ namespace Hyprdrive::PlacementModel {
         bool fullscreenApp = false; // a fullscreen app we track is on the desktop (not this window)
         bool sameApp       = false; // ...and this window is that app's
         bool stay          = false; // fullscreen_desktop = stay
+        bool ownerIsParent = false; // xdg / X11 parent chain reaches the owner
     };
 
     enum class EOutcome : uint8_t {
@@ -115,7 +115,11 @@ namespace Hyprdrive::PlacementModel {
     constexpr SOutcome decide(const SWindowFacts& w, EIntent intent, const SPlaceFacts& p, bool prompted) {
         if (!w.placeable)
             return {.kind = EOutcome::Leave, .why = EWhy::NotPlaceable};
-        if (p.fullscreenApp && w.overFullscreen)
+        // A real parent takes precedence over app identity. A portal dialog
+        // can have a different pid and class; an unrelated new document can
+        // share both with the owner while still being an independent window.
+        const bool DIALOG = w.child ? p.ownerIsParent : w.modal && p.sameApp;
+        if (p.fullscreenApp && (w.overFullscreen || DIALOG))
             return {.kind = EOutcome::Float, .why = EWhy::OverFullscreen};
         if (p.fullscreenApp && !p.stay && !(w.passing && p.sameApp))
             return {.kind = EOutcome::Beside, .why = EWhy::OverFullscreen, .prompted = prompted};
@@ -137,8 +141,11 @@ namespace Hyprdrive::PlacementModel {
     // A WINDOW THAT BECAME FLOATING LATER (the funnel: a layout refused it,
     // a group, a swap -- never the user, a drag or the stash): tiled again
     // when the decision for it, now, is Tile by enforcement.
-    constexpr bool retile(const SWindowFacts& w, EIntent intent, const SPlaceFacts& p) {
-        const SOutcome O = decide(w, intent, {.enforce = p.enforce}, false);
+    constexpr bool retile(const SWindowFacts& w, EIntent intent, SPlaceFacts p) {
+        // Beside is a map-time decision. A later layout change is local,
+        // but the owner's dialogs must retain their floating exemption.
+        p.stay = true;
+        const SOutcome O = decide(w, intent, p, false);
         return O.kind == EOutcome::Tile && O.why == EWhy::Enforced;
     }
 

@@ -2,9 +2,9 @@
 # search_activate.sh, search_monitors.sh); sourced after lib.sh and gate_begin,
 # never run.
 #
-# The state comes from the plugin's read-only dump, `hyprdrive:debug search`
+# The state comes from the plugin's read-only dump, `hyprmosaic:debug search`
 # (overviewSearchReport, search/SearchView.cpp):
-#   hyprdrive search: overviews=N q="..." active= windowsOnly= pane= menuBack= zone= sel= explicit=
+#   hyprmosaic search: overviews=N q="..." active= windowsOnly= pane= menuBack= zone= sel= explicit=
 #                     firstPending= intent= hover= kbTile= drag= rows=N [selRow="..."]
 #     row I cCOL KIND "NAME"                     (the ranked rows, while the pane is up)
 #     mon NAME closing= keys= tile= matches= band=VALUE>GOAL width= dock=VALUE>GOAL pillNudgeWant=
@@ -15,8 +15,8 @@
 #
 # CONTROLS: tests/gates/search_controls/<name>.patch, each ONE product line
 # disabled (named in the gates' headers). A control build, from a clean tree:
-#   git apply tests/gates/search_controls/esc_clear.patch && make hyprdrive.so \
-#     && cp hyprdrive.so /tmp/ctl-esc_clear.so && git apply -R tests/gates/search_controls/esc_clear.patch
+#   git apply tests/gates/search_controls/esc_clear.patch && make hyprmosaic.so \
+#     && cp hyprmosaic.so /tmp/ctl-esc_clear.so && git apply -R tests/gates/search_controls/esc_clear.patch
 #   tests/gates/run.sh --control --control-so /tmp/ctl-esc_clear.so search_keys
 # The gate must then FAIL the checks its header names for that patch (and only
 # those -- the log's FAIL lines are the evidence).
@@ -46,7 +46,7 @@ search_start() {
 }
 
 # snap -- one dump into $SN; every reader below reads the last snap
-srch() { dbg search | sed 's/^.*debug: hyprdrive search:/hyprdrive search:/'; }
+srch() { dbg search | sed 's/^.*debug: hyprmosaic search:/hyprmosaic search:/'; }
 snap() { SN=$(srch); }
 sk() { echo "$SN" | sed -n 1p | grep -o " $1=[^ ]*" | head -1 | cut -d= -f2-; }          # a session key
 sq() { echo "$SN" | sed -n '1s/.* q="\(.*\)" active=.*/\1/p'; }                         # the query

@@ -25,10 +25,10 @@
 namespace Hyprdrive::HotCorner {
 
     namespace {
-        constexpr const char* KEY_ENABLED = "plugin:hyprdrive:hot_corner:enabled";
-        constexpr const char* KEY_CORNER  = "plugin:hyprdrive:hot_corner:corner";
-        constexpr const char* KEY_DELAY   = "plugin:hyprdrive:hot_corner:delay_ms";
-        constexpr const char* KEY_RIPPLE  = "plugin:hyprdrive:hot_corner:ripple";
+        constexpr const char* KEY_ENABLED = "plugin:hyprmosaic:hot_corner:enabled";
+        constexpr const char* KEY_CORNER  = "plugin:hyprmosaic:hot_corner:corner";
+        constexpr const char* KEY_DELAY   = "plugin:hyprmosaic:hot_corner:delay_ms";
+        constexpr const char* KEY_RIPPLE  = "plugin:hyprmosaic:hot_corner:ripple";
 
         CHyprSignalListener g_move, g_button;
         wl_event_source*    g_timer = nullptr;
@@ -131,7 +131,7 @@ namespace Hyprdrive::HotCorner {
             // Outside the motion emit (a fresh overview registers its own motion
             // listener), and through the dispatcher so it is exactly a Super tap:
             // opens it everywhere, or closes it where it is open everywhere.
-            Hyprdrive::Compat::dispatchOwn("hyprdrive:overview", "toggle all");
+            Hyprdrive::Compat::dispatchOwn("hyprmosaic:overview", "toggle all");
         }
 
         // The screen corner itself (global logical px): where the ripple starts.

@@ -245,19 +245,19 @@ int main() {
             CHECK(IT.actionCommand.find("SECRET") == std::string::npos);
             CHECK(IT.actionCommand.find("touch") == std::string::npos);
             CHECK(IT.agentPrompt == PROMPT);
-            CHECK(IT.actionCommand.find("--prompt-file @HYPRDRIVE_PROMPT_FILE@ -- ") != std::string::npos);
+            CHECK(IT.actionCommand.find("--prompt-file @HYPRMOSAIC_PROMPT_FILE@ -- ") != std::string::npos);
 
             const std::string PATH = SearchBackend::writePromptFile(IT.agentPrompt);
             CHECK(!PATH.empty());
             struct stat st {};
             CHECK(stat(PATH.c_str(), &st) == 0 && (st.st_mode & 0777) == 0600);
-            CHECK(stat((RUN / "hyprdrive").c_str(), &st) == 0 && (st.st_mode & 0777) == 0700);
+            CHECK(stat((RUN / "hyprmosaic").c_str(), &st) == 0 && (st.st_mode & 0777) == 0700);
             std::stringstream body;
             body << std::ifstream(PATH).rdbuf();
             CHECK(body.str() == PROMPT);
 
             const std::string CMD = SearchBackend::withPromptFile(IT.actionCommand, PATH);
-            CHECK(CMD.find("@HYPRDRIVE_PROMPT_FILE@") == std::string::npos && CMD.find("SECRET") == std::string::npos);
+            CHECK(CMD.find("@HYPRMOSAIC_PROMPT_FILE@") == std::string::npos && CMD.find("SECRET") == std::string::npos);
             const fs::path GOT = DIR / "got";
             fs::remove(GOT);
             std::ofstream(DIR / "cmd") << CMD;

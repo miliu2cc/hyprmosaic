@@ -56,7 +56,7 @@ namespace Hyprdrive::StackModel {
     std::optional<ESort> sortFromName(const std::string& s);
 
     // ---- the store -------------------------------------------------------
-    //   # hyprdrive stacks v2
+    //   # hyprmosaic stacks v2
     //   seeded<TAB>1
     //   stack<TAB>sort<TAB>display<TAB>view<TAB>label<TAB>path      (path LAST: it may hold tabs)
     // v1 lines are `fan|grid<TAB>name|mtime<TAB>path`. Order in the file is dock order.

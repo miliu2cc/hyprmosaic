@@ -45,7 +45,7 @@ namespace Hyprdrive::AppIdentity {
 
     FileSources::FileSources(Options o) : m_o(std::move(o)) {
         if (m_o.iconDir.empty() && !m_o.env.dataHome.empty())
-            m_o.iconDir = m_o.env.dataHome + "/hyprdrive/icons";
+            m_o.iconDir = m_o.env.dataHome + "/hyprmosaic/icons";
     }
 
     const Env& FileSources::env() const {

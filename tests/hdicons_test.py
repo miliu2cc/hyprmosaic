@@ -41,10 +41,10 @@ def check(what, cond):
 with tempfile.TemporaryDirectory() as home:
     env = dict(os.environ, HOME=home, XDG_STATE_HOME=home + "/state", XDG_DATA_HOME=home + "/data",
                XDG_CACHE_HOME=home + "/cache")
-    state = pathlib.Path(home, "state/hyprdrive"); state.mkdir(parents=True)
+    state = pathlib.Path(home, "state/hyprmosaic"); state.mkdir(parents=True)
     (state / "dock-apps").write_text("org.gnome.Nautilus\tFiles\torg.gnome.Nautilus\nzen\tZen Browser\tzen-browser\n")
     overrides = state / "icons"
-    store = pathlib.Path(home, "data/hyprdrive/icons")
+    store = pathlib.Path(home, "data/hyprmosaic/icons")
 
     d = run(env, "list")
     check("list: the dock's apps, in order", [a["id"] for a in d.get("apps", [])] == ["org.gnome.Nautilus", "zen"])

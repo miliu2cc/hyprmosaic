@@ -11,6 +11,7 @@
 #include "AppSearch.hpp"
 #include "Dock.hpp"
 #include "OverviewRender.hpp"
+#include "Window.hpp"
 #include "WindowPill.hpp"
 
 #include <algorithm>
@@ -281,7 +282,7 @@ void drawCaption(PHLMONITOR monitor, const PHLWINDOW& window, const CBox& tileBo
     const auto DOCK = Dock::layout(monitor).pill;
     if (!DOCK.empty() && plateBottom > sc<float>(DOCK.y))
         plateBottom = sc<float>(DOCK.y) - CAPTION_GAP * scale;
-    OverviewRender::labelPill(monitor, window->metadata().title(), sc<float>(tileBox.x + tileBox.w / 2.0), plateBottom, A, scale);
+    OverviewRender::labelPill(monitor, OverviewWindow::previewTitle(window), sc<float>(tileBox.x + tileBox.w / 2.0), plateBottom, A, scale);
 }
 
 }
@@ -521,7 +522,8 @@ void render(PHLMONITOR monitor, const PHLWINDOW& window, const CBox& tileBox, fl
     // does not crawl out of a corner. Below one device pixel there is nothing
     // honest to draw -- a rounded box of zero width is not a small icon, it is a
     // no-op with a texture bound -- so the draw starts when the box does.
-    if (const auto TEX = OverviewRender::appIcon(AppSearch::iconForClass(Hyprdrive::AppIdentity::groupKey(window)))) {
+    // Protected previews already have their app icon in the centre.
+    if (const auto TEX = OverviewWindow::previewProtected(window) ? nullptr : OverviewRender::appIcon(AppSearch::iconForClass(Hyprdrive::AppIdentity::groupKey(window)))) {
         const float SIDE = std::clamp(shortSide(tileBox) * ICON_FRACTION, ICON_MIN * SCALE, ICON_MAX * SCALE) * FADE;
 
         CBox iconBox = CBox{sc<float>(tileBox.x + tileBox.w / 2.0) - SIDE / 2.F, sc<float>(tileBox.y + tileBox.h) - SIDE / 2.F, SIDE, SIDE};

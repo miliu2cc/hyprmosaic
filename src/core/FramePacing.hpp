@@ -10,12 +10,12 @@
 // 1.5 s open against 50-51, with 23% late against 55%.
 //
 // Two halves:
-//   * plugin:hyprdrive:smooth_frames -- when on, the new scheduler is enabled
+//   * plugin:hyprmosaic:smooth_frames -- when on, the new scheduler is enabled
 //     for the whole session (once, at load or on the toggle, never per open)
 //     and the user's own value is put back when it is turned off or on unload.
 //   * a one-time hint: if several overview animations in a row drop frames on a
 //     machine still on the classic scheduler, a notification points at the
-//     Hyprdrive panel's "Smooth frames" toggle.
+//     HyprMosaic panel's "Smooth frames" toggle.
 //
 // Why not toggle per open: the scheduler keeps two flags (m_renderAtFrame,
 // m_pendingThird) that the option switching never resets. Off while a late
@@ -30,7 +30,7 @@ namespace Monitor {
 }
 
 namespace Hyprdrive::FramePacing {
-    // Apply plugin:hyprdrive:smooth_frames (load, config reload, panel toggle).
+    // Apply plugin:hyprmosaic:smooth_frames (load, config reload, panel toggle).
     void apply();
     // Unload: the user's own scheduler value goes back.
     void shutdown();

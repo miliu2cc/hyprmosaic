@@ -69,7 +69,7 @@ inline void overviewSettleMenuStep(Search::CSession& S, const std::string& from 
 // Activating a result runs the corresponding app, Omarchy action, agent prompt,
 // calculator copy, or file open. Submenu navigation returns false so the overview
 // stays open while drilling down into the hierarchy. For an already-open app,
-// Enter focuses that window unless newInstance is set (double-tap Shift).
+// Enter focuses that window unless newInstance is set (Shift+Enter).
 void overviewQueryEdited(Search::CSession& S); // OverviewOpen.cpp
 void armPowerAskTimer();                         // SearchInput.cpp
 
@@ -85,7 +85,7 @@ inline bool activatePowerRow(Search::CSession& S, int index, Hyprdrive::Power::E
     if (!DEF)
         return false;
     if (hyprdriveSessionLocked()) {
-        Log::logger->log(Log::WARN, "[hyprdrive] power: {} refused, the session is locked", DEF->label);
+        Log::logger->log(Log::WARN, "[hyprmosaic] power: {} refused, the session is locked", DEF->label);
         return false;
     }
     if (S.nav.power.press(action, index, S.query.text, std::chrono::steady_clock::now()) == Hyprdrive::Power::EStep::Arm) {
@@ -109,7 +109,7 @@ inline bool activatePowerRow(Search::CSession& S, int index, Hyprdrive::Power::E
     // nothing leaves it where it was (marketplace review, 2026-12-05).
     if (action == Hyprdrive::Power::EAction::Lock) {
         if (Hyprdrive::Power::run(action))
-            Log::logger->log(Log::INFO, "[hyprdrive] power: Lock started; the overview closes when the session locks");
+            Log::logger->log(Log::INFO, "[hyprmosaic] power: Lock started; the overview closes when the session locks");
         return false;
     }
     return Hyprdrive::Power::run(action);

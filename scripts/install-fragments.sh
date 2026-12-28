@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Install Hyprdrive: the .so, the Lua fragments and their loader, a require()
+# Install HyprMosaic: the .so, the Lua fragments and their loader, a require()
 # from ~/.config/hypr/hyprland.lua -- and, ON OMARCHY ONLY, the settings panel.
 #
 # One script for both desktops (native port P0-3); off Omarchy the settings
 # are the standalone app (settings/) instead of the panel (B1). Which one this
 # is comes from
-# scripts/hyprdrive-integration (Integration.hpp's rule: HYPRDRIVE_NO_OMARCHY /
-# HYPRDRIVE_INTEGRATION, else `omarchy` on PATH and its state dir). On plain
+# scripts/hyprmosaic-integration (Integration.hpp's rule: HYPRMOSAIC_NO_OMARCHY /
+# HYPRMOSAIC_INTEGRATION, else `omarchy` on PATH and its state dir). On plain
 # Hyprland nothing under ~/.config/omarchy is created or touched.
 #
 # Appearance is not installed. The plugin reads Hyprland's live theme values
@@ -16,28 +16,28 @@
 #   scripts/install-fragments.sh            live install (`make install` runs this)
 #   scripts/install-fragments.sh DIR        fragments only, for tests
 #
-# Env: PREFIX (default ~/.local) -- the .so goes to $PREFIX/lib/hyprdrive and the
-# hyprdrive-integration CLI to $PREFIX/bin; 00-plugin.lua is written with that
+# Env: PREFIX (default ~/.local) -- the .so goes to $PREFIX/lib/hyprmosaic and the
+# hyprmosaic-integration CLI to $PREFIX/bin; 00-plugin.lua is written with that
 # PREFIX so the loader finds the .so wherever it went.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-# The checkout this install is of. `hyprdrive update` installs from an export
+# The checkout this install is of. `hyprmosaic update` installs from an export
 # of the checkout's commit (a scratch directory, removed after) and names the
 # checkout here: install.json records it as the source, and the marketplace
 # test below compares it. Every file is taken from ROOT, and nothing in the
 # checkout is run (marketplace review, 2026-12-04): the helpers this install
 # runs, binds and links are copies installed from ROOT.
-CHECKOUT=${HYPRDRIVE_CHECKOUT:-$ROOT}
+CHECKOUT=${HYPRMOSAIC_CHECKOUT:-$ROOT}
 PREFIX=${PREFIX:-$HOME/.local}
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
-DEST=${1:-$CONFIG/hypr/hyprdrive}
-SRC=$ROOT/config/hyprdrive
-LOADER_SRC=$ROOT/config/hyprdrive.lua
-LOADER_DEST=$CONFIG/hypr/hyprdrive.lua
+DEST=${1:-$CONFIG/hypr/hyprmosaic}
+SRC=$ROOT/config/hyprmosaic
+LOADER_SRC=$ROOT/config/hyprmosaic.lua
+LOADER_DEST=$CONFIG/hypr/hyprmosaic.lua
 HYPRLAND_LUA=$CONFIG/hypr/hyprland.lua
 HYPRLAND_CONF=$CONFIG/hypr/hyprland.conf
-LIBDIR=$PREFIX/lib/hyprdrive
-INTEGRATION_CLI=$ROOT/scripts/hyprdrive-integration
+LIBDIR=$PREFIX/lib/hyprmosaic
+INTEGRATION_CLI=$ROOT/scripts/hyprmosaic-integration
 
 [ -d "$SRC" ] || { echo "install-fragments: no $SRC" >&2; exit 1; }
 case $PREFIX in
@@ -54,9 +54,9 @@ echo "integration: $DESKTOP ($(printf '%s\n' "$INTEGRATION" | sed -n 's/^reason:
 mkdir -p "$DEST"
 
 for f in "$SRC"/*.lua; do
-    # @HYPRDRIVE_PREFIX@ -> PREFIX (00-plugin.lua's .so search). Python, not
+    # @HYPRMOSAIC_PREFIX@ -> PREFIX (00-plugin.lua's .so search). Python, not
     # sed: a PREFIX with | or & in it is a path, not a sed expression.
-    python3 -c 'import sys; sys.stdout.write(sys.stdin.read().replace("@HYPRDRIVE_PREFIX@", sys.argv[1]))' "$PREFIX" < "$f" \
+    python3 -c 'import sys; sys.stdout.write(sys.stdin.read().replace("@HYPRMOSAIC_PREFIX@", sys.argv[1]))' "$PREFIX" < "$f" \
         | python3 "$ROOT/scripts/fragment.py" write "$DEST/$(basename "$f")"
 done
 
@@ -73,69 +73,69 @@ echo "loader: $LOADER_DEST"
 # THE PLUGIN GOES IN FIRST, AND IN ONE STEP. The require line below makes
 # Hyprland reload its config and load the plugin at once, so the file it loads
 # has to be complete by then: a first install that added the line before this
-# copy had Hyprland open a half-written hyprdrive.so and crash (issue #14).
+# copy had Hyprland open a half-written hyprmosaic.so and crash (issue #14).
 # Written beside the target and renamed over it, so the path never names a
 # partial file, and a loaded plugin keeps the file it mapped.
-if [ -f "$ROOT/hyprdrive.so" ]; then
+if [ -f "$ROOT/hyprmosaic.so" ]; then
     mkdir -p "$LIBDIR"
-    TMP_SO=$LIBDIR/.hyprdrive.so.$$
-    install -m755 "$ROOT/hyprdrive.so" "$TMP_SO"
+    TMP_SO=$LIBDIR/.hyprmosaic.so.$$
+    install -m755 "$ROOT/hyprmosaic.so" "$TMP_SO"
     # Same rule as the Makefile: the installed copy carries no debug information
     # unless KEEP_DEBUG is set.
     if [ -z "${KEEP_DEBUG:-}" ] && command -v strip >/dev/null 2>&1; then
         strip --strip-debug "$TMP_SO"
     fi
-    mv -f "$TMP_SO" "$LIBDIR/hyprdrive.so"
-    echo "plugin: $LIBDIR/hyprdrive.so"
+    mv -f "$TMP_SO" "$LIBDIR/hyprmosaic.so"
+    echo "plugin: $LIBDIR/hyprmosaic.so"
 else
-    echo "install-fragments: no hyprdrive.so -- run make all first, then re-run this" >&2
+    echo "install-fragments: no hyprmosaic.so -- run make all first, then re-run this" >&2
 fi
 
 # THE TRAY ICON's helper (src/platform/TrayIcon.hpp), beside the .so, where the
 # plugin looks for it. Installed on Omarchy too, where the plugin never starts
 # it (the bar button is the icon there). Renamed into place: a running helper
 # keeps the file it was started from, and the next start takes the new one.
-if [ -f "$ROOT/.build/hyprdrive-tray" ]; then
+if [ -f "$ROOT/.build/hyprmosaic-tray" ]; then
     mkdir -p "$LIBDIR"
-    TMP_TRAY=$LIBDIR/.hyprdrive-tray.$$
-    install -m755 "$ROOT/.build/hyprdrive-tray" "$TMP_TRAY"
+    TMP_TRAY=$LIBDIR/.hyprmosaic-tray.$$
+    install -m755 "$ROOT/.build/hyprmosaic-tray" "$TMP_TRAY"
     if [ -z "${KEEP_DEBUG:-}" ] && command -v strip >/dev/null 2>&1; then
         strip --strip-debug "$TMP_TRAY"
     fi
-    mv -f "$TMP_TRAY" "$LIBDIR/hyprdrive-tray"
-    echo "tray icon: $LIBDIR/hyprdrive-tray (Settings > General > Show tray icon)"
+    mv -f "$TMP_TRAY" "$LIBDIR/hyprmosaic-tray"
+    echo "tray icon: $LIBDIR/hyprmosaic-tray (Settings > General > Show tray icon)"
 else
-    echo "install-fragments: no .build/hyprdrive-tray -- run make all first for the tray icon" >&2
+    echo "install-fragments: no .build/hyprmosaic-tray -- run make all first for the tray icon" >&2
 fi
 
 # THE INPUT-METHOD HELPER (src/core/Ime.hpp), beside the .so too: the plugin
 # starts it while one of its text fields is up and an input method is running.
 # Renamed into place, as the tray's: a running helper keeps its old file.
-if [ -f "$ROOT/.build/hyprdrive-ime" ]; then
+if [ -f "$ROOT/.build/hyprmosaic-ime" ]; then
     mkdir -p "$LIBDIR"
-    TMP_IME=$LIBDIR/.hyprdrive-ime.$$
-    install -m755 "$ROOT/.build/hyprdrive-ime" "$TMP_IME"
+    TMP_IME=$LIBDIR/.hyprmosaic-ime.$$
+    install -m755 "$ROOT/.build/hyprmosaic-ime" "$TMP_IME"
     if [ -z "${KEEP_DEBUG:-}" ] && command -v strip >/dev/null 2>&1; then
         strip --strip-debug "$TMP_IME"
     fi
-    mv -f "$TMP_IME" "$LIBDIR/hyprdrive-ime"
-    echo "input methods: $LIBDIR/hyprdrive-ime (Settings > General > Use your input method)"
+    mv -f "$TMP_IME" "$LIBDIR/hyprmosaic-ime"
+    echo "input methods: $LIBDIR/hyprmosaic-ime (Settings > General > Use your input method)"
 else
-    echo "install-fragments: no .build/hyprdrive-ime -- run make all first for input methods in Hyprdrive's fields" >&2
+    echo "install-fragments: no .build/hyprmosaic-ime -- run make all first for input methods in HyprMosaic's fields" >&2
 fi
 
 # The require line. Omarchy puts ~/.config on package.path, so its configs say
-# require("hypr.hyprdrive") and that is what an Omarchy install keeps writing.
+# require("hypr.hyprmosaic") and that is what an Omarchy install keeps writing.
 # Plain Hyprland only has the config dir itself (~/.config/hypr/?.lua), where
-# the same file is require("hyprdrive"). Either existing spelling counts as
+# the same file is require("hyprmosaic"). Either existing spelling counts as
 # present: requiring the loader twice under two module names would run every
 # fragment twice.
 if [ -f "$HYPRLAND_LUA" ]; then
-    if grep -Eq "^[[:space:]]*require[[:space:]]*\\(?[[:space:]]*[\"'](hypr\\.)?hyprdrive[\"']" "$HYPRLAND_LUA"; then
-        echo "hyprland.lua already requires the hyprdrive loader"
+    if grep -Eq "^[[:space:]]*require[[:space:]]*\\(?[[:space:]]*[\"'](hypr\\.)?hyprmosaic[\"']" "$HYPRLAND_LUA"; then
+        echo "hyprland.lua already requires the hyprmosaic loader"
     else
-        if [ "$DESKTOP" = omarchy ]; then MODULE=hypr.hyprdrive; else MODULE=hyprdrive; fi
-        printf '\n-- Hyprdrive (overview + dock). Fragments live in hypr/hyprdrive/.\nrequire("%s")\n' "$MODULE" >> "$HYPRLAND_LUA"
+        if [ "$DESKTOP" = omarchy ]; then MODULE=hypr.hyprmosaic; else MODULE=hyprmosaic; fi
+        printf '\n-- HyprMosaic (overview + dock). Fragments live in hypr/hyprmosaic/.\nrequire("%s")\n' "$MODULE" >> "$HYPRLAND_LUA"
         echo "added require(\"$MODULE\") to $HYPRLAND_LUA"
     fi
 elif [ -f "$HYPRLAND_CONF" ]; then
@@ -143,36 +143,36 @@ elif [ -f "$HYPRLAND_CONF" ]; then
     # hyprland.conf only when it does not, so creating a hyprland.lua here
     # would silently swap out the user's whole config. Say what works instead.
     cat >&2 <<EOF
-install-fragments: $HYPRLAND_CONF is a hyprlang config, and Hyprdrive's
+install-fragments: $HYPRLAND_CONF is a hyprlang config, and HyprMosaic's
 fragments (overview submap, 3-finger gestures, settings) are Lua. They are
 installed in $DEST but nothing loads them. Two honest options:
   * stay on hyprland.conf: add
-        plugin = $LIBDIR/hyprdrive.so
+        plugin = $LIBDIR/hyprmosaic.so
     The plugin loads; tapping SUPER opens the overview and the dock works.
     The fragments' binds and gestures do not exist -- bind the dispatchers
-    yourself, e.g.  bind = SUPER, TAB, hyprdrive:overview, toggle all
+    yourself, e.g.  bind = SUPER, TAB, hyprmosaic:overview, toggle all
   * move to Lua (Hyprland 0.56's hyprland.lua) and add
-        require("hyprdrive")
+        require("hyprmosaic")
     at the end; then re-run make install.
 EOF
 else
-    echo "install-fragments: no $HYPRLAND_LUA -- add at its end: require(\"hyprdrive\")" >&2
+    echo "install-fragments: no $HYPRLAND_LUA -- add at its end: require(\"hyprmosaic\")" >&2
 fi
 
-install -Dm755 "$INTEGRATION_CLI" "$PREFIX/bin/hyprdrive-integration"
-echo "cli: $PREFIX/bin/hyprdrive-integration"
+install -Dm755 "$INTEGRATION_CLI" "$PREFIX/bin/hyprmosaic-integration"
+echo "cli: $PREFIX/bin/hyprmosaic-integration"
 
-# `hyprdrive update` (ui/bin/hyprdrive): on PATH, and beside hdpanel
+# `hyprmosaic update` (ui/bin/hyprmosaic): on PATH, and beside hdpanel
 # in lib/ where the settings app finds it. It reads what was installed, and from
 # where, in install.json -- the version, this checkout, PREFIX, and the
 # Hyprland minor it is built for (HYPRLAND_VERSION: its release line).
-install -Dm755 "$ROOT/ui/bin/hyprdrive" "$LIBDIR/hyprdrive"
-rm -f "$PREFIX/bin/hyprdrive"
-ln -s ../lib/hyprdrive/hyprdrive "$PREFIX/bin/hyprdrive"
+install -Dm755 "$ROOT/ui/bin/hyprmosaic" "$LIBDIR/hyprmosaic"
+rm -f "$PREFIX/bin/hyprmosaic"
+ln -s ../lib/hyprmosaic/hyprmosaic "$PREFIX/bin/hyprmosaic"
 python3 - "$ROOT" "$PREFIX" "$CHECKOUT" <<'PY'
 import json, os, pathlib, sys
 root, prefix, checkout = sys.argv[1:4]
-state = pathlib.Path(os.environ.get("XDG_STATE_HOME") or pathlib.Path.home() / ".local/state") / "hyprdrive"
+state = pathlib.Path(os.environ.get("XDG_STATE_HOME") or pathlib.Path.home() / ".local/state") / "hyprmosaic"
 state.mkdir(parents=True, exist_ok=True)
 version = json.loads((pathlib.Path(root) / "manifest.json").read_text()).get("version", "")
 record = {"version": version, "source": checkout, "prefix": prefix}
@@ -184,10 +184,10 @@ tmp = state / "install.json.tmp"
 tmp.write_text(json.dumps(record) + "\n")
 tmp.replace(state / "install.json")
 PY
-echo "cli: $PREFIX/bin/hyprdrive (hyprdrive update)"
+echo "cli: $PREFIX/bin/hyprmosaic (hyprmosaic update)"
 
 PLUGIN_SRC=$ROOT/ui
-PLUGIN_DEST=$CONFIG/omarchy/plugins/dragos.hyprdrive
+PLUGIN_DEST=$CONFIG/omarchy/plugins/local.hyprmosaic
 # THE PANEL IS AN OMARCHY SHELL PLUGIN: it imports qs.Commons/qs.Ui from the
 # Omarchy shell and cannot run anywhere else (audit B1). Off Omarchy it is not
 # copied, and -- the point -- ~/.config/omarchy is never created: an empty
@@ -200,53 +200,53 @@ PLUGIN_DEST=$CONFIG/omarchy/plugins/dragos.hyprdrive
 # is in (they resolve to qrc:/qs-blackhole), so the panel's Schema.js, Model.js
 # and mark go INTO that directory -- in the checkout as symlinks, here as
 # copies (install follows the links):
-#   $PREFIX/share/hyprdrive/settings/        shell.qml, SettingsPage.qml,
+#   $PREFIX/share/hyprmosaic/settings/        shell.qml, SettingsPage.qml,
 #                                            Schema.js, Model.js, the mark
-#   $PREFIX/lib/hyprdrive/                   hdpanel, hdicons, hyprdrive-power-watch,
+#   $PREFIX/lib/hyprmosaic/                   hdpanel, hdicons, hyprmosaic-power-watch,
 #                                            hd-layout-cycle (a link to the one in bin)
-#   $PREFIX/bin/hyprdrive-layout-cycle       Super+L's layout cycle (A18); 40-panel.lua
+#   $PREFIX/bin/hyprmosaic-layout-cycle       Super+Shift+R's layout cycle (A18); 40-panel.lua
 #                                            binds it there while Mosaic is on
-#   $PREFIX/bin/hyprdrive-settings           the launcher (one instance, deep links)
-#   $PREFIX/share/applications/hyprdrive-settings.desktop
+#   $PREFIX/bin/hyprmosaic-settings           the launcher (one instance, deep links)
+#   $PREFIX/share/applications/hyprmosaic-settings.desktop
 if [ "$DESKTOP" != omarchy ]; then
     echo "omarchy plugin: skipped (integration: $DESKTOP)"
-    SHARE=$PREFIX/share/hyprdrive
-    for f in shell.qml SettingsPage.qml Schema.js Model.js hyprdrive-icon.png; do
+    SHARE=$PREFIX/share/hyprmosaic
+    for f in shell.qml SettingsPage.qml Schema.js Model.js hyprmosaic-icon.png; do
         install -Dm644 "$ROOT/ui/settings/$f" "$SHARE/settings/$f"
     done
     for f in hdpanel hdicons; do
         install -Dm755 "$PLUGIN_SRC/bin/$f" "$LIBDIR/$f"
     done
     # The layout cycle is a command of its own here (A18): on PATH, and what
-    # hdpanel binds Super+L to. lib/ keeps a link under the old name, which a
+    # hdpanel binds Super+Shift+R to. lib/ keeps a link under the old name, which a
     # 40-panel.lua written before this release binds by path.
-    install -Dm755 "$PLUGIN_SRC/bin/hd-layout-cycle" "$PREFIX/bin/hyprdrive-layout-cycle"
+    install -Dm755 "$PLUGIN_SRC/bin/hd-layout-cycle" "$PREFIX/bin/hyprmosaic-layout-cycle"
     rm -f "$LIBDIR/hd-layout-cycle"
-    ln -s ../../bin/hyprdrive-layout-cycle "$LIBDIR/hd-layout-cycle"
-    echo "layout cycle: $PREFIX/bin/hyprdrive-layout-cycle"
-    install -Dm755 "$ROOT/ui/settings/hyprdrive-power-watch" "$LIBDIR/hyprdrive-power-watch"
-    subst() { # file mode dest -- @HYPRDRIVE_PREFIX@ -> PREFIX, as for the fragments
-        python3 -c 'import sys; sys.stdout.write(sys.stdin.read().replace("@HYPRDRIVE_PREFIX@", sys.argv[1]))' "$PREFIX" < "$1" > "$3.tmp"
+    ln -s ../../bin/hyprmosaic-layout-cycle "$LIBDIR/hd-layout-cycle"
+    echo "layout cycle: $PREFIX/bin/hyprmosaic-layout-cycle"
+    install -Dm755 "$ROOT/ui/settings/hyprmosaic-power-watch" "$LIBDIR/hyprmosaic-power-watch"
+    subst() { # file mode dest -- @HYPRMOSAIC_PREFIX@ -> PREFIX, as for the fragments
+        python3 -c 'import sys; sys.stdout.write(sys.stdin.read().replace("@HYPRMOSAIC_PREFIX@", sys.argv[1]))' "$PREFIX" < "$1" > "$3.tmp"
         chmod "$2" "$3.tmp" && mv -f "$3.tmp" "$3"
     }
     mkdir -p "$PREFIX/bin" "$PREFIX/share/applications"
-    subst "$ROOT/ui/settings/hyprdrive-settings" 755 "$PREFIX/bin/hyprdrive-settings"
-    sed "s|^Exec=hyprdrive-settings\$|Exec=$PREFIX/bin/hyprdrive-settings|" "$ROOT/ui/settings/hyprdrive-settings.desktop" \
-        > "$PREFIX/share/applications/hyprdrive-settings.desktop"
-    echo "settings app: $PREFIX/bin/hyprdrive-settings (QML in $SHARE)"
+    subst "$ROOT/ui/settings/hyprmosaic-settings" 755 "$PREFIX/bin/hyprmosaic-settings"
+    sed "s|^Exec=hyprmosaic-settings\$|Exec=$PREFIX/bin/hyprmosaic-settings|" "$ROOT/ui/settings/hyprmosaic-settings.desktop" \
+        > "$PREFIX/share/applications/hyprmosaic-settings.desktop"
+    echo "settings app: $PREFIX/bin/hyprmosaic-settings (QML in $SHARE)"
     # The search tools (`define`, `tr`) come switched ON with the native
     # install -- unless already set either way (hdpanel seed never overrides).
     # They need curl and jq.
-    if "$LIBDIR/hdpanel" seed plugin:hyprdrive:search:dictionary true plugin:hyprdrive:search:translate true >/dev/null 2>&1; then
+    if "$LIBDIR/hdpanel" seed plugin:hyprmosaic:search:dictionary true plugin:hyprmosaic:search:translate true >/dev/null 2>&1; then
         echo "search tools: Dictionary + Translate on (Settings > Overview > Search)"
     else
         echo "search tools: could not seed defaults (hdpanel seed failed)" >&2
     fi
-    # Mosaic comes ON with the native install too (user, 2026-10-18): Super+L
+    # Mosaic comes ON with the native install too (user, 2026-10-18): Super+Shift+R
     # cycles Dwindle -> Scrolling -> Mosaic. Desktops keep their own layout
     # until you switch one; mosaic:default (new desktops in Mosaic) stays off.
-    if "$LIBDIR/hdpanel" seed plugin:hyprdrive:mosaic:enabled true >/dev/null 2>&1; then
-        echo "mosaic: on (Super+L cycles Dwindle -> Scrolling -> Mosaic; Settings > Mosaic)"
+    if "$LIBDIR/hdpanel" seed plugin:hyprmosaic:mosaic:enabled true >/dev/null 2>&1; then
+        echo "mosaic: on (Super+Shift+R cycles Dwindle -> Scrolling -> Mosaic; Settings > Mosaic)"
     else
         echo "mosaic: could not seed the default (hdpanel seed failed)" >&2
     fi
@@ -269,7 +269,7 @@ fi
 # from the live checkout, so a concurrent checkout could run another revision
 # and rewrite the keybindings). hdpanel and hd-layout-cycle are copied from
 # ROOT -- an update's export of the commit it built -- into $LIBDIR, beside
-# the hyprdrive CLI above, and a marketplace install runs and binds those
+# the hyprmosaic CLI above, and a marketplace install runs and binds those
 # copies: none of it is in the checkout, and none of it goes with the export.
 # Renamed into place, as the plugin is: a running one keeps the file it opened.
 mkdir -p "$LIBDIR"
@@ -328,15 +328,15 @@ PY
     # -C: a file whose content did not change keeps its time, so a reinstall
     # of the same panel does not read as a newer one (hdpanel shell-stale).
     install -C -Dm644 "$PLUGIN_SRC/Panel.qml" "$PLUGIN_DEST/Panel.qml"
-    install -C -Dm644 "$PLUGIN_SRC/HyprdrivePanel.qml" "$PLUGIN_DEST/HyprdrivePanel.qml"
+    install -C -Dm644 "$PLUGIN_SRC/HyprMosaicPanel.qml" "$PLUGIN_DEST/HyprMosaicPanel.qml"
     install -C -Dm644 "$PLUGIN_SRC/Schema.js" "$PLUGIN_DEST/Schema.js"
     install -C -Dm644 "$PLUGIN_SRC/Model.js" "$PLUGIN_DEST/Model.js"
     install -C -Dm644 "$PLUGIN_SRC/README.md" "$PLUGIN_DEST/README.md"
-    install -C -Dm644 "$PLUGIN_SRC/hyprdrive-icon.png" "$PLUGIN_DEST/hyprdrive-icon.png"
+    install -C -Dm644 "$PLUGIN_SRC/hyprmosaic-icon.png" "$PLUGIN_DEST/hyprmosaic-icon.png"
     install -C -Dm755 "$PLUGIN_SRC/bin/hdpanel" "$PLUGIN_DEST/bin/hdpanel"
     install -C -Dm755 "$PLUGIN_SRC/bin/hdicons" "$PLUGIN_DEST/bin/hdicons"
-    install -C -Dm755 "$PLUGIN_SRC/bin/hyprdrive" "$PLUGIN_DEST/bin/hyprdrive"
-    # Super+L's layout cycle while the panel's Mosaic switch is on; 40-panel.lua
+    install -C -Dm755 "$PLUGIN_SRC/bin/hyprmosaic" "$PLUGIN_DEST/bin/hyprmosaic"
+    # Super+Shift+R's layout cycle while the panel's Mosaic switch is on; 40-panel.lua
     # binds it by this path (hdpanel's LAYOUT_CYCLE, beside hdpanel itself).
     install -C -Dm755 "$PLUGIN_SRC/bin/hd-layout-cycle" "$PLUGIN_DEST/bin/hd-layout-cycle"
     echo "omarchy plugin: $PLUGIN_DEST"
@@ -359,13 +359,13 @@ fi
 # (omacom/omarchy#6981), so a new panel shows only after the shell restarts.
 # Restart it now when it started before the panel's QML/JS last changed, with
 # Omarchy's own omarchy-restart-shell (it refuses while the session is locked).
-# `hyprdrive update` sets HYPRDRIVE_SHELL_RESTART=0 and restarts it after the
+# `hyprmosaic update` sets HYPRMOSAIC_SHELL_RESTART=0 and restarts it after the
 # plugin reload instead, so the new panel and the new plugin start together.
 #
 # hdpanel is the copy installed from ROOT: in $LIBDIR for a marketplace
 # install, never the checkout's (above), else the copied panel's. It is told
-# where the panel the shell loads is (HYPRDRIVE_UI_DIR: for shell-stale, which
-# only reads its QML/JS times) and what Super+L binds (HYPRDRIVE_LAYOUT_CYCLE:
+# where the panel the shell loads is (HYPRMOSAIC_UI_DIR: for shell-stale, which
+# only reads its QML/JS times) and what Super+Shift+R binds (HYPRMOSAIC_LAYOUT_CYCLE:
 # the hd-layout-cycle installed beside it).
 if [ "$MARKETPLACE" = 1 ]; then
     PANEL_CTL=$LIBDIR/hdpanel
@@ -379,7 +379,7 @@ fi
 # Passed to hdpanel alone, never exported: omarchy-restart-shell below starts
 # the shell from this environment.
 panel_ctl() {
-    HYPRDRIVE_UI_DIR=$PANEL_UI HYPRDRIVE_LAYOUT_CYCLE=$PANEL_CYCLE "$PANEL_CTL" "$@"
+    HYPRMOSAIC_UI_DIR=$PANEL_UI HYPRMOSAIC_LAYOUT_CYCLE=$PANEL_CYCLE "$PANEL_CTL" "$@"
 }
 # This version's 40-panel.lua, from the settings already saved (hdpanel
 # refresh, which changes none of them): a switch a release turns on by default
@@ -391,7 +391,7 @@ if [ -x "$PANEL_CTL" ]; then
         echo "keybinds: could not rewrite 40-panel.lua (hdpanel refresh failed)" >&2
     fi
 fi
-if [ "${HYPRDRIVE_SHELL_RESTART:-1}" != 0 ] && [ -x "$PANEL_CTL" ] &&
+if [ "${HYPRMOSAIC_SHELL_RESTART:-1}" != 0 ] && [ -x "$PANEL_CTL" ] &&
    command -v omarchy-restart-shell >/dev/null 2>&1 && why=$(panel_ctl shell-stale); then
     echo "shell restart: $why"
     if omarchy-restart-shell; then

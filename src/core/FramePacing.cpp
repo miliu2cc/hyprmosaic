@@ -52,7 +52,7 @@ namespace Hyprdrive::FramePacing {
             const char* STATE = std::getenv("XDG_STATE_HOME");
             const char* HOME  = std::getenv("HOME");
             std::filesystem::path base = STATE && *STATE ? std::filesystem::path(STATE) : std::filesystem::path(HOME ? HOME : "/tmp") / ".local/state";
-            return base / "hyprdrive" / "smooth-frames-hinted";
+            return base / "hyprmosaic" / "smooth-frames-hinted";
         }
 
         // Clear the flags a late frame can leave behind, then switch. Safe at
@@ -82,14 +82,14 @@ namespace Hyprdrive::FramePacing {
         // spawn or reap inside the compositor (the Quick Look path does the same).
         // Hyprland's own overlay if the session bus or daemon is not there.
         void notify() {
-            const char* TITLE = "Hyprdrive: dropped frames";
-            const char* BODY  = "The overview dropped frames while animating. Turn on Smooth frames in the Hyprdrive panel "
+            const char* TITLE = "HyprMosaic: dropped frames";
+            const char* BODY  = "The overview dropped frames while animating. Turn on Smooth frames in the HyprMosaic panel "
                                 "(Textures) to let Hyprland render ahead when the GPU runs late.";
             sd_bus*         bus = nullptr;
             sd_bus_message* m   = nullptr;
             bool            ok  = sd_bus_default_user(&bus) >= 0 &&
                 sd_bus_message_new_method_call(bus, &m, "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify") >= 0 &&
-                sd_bus_message_append(m, "susssasa{sv}i", "Hyprdrive", 0u, "", TITLE, BODY, 0, 0, 15000) >= 0;
+                sd_bus_message_append(m, "susssasa{sv}i", "HyprMosaic", 0u, "", TITLE, BODY, 0, 0, 15000) >= 0;
             if (ok) {
                 sd_bus_message_set_expect_reply(m, 0);
                 ok = sd_bus_send(bus, m, nullptr) >= 0;
@@ -101,7 +101,7 @@ namespace Hyprdrive::FramePacing {
             if (bus)
                 sd_bus_unref(bus);
             if (!ok)
-                HyprlandAPI::addNotification(HYPRDRIVE_HANDLE, std::string("[hyprdrive] ") + BODY, CHyprColor{0.9F, 0.7F, 0.2F, 1.F}, 15000);
+                HyprlandAPI::addNotification(HYPRDRIVE_HANDLE, std::string("[hyprmosaic] ") + BODY, CHyprColor{0.9F, 0.7F, 0.2F, 1.F}, 15000);
         }
 
         void maybeHint() {
@@ -126,7 +126,7 @@ namespace Hyprdrive::FramePacing {
     }
 
     void apply() {
-        const bool WANT = Config::getValue<bool>("plugin:hyprdrive:smooth_frames");
+        const bool WANT = Config::getValue<bool>("plugin:hyprmosaic:smooth_frames");
         if (WANT) {
             // A config reload writes the user's value back; reassert (cleanly).
             if (!g_applied)

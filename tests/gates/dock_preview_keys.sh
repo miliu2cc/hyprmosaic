@@ -7,7 +7,7 @@
 # Two windows of one app, pA (focused) and pB, on desktop 1; the dock shown
 # (autohide off); the user's binds are Lua's, as Omarchy's are: SUPER+F
 # fullscreen toggle, SUPER+W close. The pointer goes to the app's icon (from
-# `hyprdrive:debug dockmenu`), the hover pane opens, then onto a cell.
+# `hyprmosaic:debug dockmenu`), the hover pane opens, then onto a cell.
 # Asserts:
 #   1. Super held over pB's cell: the pane stays up (no grace dismissal)
 #   2. Super+F over pB's cell: pB goes fullscreen (its own desktop), pA untouched
@@ -20,7 +20,7 @@
 #      minimized window's preview: restored); each with the pointer on no
 #      preview: pA (lib.sh hover_actions)
 #   5. Super+W over pB's cell: pB closes, pA stays, the pane shows pA's cell only
-#   6. `hyprdrive:window close` over pA's cell (the last): pA closes, the pane is gone
+#   6. `hyprmosaic:window close` over pA's cell (the last): pA closes, the pane is gone
 # Control (--control --control-so <e8e89e7's build: the dockmenu icons, not the
 # feature>): 2 fails (pA goes fullscreen), 5 fails (pA closes). 4b: --so <a4d6892
 # build>: every "over pB" check fails, the "no target" ones pass.
@@ -28,7 +28,7 @@ source "$(dirname "$0")/lib.sh"
 gate_begin dpk
 control_build "a build without the dock-preview hover target (e8e89e7)"
 rig_start
-cfg '{plugin={hyprdrive={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
 ev 'hl.bind("SUPER + F", hl.dsp.window.fullscreen({ action = "toggle" }))'
 ev 'hl.bind("SUPER + W", hl.dsp.window.close())'
 # titled kitties running sleep: no shell retitles them, so each cell is named
@@ -118,7 +118,7 @@ check "5: ... the pane shows pA's cell only" "$(is "$(echo "$D" | grep -c '^ cel
 C=$(cell pA)
 if [ -n "$C" ]; then
     $R ptr move $(centre "$C") >/dev/null; sleep 0.4
-    hq dispatch 'hl.plugin.hyprdrive.window("close")' >/dev/null 2>&1
+    hq dispatch 'hl.plugin.hyprmosaic.window("close")' >/dev/null 2>&1
     wait_for 3 "[ \$(nclients) -eq 0 ]"; sleep 1
     check "6: window close over pA's cell: pA closes" "$(is "$(nclients)" 0)" "clients: $(J clients | jq -r '[.[] | .title] | join(",")')"
     check "6: ... and the pane is gone" "$(dm | head -1 | grep -q 'no pane' && echo 1)" "$(dm | head -1)"

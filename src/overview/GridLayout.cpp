@@ -40,10 +40,10 @@ namespace OvInternal {
     namespace {
         const SGridOwnerScope* g_ownerTop = nullptr;
 
-        // THE TRACE: `touch $XDG_RUNTIME_DIR/hyprdrive-mosaic.on` (the switch
+        // THE TRACE: `touch $XDG_RUNTIME_DIR/hyprmosaic-mosaic.on` (the switch
         // the Mosaic trace already uses, read once a second here) and every
         // retarget and every size the grid hears about goes to
-        // hyprdrive-mosaic.log as a `grid` line -- so a reporter's log shows
+        // hyprmosaic-mosaic.log as a `grid` line -- so a reporter's log shows
         // what moved a tile and why, if a tile ever moves at rest again.
         bool gridTraceOn() {
             static Time::steady_tp checked{};
@@ -53,13 +53,13 @@ namespace OvInternal {
             if (!ever || NOW - checked > std::chrono::seconds(1)) {
                 ever    = true;
                 checked = NOW;
-                on      = Hyprdrive::DebugPaths::flagOn("hyprdrive-mosaic.on");
+                on      = Hyprdrive::DebugPaths::flagOn("hyprmosaic-mosaic.on");
             }
             return on;
         }
 
         void gridTrace(const std::string& line) {
-            if (FILE* const F = Hyprdrive::DebugPaths::openLog("hyprdrive-mosaic.log")) {
+            if (FILE* const F = Hyprdrive::DebugPaths::openLog("hyprmosaic-mosaic.log")) {
                 std::fprintf(F, "%lld grid %s\n", (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(),
                              line.c_str());
                 std::fclose(F);
@@ -281,7 +281,7 @@ namespace OvInternal {
             return ctx;
 
         ctx.active  = monitor->m_activeWorkspace;
-        ctx.enabled = !S.query.text.empty() && overviewMissionControlOn() && !!ctx.active;
+        ctx.enabled = !S.query.text.empty() && (Hyprdrive::Config::getSpatialOverview() || overviewMissionControlOn()) && !!ctx.active;
         return ctx;
     }
 
@@ -376,6 +376,8 @@ namespace OvInternal {
     }
 
     bool overviewGridReleasing(Search::CSession& S, const PHLWINDOW& window, PHLMONITOR monitor) {
+        if (Hyprdrive::Config::getSpatialOverview())
+            return false;
         if (const auto* OWNER = SGridOwnerScope::current(monitor))
             return overviewGridReleasingStep(S, *OWNER, window, monitor);
         return overviewGridReleasingPeek(S, window, monitor);
@@ -393,6 +395,12 @@ namespace OvInternal {
     // shrunk: the same two buffers are reused every call.
     static void overviewMainGridWindowsInto(Search::CSession& S, const PHLWORKSPACE& workspace, PHLMONITOR monitor, std::vector<PHLWINDOW>& out) {
         overviewGridWindowsInto(S, workspace, out);
+        if (Hyprdrive::Config::getSpatialOverview() && S.query.text.empty()) {
+            // The same cover used by renderWorkspaceLive and the pointer.
+            if (const auto COVER = overviewFullscreenPathWindow(S, workspace))
+                std::erase_if(out, [&](const auto& window) { return !window->isFloating() && window != COVER; });
+            return;
+        }
 
         const auto CTX = overviewGridPromoteCtx(S, monitor);
         if (!CTX.enabled)
@@ -633,6 +641,12 @@ namespace OvInternal {
         if (!workspace || !monitor || !target)
             return false;
 
+        const bool SPATIAL = Hyprdrive::Config::getSpatialOverview();
+        if (SPATIAL && S.query.text.empty()) {
+            out = overviewWindowGeometry(target);
+            return target->m_workspace == workspace && !out.empty();
+        }
+
         // Reused across calls: the membership walk is the one allocation this
         // function would otherwise make several dozen times a frame. EMPTIED on
         // the way out, every way out -- it holds owning window handles, and a
@@ -693,18 +707,22 @@ namespace OvInternal {
         // so it is a floor to clamp against, not a margin to add. Adding it to
         // a work area that already excluded a top bar counted that bar twice
         // and pushed every tile down by its height (22px under this rice).
-        if (const float TOPCHROME = overviewStripStackL(S, monitor) + overviewSearchLogicalHeight(S, monitor) + overviewResultsLogicalHeight(S, monitor); TOPCHROME > 0.F) {
+        if (SPATIAL) {
+            usable = S.layoutOn(monitor->m_id).windowRegion;
+            usable.scale(1.0 / monitor->m_scale);
+        } else if (const float TOPCHROME = overviewStripStackL(S, monitor) + overviewSearchLogicalHeight(S, monitor) + overviewResultsLogicalHeight(S, monitor); TOPCHROME > 0.F) {
             const double BOTTOM = usable.y + usable.h;
             usable.y            = std::max(usable.y, monitor->m_position.y + TOPCHROME);
             usable.h            = BOTTOM - usable.y;
             if (usable.h <= 1)
                 return false;
         }
-        const float GAP = overviewMissionControlGap(monitor); // px at the 2160 reference (UiScale.hpp)
-
-        usable.x += GAP;
-        usable.w -= 2.0 * GAP;
-        usable.h -= GAP;
+        const float GAP = SPATIAL ? std::min(overviewMissionControlGap(monitor), 24.F * overviewUiL(monitor)) : overviewMissionControlGap(monitor);
+        if (!SPATIAL) {
+            usable.x += GAP;
+            usable.w -= 2.0 * GAP;
+            usable.h -= GAP;
+        }
         if (usable.w <= 1 || usable.h <= 1)
             return false;
 
@@ -784,7 +802,8 @@ namespace OvInternal {
         out = hit->slots[index];
         // The strip label's slide (gridShiftL): every slot, after the solve, so
         // the grid keeps its size and just moves.
-        out.y += S.layoutOn(monitor->m_id).gridShiftL;
+        if (!SPATIAL)
+            out.y += S.layoutOn(monitor->m_id).gridShiftL;
         return true;
     }
 
@@ -792,7 +811,7 @@ namespace OvInternal {
         if (promotedOut)
             *promotedOut = false;
 
-        if (!overviewMissionControlOn() || !monitor)
+        if (!monitor || (Hyprdrive::Config::getSpatialOverview() ? S.query.text.empty() : !overviewMissionControlOn()))
             return false;
 
         const auto ACTIVE = monitor->m_activeWorkspace;

@@ -52,11 +52,11 @@ namespace {
         std::call_once(once, [] {
             Dl_info info{};
             if (dladdr(reinterpret_cast<void*>(&pinSelf), &info) == 0 || !info.dli_fname) {
-                report("[hyprdrive] workers: could not find the plugin's own file to keep it loaded");
+                report("[hyprmosaic] workers: could not find the plugin's own file to keep it loaded");
                 return;
             }
             if (!dlopen(info.dli_fname, RTLD_LAZY | RTLD_NOLOAD | RTLD_NODELETE))
-                report(std::string("[hyprdrive] workers: could not keep ") + info.dli_fname + " loaded");
+                report(std::string("[hyprmosaic] workers: could not keep ") + info.dli_fname + " loaded");
         });
     }
 
@@ -81,7 +81,7 @@ namespace {
     void abandon(SState& s) {
         s.thread.detach();
         s.abandoned = true;
-        report("[hyprdrive] worker \"" + s.name + "\" did not stop in time: left running, the plugin's code is kept loaded until Hyprland exits");
+        report("[hyprmosaic] worker \"" + s.name + "\" did not stop in time: left running, the plugin's code is kept loaded until Hyprland exits");
         g_pin.load()();
     }
 
@@ -192,9 +192,9 @@ namespace Hyprdrive::Workers {
                     pthread_setname_np(pthread_self(), SHORT.c_str());
                     body(s->stop.get_token());
                 } catch (const std::exception& e) {
-                    report("[hyprdrive] worker \"" + s->name + "\" ended on " + typeid(e).name() + ": " + e.what());
+                    report("[hyprmosaic] worker \"" + s->name + "\" ended on " + typeid(e).name() + ": " + e.what());
                 } catch (...) {
-                    report("[hyprdrive] worker \"" + s->name + "\" ended on an unknown exception");
+                    report("[hyprmosaic] worker \"" + s->name + "\" ended on an unknown exception");
                 }
                 {
                     std::scoped_lock l(s->mx);
@@ -212,7 +212,7 @@ namespace Hyprdrive::Workers {
             }
             s->joined = true;
             s->cv.notify_all();
-            report("[hyprdrive] worker \"" + s->name + "\" could not be started");
+            report("[hyprmosaic] worker \"" + s->name + "\" could not be started");
             return {};
         }
         return Worker(std::move(s));

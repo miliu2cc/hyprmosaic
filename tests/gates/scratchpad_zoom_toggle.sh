@@ -19,7 +19,7 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin spzt
 rig_start
-cfg '{general={layout="mosaic"}, plugin={hyprdrive={mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
+cfg '{general={layout="mosaic"}, plugin={hyprmosaic={mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
 go 1
 F=$GOUT/frames; mkdir -p "$F"; chmod 755 "$F"
 

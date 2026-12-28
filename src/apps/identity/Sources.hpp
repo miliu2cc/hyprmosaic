@@ -70,7 +70,7 @@ namespace Hyprdrive::AppIdentity {
         struct Options {
             std::string root;     // prefix every path is read under ("" = the real system)
             Env         env;      // the paths' own HOME and XDG dirs (not prefixed)
-            std::string iconDir;  // where storeIcon writes (real path, prefixed by root); "" = dataHome/hyprdrive/icons
+            std::string iconDir;  // where storeIcon writes (real path, prefixed by root); "" = dataHome/hyprmosaic/icons
             // pga.db: through this Db, else (null) from "<db>.tsv" (Lutris::parsePgaTsv).
             std::shared_ptr<const Lutris::Db>                               lutrisDb;
             std::function<bool(const Ico::Picked&, const std::string& out)> writePng; // null: no icons written
@@ -95,6 +95,6 @@ namespace Hyprdrive::AppIdentity {
 
     // The live system's Sources (LiveSources.cpp): the process's environment,
     // pga.db through the system's libsqlite3 (dlopen'd), icons written as PNG
-    // through cairo into $XDG_DATA_HOME/hyprdrive/icons.
+    // through cairo into $XDG_DATA_HOME/hyprmosaic/icons.
     const Sources& liveSources();
 }

@@ -18,7 +18,7 @@ namespace StacksDetail {
     // One record per line, tab separated, path LAST so a path containing a tab
     // (legal on Linux) still round-trips:
     //
-    //     # hyprdrive stacks v1
+    //     # hyprmosaic stacks v1
     //     fan<TAB>name<TAB>/home/dragos/Downloads
     // The FORMAT lives in StackModel (host-tested: v1 upgrade, v2 round trip,
     // a newer build's file read-only); this file only does the I/O.
@@ -142,7 +142,7 @@ namespace StacksDetail {
         // gone at the next login. A failed save leaves the file as it was; the
         // edit still shows, for this session only.
         if (const int ERR = StoreFile::replace(PATH.string(), StackModel::formatStore(out)); ERR != 0) {
-            std::fprintf(stderr, "[hyprdrive] stacks: could not save %s (%s); the file on disk is unchanged\n", PATH.c_str(), std::strerror(ERR));
+            std::fprintf(stderr, "[hyprmosaic] stacks: could not save %s (%s); the file on disk is unchanged\n", PATH.c_str(), std::strerror(ERR));
         } else {
             // Adopt our own mtime so the next poll does not read our output
             // back -- which is why the generation moves HERE too.

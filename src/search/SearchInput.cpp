@@ -230,6 +230,10 @@ bool handleSearchPress(Search::CSession& S, uint32_t keycode) {
     // X5: ESC is always ours while the overview is open -- it either clears the
     // query or exits -- so it must never fall through to the window underneath.
     if (keycode == EVDEV_KEY_ESC) {
+        for (const auto& overview : scrollOverviews())
+            if (auto* view = dynamic_cast<COverview*>(overview.get()); view && view->cancelSpatialDrag())
+                return true;
+
         if (SearchBackend::isSushiActive()) {
             SearchBackend::closeSushi();
             for (const auto& overview : scrollOverviews())

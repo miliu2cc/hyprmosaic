@@ -68,7 +68,7 @@ namespace OverviewDetail {
     // WHAT THE FROST BEHIND THE CARDS SHOWS (user, 2026-11-03: "when we have a
     // live wallpaper or moving background ... I want the blurred darkened
     // background in overview to be a static screenshot, or a live blur").
-    // plugin:hyprdrive:backdrop. A live wallpaper (linux-wallpaperengine,
+    // plugin:hyprmosaic:backdrop. A live wallpaper (linux-wallpaperengine,
     // mpvpaper) is a BOTTOM layer committing 30-60 times a second; the frost
     // used to show only BACKGROUND, so it never saw it. Every mode but LIVE is
     // frozen while the overview is up -- the commits of a moving wallpaper

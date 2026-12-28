@@ -46,7 +46,7 @@ namespace Hyprdrive::XGeometry {
         // The clip check costs a few X round trips; motion comes at 1 kHz.
         constexpr auto    CLIPCHECK = std::chrono::milliseconds(200);
         Clock::time_point g_lastSend;
-        // `hyprdrive:debug xgeom`: how far each check got.
+        // `hyprmosaic:debug xgeom`: how far each check got.
         struct {
             uint64_t calls = 0, hold = 0, window = 0, anim = 0, xsurface = 0, clipRate = 0, clipOutside = 0, clipConn = 0, clipPtr = 0, clipAgree = 0,
                      clipTree = 0, clipNone = 0, clipMoved = 0, refocus = 0, refocusBack = 0;
@@ -119,7 +119,7 @@ namespace Hyprdrive::XGeometry {
                 return;
             g_lastSend = NOW;
 
-            Log::logger->log(Log::DEBUG, Log::logFnName(), "[hyprdrive] X has {} {}x{} at {},{}, Hyprland draws it {}x{} at {},{}: telling X again", window->metadata().appID(), HAS.width,
+            Log::logger->log(Log::DEBUG, Log::logFnName(), "[hyprmosaic] X has {} {}x{} at {},{}, Hyprland draws it {}x{} at {},{}: telling X again", window->metadata().appID(), HAS.width,
                              HAS.height, HAS.x, HAS.y, SIZE.x, SIZE.y, POS.x, POS.y);
             window->sendWindowSize(true);
         }
@@ -167,7 +167,7 @@ namespace Hyprdrive::XGeometry {
                 xcb_flush(g_pXWayland->m_wm->getConnection());
             }
             ++g_n.refocus;
-            Log::logger->log(Log::DEBUG, Log::logFnName(), "[hyprdrive] {}: its clip went back after a move, focus away and back", window->metadata().appID());
+            Log::logger->log(Log::DEBUG, Log::logFnName(), "[hyprmosaic] {}: its clip went back after a move, focus away and back", window->metadata().appID());
             g_refocusWindow = window;
             if (!g_refocusTimer)
                 g_refocusTimer = wl_event_loop_add_timer(g_pCompositor->m_wlEventLoop, refocusBack, nullptr);
@@ -234,7 +234,7 @@ namespace Hyprdrive::XGeometry {
                 // pointer where Hyprland's cursor is not.
                 if (a && g && a->_class == XCB_WINDOW_CLASS_INPUT_ONLY && a->override_redirect && a->map_state == XCB_MAP_STATE_VIEWABLE &&
                     inside(PX, PY, g->x, g->y, g->width, g->height) && !inside(CX, CY, g->x, g->y, g->width, g->height)) {
-                    Log::logger->log(Log::DEBUG, Log::logFnName(), "[hyprdrive] {} clips the pointer to {}x{} at {},{} (X pointer {},{}, cursor {},{}): clipping to {}x{} at {},{}",
+                    Log::logger->log(Log::DEBUG, Log::logFnName(), "[hyprmosaic] {} clips the pointer to {}x{} at {},{} (X pointer {},{}, cursor {},{}): clipping to {}x{} at {},{}",
                                      window->metadata().appID(), g->width, g->height, g->x, g->y, PX, PY, CX, CY, BOX.width, BOX.height, BOX.x, BOX.y);
                     if (STUCK) {
                         // Moved a moment ago and back again: Wine holds it there.
@@ -318,7 +318,7 @@ namespace Hyprdrive::XGeometry {
         }
 
         // A GAME FLIPPING MAXIMIZED (XGeometry.hpp): the storm guard per X
-        // window, and what the hook did, for `hyprdrive:debug xgeom`.
+        // window, and what the hook did, for `hyprmosaic:debug xgeom`.
         std::unordered_map<xcb_window_t, XStateRequest::CStormGuard> g_storms;
         struct {
             uint64_t noop = 0, blocked = 0, storms = 0, flips = 0, told = 0;
@@ -422,7 +422,7 @@ namespace Hyprdrive::XGeometry {
                         const auto NOW = nowMs();
                         if (g_storms[e->window].noteFlip(NOW)) {
                             ++g_xs.storms;
-                            Log::logger->log(Log::WARN, Log::logFnName(), "[hyprdrive] {} flipped its own maximize/fullscreen more than {} times in {} ms: its requests are ignored for {} ms",
+                            Log::logger->log(Log::WARN, Log::logFnName(), "[hyprmosaic] {} flipped its own maximize/fullscreen more than {} times in {} ms: its requests are ignored for {} ms",
                                              window->metadata().appID(), XStateRequest::CStormGuard::FLIPS, XStateRequest::CStormGuard::WINDOW,
                                              XStateRequest::CStormGuard::BLOCK);
                         }

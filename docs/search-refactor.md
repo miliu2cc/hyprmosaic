@@ -6,6 +6,13 @@ instead of being spread over src/overview with the `g_search` global. No
 behaviour or visual change. Stage 1 = this map, the design, and the gates; no
 code moved yet. Line numbers are at 8c358b3.
 
+This document records the original search refactor and its gate results.
+HyprMosaic has since removed the overview shortcuts for Tab, Shift+Tab and
+double taps of Shift or Ctrl. The current `search_keys` gate checks that Tab
+and Shift+Tab preserve the search selection. The `search_activate` gate uses
+Super+A to focus a matching window. The historical `tab_to_tiles` control
+applied to the original keyboard navigation.
+
 ## 1. Map
 
 ### 1.1 The state and its three lifetimes (search/SearchSession.hpp)
@@ -287,7 +294,7 @@ Pure motion = 1, 2, 3 (plus scripted renames in 4). Code shape = 4-10.
 
 ## 3. Gates (tests/gates/search_*.sh, search.lib) -- commit e17a1e9
 
-State from `hyprdrive:debug search` (commit ba365d7, the read-only dump: session
+State from `hyprmosaic:debug search` (commit ba365d7, the read-only dump: session
 line, ranked rows, per-overview layout and hit boxes), not pixels. Desktop-entry
 fixtures (Gsalpha/Gslaunch) reach AppSearch through XDG_DATA_DIRS.
 

@@ -216,9 +216,10 @@ Hyprdrive::OverlayMenu::SReply COverview::runResultAction(const std::string& act
     } else if (action == OM::R_MOVE_HERE && ROW && ROW->app) {
         const auto MON = pMonitor.lock();
         if (const auto W = overviewWindowForApp(*ROW->app); W && MON && MON->m_activeWorkspace && !Hyprdrive::Compat::isSpecial(MON->m_activeWorkspace.get())) {
-            if (Hyprdrive::Minimize::isMinimized(W))
-                Hyprdrive::Minimize::restore(W);
-            (void)::Config::Actions::moveToWorkspace(MON->m_activeWorkspace, true, W);
+            const auto destination = MON->m_activeWorkspace;
+            if (Hyprdrive::Minimize::isMinimized(W) && !Hyprdrive::Minimize::restore(W))
+                return {};
+            (void)::Config::Actions::moveToWorkspace(destination, true, W);
             onWorkspaceChange();
         }
     } else if (action == OM::R_DEFAULT && ROW && ROW->omarchy) {

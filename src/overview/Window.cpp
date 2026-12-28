@@ -35,7 +35,9 @@
 #include <hyprutils/utils/ScopeGuard.hpp>
 #undef protected
 #undef private
+#include "AppSearch.hpp"
 #include "Config.hpp"
+#include "IdentityLive.hpp"
 #include "IOverview.hpp"
 #include "OverviewPassElement.hpp"
 #include "OverviewRender.hpp"
@@ -295,7 +297,7 @@ static void prefilterOverviewWindowTextures(const PHLWINDOW& window, PHLMONITOR 
     // ponytail: default 0.55 is just above the measured 0.5 boundary where
     // bilinear leaves the area-average ideal. Above it the copy would buy
     // nothing. 0 disables the prefilter entirely.
-    const double MINIFY_THRESHOLD = Hyprdrive::Config::getValue<float>("plugin:hyprdrive:prefilter_below");
+    const double MINIFY_THRESHOLD = Hyprdrive::Config::getValue<float>("plugin:hyprmosaic:prefilter_below");
 
     if (!window || !monitor || minify <= 0.0 || minify > MINIFY_THRESHOLD)
         return;
@@ -367,7 +369,7 @@ static void prefilterOverviewWindowTextures(const PHLWINDOW& window, PHLMONITOR 
 
         auto& entry = g_u2PrefilterFBs[KEY];
         if (!entry.fb)
-            entry.fb = g_pHyprRenderer->createFB("hyprdrive_u2_prefilter");
+            entry.fb = g_pHyprRenderer->createFB("hyprmosaic_u2_prefilter");
         if (!entry.fb)
             continue;
 
@@ -1090,7 +1092,7 @@ static void renderOverviewGroupTabTitles(PHLMONITOR monitor, const PHLWINDOW& wi
 
         const int maxWidth = std::max(1, sc<int>(std::round(box.width - textPadding * 2.F)));
         auto      titleTex =
-            OverviewRender::text(member->metadata().title(), textColor, fontSizePx, false, FONTFAMILY, maxWidth, isCurrent ? FONTWEIGHTACTIVE->m_value : FONTWEIGHTINACTIVE->m_value);
+            OverviewRender::text(previewTitle(member), textColor, fontSizePx, false, FONTFAMILY, maxWidth, isCurrent ? FONTWEIGHTACTIVE->m_value : FONTWEIGHTINACTIVE->m_value);
         if (!titleTex || !titleTex->ok())
             continue;
 
@@ -1150,8 +1152,31 @@ static SOverviewCustomDecorationRenderState renderOverviewCustomDecorations(PHLM
 
 } // namespace
 
+bool previewProtected(const PHLWINDOW& window) {
+    return window && window->m_ruleApplicator && window->m_ruleApplicator->noScreenShare().valueOrDefault();
+}
+
+std::string previewAppName(const PHLWINDOW& window) {
+    if (!window)
+        return {};
+    // Wine and QuickShell identities can derive their names from the title.
+    // For a private preview, resolve only the client class against the app list.
+    const auto& ID = window->metadata().appID();
+    const auto NAME = AppSearch::appNameForClass(previewProtected(window) ? ID : Hyprdrive::AppIdentity::groupKey(window));
+    return NAME.empty() ? ID : NAME;
+}
+
+std::string previewTitle(const PHLWINDOW& window) {
+    if (!window)
+        return {};
+    if (!previewProtected(window))
+        return window->metadata().title();
+    const auto NAME = previewAppName(window);
+    return NAME.empty() ? "Protected window" : NAME;
+}
+
 bool shouldBlurBackground(const PHLWINDOW& window) {
-    return window && window->shouldBlur();
+    return window && !previewProtected(window) && window->shouldBlur();
 }
 
 static bool overviewBoxContains(const CBox& outer, const CBox& inner) {
@@ -1248,9 +1273,43 @@ void forceDecoRecalc(const PHLWINDOW& window) {
     WINDOW->presentation().updateDecorations();
 }
 
-void renderOverviewWindow(Search::CSession& S, const SRenderParams& params) {
-    if (!params.window)
+static void renderProtectedPreview(const SRenderParams& params) {
+    // Draw only compositor-owned elements. Never queue client surfaces,
+    // decorations or prefilter copies, including in a redirected Dock pass.
+    auto box = params.workspaceBox ? params.windowBox.intersection(*params.workspaceBox) : params.windowBox;
+    box.round();
+    const float ALPHA = std::clamp(params.alpha, 0.F, 1.F);
+    const double SHORT = std::min(box.w, box.h);
+    if (SHORT < 1 || ALPHA <= 0.F)
         return;
+
+    const float SCALE = params.monitor->m_scale;
+    const int RADIUS = params.previewRoundingPx >= 0 ? params.previewRoundingPx : sc<int>(std::round(Hyprdrive::Config::themeRounding() * SCALE * params.renderScale));
+    const auto RING = params.selected ? Hyprdrive::Config::highlightColor() : Hyprdrive::Config::restingBorderColor();
+    const double BORDER = params.dockLivePreview || SHORT < 8 * SCALE ? 0. : SCALE;
+    OverviewRender::ringedPlate(box, std::clamp(RADIUS, 0, sc<int>(SHORT / 2)), Hyprdrive::Config::themeRoundingPower(), RING, BORDER,
+                               Hyprdrive::Config::dockBackgroundColor().modifyA(1.F), ALPHA);
+
+    const double SIDE = std::round(std::min(64. * SCALE, SHORT * .48));
+    if (SIDE >= 4) {
+        const auto ICON = AppSearch::iconForClass(params.window->metadata().appID());
+        if (const auto TEX = OverviewRender::appIcon(ICON.empty() ? "application-x-executable" : ICON); TEX && TEX->ok()) {
+            CTexPassElement::SRenderData icon;
+            icon.tex = TEX;
+            icon.box = CBox{box.middle() - Vector2D{SIDE, SIDE} * .5, Vector2D{SIDE, SIDE}}.round();
+            icon.a = ALPHA;
+            g_pHyprRenderer->addPassElement(g_pHyprRenderer->context(), makeUnique<CTexPassElement>(icon));
+        }
+    }
+    if (params.ownsRenderPass)
+        OverviewRender::flushPass(params.monitor);
+}
+
+void renderOverviewWindow(Search::CSession& S, const SRenderParams& params) {
+    if (!params.window || !params.monitor)
+        return;
+    if (previewProtected(params.window))
+        return renderProtectedPreview(params);
 
     // X91. Dock live previews: scale+translate the real window into the cell
     // without rewriting geometry. Rewriting size (and not reliably position for
@@ -1294,6 +1353,7 @@ void renderOverviewWindow(Search::CSession& S, const SRenderParams& params) {
         const float SCALEDH = sc<float>(REALPX.height) * S;
         const float OFFX    = sc<float>(params.windowBox.x) + (sc<float>(params.windowBox.width) - SCALEDW) / 2.F - sc<float>(REALPX.x) * S;
         const float OFFY    = sc<float>(params.windowBox.y) + (sc<float>(params.windowBox.height) - SCALEDH) / 2.F - sc<float>(REALPX.y) * S;
+        const float ALPHA   = std::clamp(params.alpha, 0.F, 1.F);
 
         Render::SRenderModifData modif;
         modif.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_SCALE, S);
@@ -1315,7 +1375,7 @@ void renderOverviewWindow(Search::CSession& S, const SRenderParams& params) {
                 frost.box           = CBox{sc<double>(OFFX + sc<float>(REALPX.x) * S), sc<double>(OFFY + sc<float>(REALPX.y) * S), sc<double>(SCALEDW), sc<double>(SCALEDH)}.round();
                 frost.rounding      = params.previewRoundingPx >= 0 ? params.previewRoundingPx : sc<int>(std::round(WINDOW->presentation().rounding() * MONITOR->m_scale * S));
                 frost.roundingPower = WINDOW->presentation().roundingPower();
-                frost.alpha         = 1.F;
+                frost.alpha         = ALPHA;
                 g_pHyprRenderer->addPassElement(g_pHyprRenderer->context(), makeUnique<COverviewBlurPassElement>(frost));
             }
             g_pHyprRenderer->addPassElement(g_pHyprRenderer->context(), makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = modif}));
@@ -1345,6 +1405,9 @@ void renderOverviewWindow(Search::CSession& S, const SRenderParams& params) {
                 if (!surface || surface->m_data.pWindow != WINDOW)
                     continue;
                 surface->m_data.clipBox = params.windowBox;
+                // Hyprland resets standalone surfaces to full opacity. A
+                // Mosaic preview follows the fade of its workspace here.
+                surface->m_data.fadeAlpha *= ALPHA;
             }
 
             g_pHyprRenderer->addPassElement(g_pHyprRenderer->context(), makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{.renderModif = Render::SRenderModifData{}}));

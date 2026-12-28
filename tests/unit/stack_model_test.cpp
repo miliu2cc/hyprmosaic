@@ -69,7 +69,7 @@ int main() {
     check(!sortFromName("bogus"), "bogus sort name");
 
     // Store v1 upgrade.
-    auto v1 = parseStore("# hyprdrive stacks v1\ngrid\tmtime\t/home/u/Downloads\nfan\tname\t/home/u/Docs\n");
+    auto v1 = parseStore("# hyprmosaic stacks v1\ngrid\tmtime\t/home/u/Downloads\nfan\tname\t/home/u/Docs\n");
     check(v1.records.size() == 2 && !v1.readOnly, "v1 two records");
     check(v1.records[0].view == EView::Grid && v1.records[0].sort == ESort::Modified, "v1 grid+mtime -> Grid+Modified");
     check(v1.records[1].view == EView::Auto && v1.records[1].sort == ESort::Name, "v1 fan+name -> Auto+Name");
@@ -86,11 +86,13 @@ int main() {
     check(BACK.records[0].path == "/home/u/Down\tloads" && BACK.records[0].label == "Téléchargements", "v2 path/label with tab + unicode");
     check(BACK.records[0].display == EDisplay::Folder && BACK.records[0].view == EView::Grid && BACK.records[0].sort == ESort::Added, "v2 fields");
     check(BACK.records[1].sort == ESort::Kind && BACK.records[1].label.empty(), "v2 second record");
+    const auto legacy = parseStore("# hyprdrive stacks v2\nseeded\t1\nstack\tname\tfolder\tgrid\tDocs\t/home/u/Docs\n");
+    check(legacy.seeded && legacy.records.size() == 1 && legacy.records[0].label == "Docs", "read Hyprdrive v2 stacks");
 
     // A newer version is read-only and yields nothing; garbage lines are skipped.
-    auto v9 = parseStore("# hyprdrive stacks v9\nstack\tname\tstack\tauto\t\t/x\n");
+    auto v9 = parseStore("# hyprmosaic stacks v9\nstack\tname\tstack\tauto\t\t/x\n");
     check(v9.readOnly && v9.records.empty(), "newer version read-only");
-    auto junk = parseStore("# hyprdrive stacks v2\nnonsense line\nstack\tname\n\nstack\tname\tstack\tauto\t\t/ok\n");
+    auto junk = parseStore("# hyprmosaic stacks v2\nnonsense line\nstack\tname\n\nstack\tname\tstack\tauto\t\t/ok\n");
     check(junk.records.size() == 1 && junk.records[0].path == "/ok", "junk skipped");
 
     // Seeding: only on a first run.

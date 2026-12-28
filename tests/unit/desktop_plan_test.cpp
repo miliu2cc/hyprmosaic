@@ -62,9 +62,12 @@ int main() {
         const auto D = numbered({1, 2, 3});
         const auto M = shiftMoves(D, 2, +1);
         CHECK(check(D, M) == Verdict::Ok);
+        CHECK(M.size() == 2 && M[0].to == 4 && M[1].to == 3);
         CHECK(unique(applied(D, M)));
         const auto D2 = applied(D, M); // 1,3,4
-        CHECK(check(D2, shiftMoves(D2, 3, -1)) == Verdict::Ok);
+        const auto BACK = shiftMoves(D2, 3, -1);
+        CHECK(check(D2, BACK) == Verdict::Ok);
+        CHECK(BACK.size() == 2 && BACK[0].to == 2 && BACK[1].to == 3);
     }
     {
         // 1,3,4: shift(4,-1) moves 4 -> 3 onto 3

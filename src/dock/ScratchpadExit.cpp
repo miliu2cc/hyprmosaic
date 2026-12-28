@@ -395,7 +395,7 @@ namespace Hyprdrive::ScratchpadExit {
         const float BARL = OvInternal::overviewTopChromeBottomL(monitor) - sc<float>(monitor->m_position.y);
         // Off: no strip, and with it no dwell exit -- onPointerMove acts only
         // while barShown (general:scratchpad_bar_exit; inumineq, PR #13).
-        static auto& BAR_EXIT = Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:general:scratchpad_bar_exit");
+        static auto& BAR_EXIT = Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:general:scratchpad_bar_exit");
         const bool   WANT     = *BAR_EXIT != 0 && !dragging() && shownScratchpad(monitor) && BARL >= BAR_MIN_HL;
         if (WANT != st.barShown) {
             st.barShown = WANT;
@@ -565,7 +565,7 @@ namespace Hyprdrive::ScratchpadExit {
         if (!pressed)
             return swallowed.erase(button) > 0;
 
-        static auto& CLICK_OUT = Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:general:scratchpad_click_out");
+        static auto& CLICK_OUT = Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:general:scratchpad_click_out");
         // The zoomed-out canvas owns the clicks (a pick, a drag, a resize).
         if (!*CLICK_OUT || !monitor || dragging() || Mosaic::zoomOwnsPointer())
             return false;

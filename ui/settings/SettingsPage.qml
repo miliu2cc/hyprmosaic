@@ -8,23 +8,23 @@ import Quickshell.Services.UPower
 import "Model.js" as Model
 import "Schema.js" as Schema
 
-// THE HYPRDRIVE SETTINGS, STANDALONE (native port B1). The Omarchy panel
-// (ui/HyprdrivePanel.qml) without the Omarchy shell: the same
+// THE HYPRMOSAIC SETTINGS, STANDALONE (native port B1). The Omarchy panel
+// (ui/HyprMosaicPanel.qml) without the Omarchy shell: the same
 // Schema.js rows in the same order, the same conditions, controls and
 // hdpanel/hdicons conversation, but nothing from qs.Commons / qs.Ui. What the
 // shell provided is provided here:
 //   - Style.space / Style.font  -> `ui` below: the shell's own scale (body 12 px
 //     there), one notch larger by default because this is a window you read,
-//     not a popover (HYPRDRIVE_SETTINGS_SCALE multiplies it);
-//   - Color.popups / accent / urgent -> hyprdrive's OWN derived palette, from
-//     `hyprctl hyprdrive-theme -j` (SettingsApp.cpp): the dock's plate and the
+//     not a popover (HYPRMOSAIC_SETTINGS_SCALE multiplies it);
+//   - Color.popups / accent / urgent -> hyprmosaic's OWN derived palette, from
+//     `hyprctl hyprmosaic-theme -j` (SettingsApp.cpp): the dock's plate and the
 //     overview's text and accent, so the window looks like the rest of
-//     hyprdrive and retints when Hyprland reloads a theme. Without the plugin,
+//     hyprmosaic and retints when Hyprland reloads a theme. Without the plugin,
 //     Qt's platform palette;
 //   - KeyboardPanel / the bar host -> a plain window (shell.qml) whose `host`
 //     carries the same few things Panel.qml did: opened, pendingIconApp,
 //     close().
-// It is kept a near line-for-line copy of HyprdrivePanel.qml on purpose: a
+// It is kept a near line-for-line copy of HyprMosaicPanel.qml on purpose: a
 // change to one should be a diff that applies to the other. The differences are
 // marked NATIVE.
 Item {
@@ -60,7 +60,7 @@ Item {
   }
 
   // ------------------------------------------------------------------ theme
-  // NATIVE. `theme` is `hyprctl hyprdrive-theme -j`, or {} until it answers
+  // NATIVE. `theme` is `hyprctl hyprmosaic-theme -j`, or {} until it answers
   // (and for good without the plugin), when Qt's palette stands in.
   property var theme: ({})
   SystemPalette { id: sysPal; colorGroup: SystemPalette.Active }
@@ -85,7 +85,7 @@ Item {
   QtObject {
     id: ui
     readonly property real scale: {
-      var n = Number(Quickshell.env("HYPRDRIVE_SETTINGS_SCALE") || "")
+      var n = Number(Quickshell.env("HYPRMOSAIC_SETTINGS_SCALE") || "")
       return (isFinite(n) && n > 0 ? n : 1) * (13 / 12)
     }
     readonly property int cornerRadius: { var n = Number(root.theme.rounding); return isFinite(n) ? n : 8 }
@@ -107,9 +107,9 @@ Item {
   // NATIVE. The section and button glyphs are Nerd Font code points, which an
   // Omarchy desktop always has and a plain one may not (audit A15): without one
   // they would draw as boxes, so they are left out and the labels carry it.
-  // HYPRDRIVE_SETTINGS_GLYPHS=0 forces that, for testing.
+  // HYPRMOSAIC_SETTINGS_GLYPHS=0 forces that, for testing.
   readonly property bool glyphs: {
-    var force = Quickshell.env("HYPRDRIVE_SETTINGS_GLYPHS")
+    var force = Quickshell.env("HYPRMOSAIC_SETTINGS_GLYPHS")
     if (force === "0") return false
     var fams = Qt.fontFamilies()
     for (var i = 0; i < fams.length; i++) if (/Nerd Font|Symbols Nerd/i.test(fams[i])) return true
@@ -120,7 +120,7 @@ Item {
   Process {
     id: themeProc
     running: true
-    command: ["hyprctl", "hyprdrive-theme", "-j"]
+    command: ["hyprctl", "hyprmosaic-theme", "-j"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
@@ -321,45 +321,45 @@ Item {
   function rowEnabled(row) {
     if (row.key && missingKeys[row.key]) return false
     switch (row.when) {
-    case "dockOn": return kb("plugin:hyprdrive:dock:enabled")
-    case "fsDockGames": return kb("plugin:hyprdrive:dock:enabled") && !kb("plugin:hyprdrive:dock:hide_over_fullscreen")
-    case "mountsOn": return kb("plugin:hyprdrive:dock:enabled") && kb("plugin:hyprdrive:dock:show_mounts")
-    case "springOn": return kb("plugin:hyprdrive:drag:spring_dock") || kb("plugin:hyprdrive:drag:spring_edges")
-    case "cpuPulseOn": return kb("plugin:hyprdrive:dock:cpu_pulse")
+    case "dockOn": return kb("plugin:hyprmosaic:dock:enabled")
+    case "fsDockGames": return kb("plugin:hyprmosaic:dock:enabled") && !kb("plugin:hyprmosaic:dock:hide_over_fullscreen")
+    case "mountsOn": return kb("plugin:hyprmosaic:dock:enabled") && kb("plugin:hyprmosaic:dock:show_mounts")
+    case "springOn": return kb("plugin:hyprmosaic:drag:spring_dock") || kb("plugin:hyprmosaic:drag:spring_edges")
+    case "cpuPulseOn": return kb("plugin:hyprmosaic:dock:cpu_pulse")
     case "broken": return false // a feature that is in but not working: shown, never switchable
-    case "hotCornerOn": return kb("plugin:hyprdrive:hot_corner:enabled")
-    case "textCustom": return String(k("plugin:hyprdrive:general:text_size")) === "custom"
-    case "resultsTextCustom": return String(k("plugin:hyprdrive:search:results_text_size")) === "custom"
-    case "swapOn": return kb("plugin:hyprdrive:drag:hold_to_swap")
-    case "stripOn": return kb("plugin:hyprdrive:strip")
-    case "isolateOvApplies": return !kb("plugin:hyprdrive:dock:isolate_workspaces")
-    case "roomApplies": return kb("plugin:hyprdrive:dock:enabled") && !kb("plugin:hyprdrive:dock:autohide")
-    case "motionOn": return kn("plugin:hyprdrive:anim_scale") > 0.001
-    case "dockMenuAnimOn": return kb("plugin:hyprdrive:dock:menu_animation") && kn("plugin:hyprdrive:anim_scale") > 0.001
+    case "hotCornerOn": return kb("plugin:hyprmosaic:hot_corner:enabled")
+    case "textCustom": return String(k("plugin:hyprmosaic:general:text_size")) === "custom"
+    case "resultsTextCustom": return String(k("plugin:hyprmosaic:search:results_text_size")) === "custom"
+    case "swapOn": return kb("plugin:hyprmosaic:drag:hold_to_swap")
+    case "stripOn": return kb("plugin:hyprmosaic:strip")
+    case "isolateOvApplies": return !kb("plugin:hyprmosaic:dock:isolate_workspaces")
+    case "roomApplies": return kb("plugin:hyprmosaic:dock:enabled") && !kb("plugin:hyprmosaic:dock:autohide")
+    case "motionOn": return kn("plugin:hyprmosaic:anim_scale") > 0.001
+    case "dockMenuAnimOn": return kb("plugin:hyprmosaic:dock:menu_animation") && kn("plugin:hyprmosaic:anim_scale") > 0.001
     case "compositorAnimOn": return kb("animations:enabled")
     case "desktopSlideOn": return kb("animations:enabled") && kb("animations:workspaces")
-    case "blurOn": return kb("plugin:hyprdrive:motion_blur:enabled")
-    case "mosaicOn": return kb("plugin:hyprdrive:mosaic:enabled")
-    case "stackOn": return kb("plugin:hyprdrive:mosaic:enabled") && kb("plugin:hyprdrive:mosaic:stack_columns")
-    case "canvasOn": return kb("plugin:hyprdrive:mosaic:enabled") && kb("plugin:hyprdrive:mosaic:infinite_canvas")
-    case "edgePushOn": return kb("plugin:hyprdrive:mosaic:enabled") && kb("plugin:hyprdrive:mosaic:infinite_canvas") && kb("plugin:hyprdrive:mosaic:edge_push")
-    case "canvasMotionOn": return kb("plugin:hyprdrive:mosaic:enabled") && kb("plugin:hyprdrive:mosaic:infinite_canvas") && kn("plugin:hyprdrive:anim_scale") > 0.001
-    case "scrollDesktopsOn": return kb("plugin:hyprdrive:binds:scroll_desktops")
-    case "scrollSteppedOn": return kb("plugin:hyprdrive:binds:scroll_desktops") && !kb("plugin:hyprdrive:binds:scroll_desktops_smooth")
-    case "searchToolsOn": return kb("plugin:hyprdrive:search:show_tools")
+    case "blurOn": return kb("plugin:hyprmosaic:motion_blur:enabled")
+    case "mosaicOn": return kb("plugin:hyprmosaic:mosaic:enabled")
+    case "stackOn": return kb("plugin:hyprmosaic:mosaic:enabled") && kb("plugin:hyprmosaic:mosaic:stack_columns")
+    case "canvasOn": return kb("plugin:hyprmosaic:mosaic:enabled") && kb("plugin:hyprmosaic:mosaic:infinite_canvas")
+    case "edgePushOn": return kb("plugin:hyprmosaic:mosaic:enabled") && kb("plugin:hyprmosaic:mosaic:infinite_canvas") && kb("plugin:hyprmosaic:mosaic:edge_push")
+    case "canvasMotionOn": return kb("plugin:hyprmosaic:mosaic:enabled") && kb("plugin:hyprmosaic:mosaic:infinite_canvas") && kn("plugin:hyprmosaic:anim_scale") > 0.001
+    case "scrollDesktopsOn": return kb("plugin:hyprmosaic:binds:scroll_desktops")
+    case "scrollSteppedOn": return kb("plugin:hyprmosaic:binds:scroll_desktops") && !kb("plugin:hyprmosaic:binds:scroll_desktops_smooth")
+    case "searchToolsOn": return kb("plugin:hyprmosaic:search:show_tools")
     case "searchLearned": return ((hd.searchPrefs || {}).learned || 0) > 0
     default: return true
     }
   }
 
   // NATIVE. Schema.js is shared with the Omarchy panel and speaks Omarchy
-  // where that is true there (the hot corner's menu button, Super+L). Off
+  // where that is true there (the hot corner's menu button, Super+Shift+R). Off
   // Omarchy these rows say what happens here instead -- the chords Mosaic
-  // takes are plugin:hyprdrive:mosaic:cycle_bind, whose "auto" is Super+L.
+  // takes are plugin:hyprmosaic:mosaic:cycle_bind, whose "auto" is Super+Shift+R.
   readonly property bool omarchyDesktop: (hd.integration || theme.integration || "none") === "omarchy"
   readonly property string mosaicChord: {
-    var v = String(k("plugin:hyprdrive:mosaic:cycle_bind", "auto"))
-    if (v === "auto") return "SUPER + L"
+    var v = String(k("plugin:hyprmosaic:mosaic:cycle_bind", "auto"))
+    if (v === "auto") return "SUPER + SHIFT + R"
     return v === "none" ? "" : v
   }
   function chordLabel(c) {
@@ -368,16 +368,15 @@ Item {
   function rowDesc(row) {
     if (omarchyDesktop) return row.desc || ""
     switch (row.key) {
-    case "plugin:hyprdrive:hot_corner:corner":
+    case "plugin:hyprmosaic:hot_corner:corner":
       return "Only a corner at the outside edge of your screens counts."
-    case "plugin:hyprdrive:mosaic:enabled":
-      return "Windows keep their natural size and gather in the middle of the desktop. When they no longer fit, the desktop tiles them, and goes back to the mosaic once they fit again. Drag a window's corner to resize it. "
-        + (mosaicChord !== "" ? chordLabel(mosaicChord) + " cycles Dwindle → Scrolling → Mosaic. "
-                              : "No key is taken: pick a cycle key below, or make Mosaic the default. ")
-        + "Recommended for large displays: on a laptop screen only a couple of windows fit before it tiles."
+    case "plugin:hyprmosaic:mosaic:enabled":
+      return "Windows gather in the middle of the desktop at their preferred sizes. Drag a corner to resize a window. "
+        + (mosaicChord !== "" ? chordLabel(mosaicChord) + " cycles Dwindle → Scrolling → Mosaic."
+                              : "Pick a cycle key under Keybinds or make Mosaic the default.")
     case "animations:workspaces":
       return "Hyprland's own desktop-change animation (animations:workspaces). The two switches below only act while it is on."
-    case "plugin:hyprdrive:mosaic:default":
+    case "plugin:hyprmosaic:mosaic:default":
       return "New desktops, and any you have not set " + (mosaicChord !== "" ? "with " + chordLabel(mosaicChord) : "with the cycle key")
         + ", start in Mosaic. Off restores the previous default."
     }
@@ -386,8 +385,8 @@ Item {
   // The question a `confirm` row asks before it turns on, or null to just do it.
   function rowConfirm(row) {
     if (!row.confirm || omarchyDesktop) return row.confirm || null
-    if (row.key === "plugin:hyprdrive:mosaic:enabled") {
-      if (mosaicChord === "") return null   // nothing outside hyprdrive changes
+    if (row.key === "plugin:hyprmosaic:mosaic:enabled") {
+      if (mosaicChord === "") return null   // nothing outside hyprmosaic changes
       var c = chordLabel(mosaicChord)
       return { title: row.confirm.title, glyph: row.confirm.glyph, allow: row.confirm.allow,
                body: c + " will cycle Dwindle → Scrolling → Mosaic, replacing whatever it does now. Turning Mosaic off gives " + c + " back." }
@@ -414,7 +413,7 @@ Item {
     }).join("+") + tail
   }
   // The chords a `bind` row's binds have right now (hdpanel dump `binds`), or
-  // "Not bound". A long family (the dock's thirty hotkeys) is cut short.
+  // "Not bound".
   // A `bind` row's switch: a plugin key (row.key), or one of hdpanel's own
   // bind switches (row.toggle: panel.json "binds", dump `bindSwitches`), which
   // writes the bind into 40-panel.lua. On asks first when the row has a
@@ -473,9 +472,9 @@ Item {
   property var chordCheck: null
   readonly property string customValue: "__custom__"
   // The plugin key behind a chord dropdown -> its hdpanel bind-set row.
-  readonly property var keyRows: ({ "plugin:hyprdrive:mosaic:cycle_bind": "layout_cycle",
-                                    "plugin:hyprdrive:mosaic:focus_binds": "focus",
-                                    "plugin:hyprdrive:binds:scroll_desktops_mods": "desktop" })
+  readonly property var keyRows: ({ "plugin:hyprmosaic:mosaic:cycle_bind": "layout_cycle",
+                                    "plugin:hyprmosaic:mosaic:focus_binds": "focus",
+                                    "plugin:hyprmosaic:binds:scroll_desktops_mods": "desktop" })
 
   function bindSetChord(row) {
     var p = pending["chord:" + row.toggle]
@@ -505,7 +504,7 @@ Item {
         runCtl(["bind-set", rid, v].concat(replace ? ["--replace"] : []), true)
       },
       unbind: function() {
-        if (rid === "desktop") setKey("plugin:hyprdrive:binds:scroll_desktops", false)
+        if (rid === "desktop") setKey("plugin:hyprmosaic:binds:scroll_desktops", false)
         else { remember(key, "none"); runCtl(["bind-set", rid, "none"], true) }
       }
     }
@@ -604,8 +603,8 @@ Item {
     var owners = answer.owners || [], ours = [], theirs = []
     for (var i = 0; i < owners.length; i++) {
       var o = owners[i]
-      var name = "“" + (o.kind === "hyprdrive" ? (o.row || o.id) : o.description) + "”"
-      var list = o.kind === "hyprdrive" ? ours : theirs
+      var name = "“" + (o.kind === "hyprmosaic" ? (o.row || o.id) : o.description) + "”"
+      var list = o.kind === "hyprmosaic" ? ours : theirs
       if (list.indexOf(name) < 0) list.push(name)
     }
     if (!ours.length && !theirs.length) {
@@ -614,7 +613,7 @@ Item {
       return
     }
     var body = []
-    if (ours.length) body.push("Hyprdrive's " + ours.join(", ") + " uses it. Replace turns that off.")
+    if (ours.length) body.push("HyprMosaic's " + ours.join(", ") + " uses it. Replace turns that off.")
     if (theirs.length) body.push("Your config binds it to " + theirs.join(", ") + ". Replace unbinds that while "
                                  + spec.label + " has the key, and gives it back when you change it again.")
     askConfirm({ title: shown + " is taken", body: body.join("\n\n"), allow: "Replace", glyph: "\uf11c" },
@@ -715,7 +714,7 @@ Item {
     goTo("icons")
     iconsList()
   }
-  // NATIVE. `hyprdrive-settings --pane dock` (and the `settings` dispatcher's
+  // NATIVE. `hyprmosaic-settings --pane dock` (and the `settings` dispatcher's
   // `pane <id>`): open on that section. An id that is not a section is ignored.
   function takePendingPane() {
     if (!host || !host.pendingPane) return
@@ -748,9 +747,9 @@ Item {
 
 
   // --------------------------------------------------------------- updates
-  // `hyprdrive update` (ui/bin/hyprdrive, beside hdpanel). Asked
+  // `hyprmosaic update` (ui/bin/hyprmosaic, beside hdpanel). Asked
   // once per open; it answers from its own 6-hour cache, and asks GitHub only
-  // when that ran out (or never, after `hyprdrive update --never-check`).
+  // when that ran out (or never, after `hyprmosaic update --never-check`).
   property var upd: null
   property bool updOpen: false
 
@@ -768,7 +767,7 @@ Item {
   readonly property int missingCount: ((hd.plugin && hd.plugin.missing) || []).length
   readonly property bool pluginOff: !!(hd.plugin && hd.plugin.reachable && !hd.plugin.loaded)
   readonly property bool pluginBehind: missingCount > 0 || pluginOff
-  readonly property string updPath: ctlPath === "" ? "" : ctlPath.replace(/[^\/]*$/, "hyprdrive")
+  readonly property string updPath: ctlPath === "" || Quickshell.env("HYPRMOSAIC_MANAGED") === "1" ? "" : ctlPath.replace(/[^\/]*$/, "hyprmosaic")
   readonly property bool updAvailable: !!(upd && upd.available)
   readonly property bool updOmarchy: !!(upd && upd.flavor === "omarchy")
   readonly property string updInstalled: upd && upd.installed ? upd.installed : ""
@@ -821,7 +820,7 @@ Item {
   // touching anything; no terminal (exit 3) or no script: the instructions.
   function updateInTerminal(args, fallbackUrl) {
     updRunProc.fallbackUrl = fallbackUrl || ""
-    updRunProc.hint = "hyprdrive update " + args.join(" ")
+    updRunProc.hint = "hyprmosaic update " + args.join(" ")
     updRunProc.command = [updPath, "update", "--terminal"].concat(args)
     updRunProc.running = true
   }
@@ -852,7 +851,7 @@ Item {
     }
   }
   Process { id: copyProc }
-  function reloadHyprdrive() {
+  function reloadHyprMosaic() {
     if (updPath === "" || reloadProc.running) return
     reloadProc.command = [updPath, "reload"]
     reloadProc.running = true
@@ -865,7 +864,7 @@ Item {
       onStreamFinished: reloadProc.said = String(text || "").trim()
     }
     onExited: function(exitCode) {
-      root.showToast(exitCode === 0 ? "Hyprdrive reloaded" : (reloadProc.said.split("\n").pop() || "Reload failed"))
+      root.showToast(exitCode === 0 ? "HyprMosaic reloaded" : (reloadProc.said.split("\n").pop() || "Reload failed"))
     }
   }
 
@@ -915,14 +914,14 @@ Item {
     }
   }
 
-  // NATIVE. The launcher says where hdpanel is (HYPRDRIVE_HDPANEL: the
-  // installed $PREFIX/lib/hyprdrive copy, or a checkout's ui/bin);
+  // NATIVE. The launcher says where hdpanel is (HYPRMOSAIC_HDPANEL: the
+  // installed $PREFIX/lib/hyprmosaic copy, or a checkout's ui/bin);
   // run by hand, the copy beside this checkout, then the default PREFIX.
   Process {
     id: resolveProc
     command: ["sh", "-c",
-      'for c in "$HYPRDRIVE_HDPANEL" "$1" "$HOME/.local/lib/hyprdrive/hdpanel"; do ' +
-      '[ -n "$c" ] && [ -x "$c" ] && { echo "$c"; exit 0; }; done; echo "$HOME/.local/lib/hyprdrive/hdpanel"',
+      'for c in "$HYPRMOSAIC_HDPANEL" "$1" "$HOME/.local/lib/hyprmosaic/hdpanel"; do ' +
+      '[ -n "$c" ] && [ -x "$c" ] && { echo "$c"; exit 0; }; done; echo "$HOME/.local/lib/hyprmosaic/hdpanel"',
       "sh", String(Qt.resolvedUrl("../bin/hdpanel")).replace(/^file:\/\//, "")]
     stdout: StdioCollector {
       waitForEnd: true
@@ -952,9 +951,9 @@ Item {
           root.defaults = defs
           root.metaOptions = opts
           root.hd = parsed
-          var s = Model.asNumber(Model.keyOf(parsed, "plugin:hyprdrive:anim_scale", 1), 1)
+          var s = Model.asNumber(Model.keyOf(parsed, "plugin:hyprmosaic:anim_scale", 1), 1)
           if (s > 0.001) root.lastScale = s
-          var m = Model.asNumber(Model.keyOf(parsed, "plugin:hyprdrive:dock:minimize_ms", 400), 400)
+          var m = Model.asNumber(Model.keyOf(parsed, "plugin:hyprmosaic:dock:minimize_ms", 400), 400)
           if (m > 0) root.lastMinimizeMs = m
         }
         if (!root.ctlBusy) root.pending = ({})
@@ -1685,7 +1684,7 @@ Item {
         textFormat: Text.PlainText
         width: parent.width
         visible: !!(sr.row.key && root.missingKeys[sr.row.key])
-        text: "The Hyprdrive plugin running now is older than this setting. Rebuild it from the card under the version."
+        text: "The HyprMosaic plugin running now is older than this setting. Rebuild it from the card under the version."
         color: root.accent
         font.family: root.fontFamily
         font.pixelSize: ui.font.caption
@@ -1777,7 +1776,7 @@ Item {
       property var row: parent ? parent.row : ({})
       checked: root.kb(row.key)
       live: parent ? parent.live : true
-      // A row with `confirm` (Schema.js) reaches outside hyprdrive when it
+      // A row with `confirm` (Schema.js) reaches outside hyprmosaic when it
       // turns on, so on asks first and only Allow sets it. Off never asks.
       onToggled: {
         var key = row.key, next = !root.kb(key)
@@ -1959,12 +1958,12 @@ Item {
     id: speedControl
     ValueSlider {
       from: 0.25; to: 2.0; stepSize: 0.05
-      readonly property real scaleNow: root.kn("plugin:hyprdrive:anim_scale")
+      readonly property real scaleNow: root.kn("plugin:hyprmosaic:anim_scale")
       value: scaleNow > 0.001 ? Math.max(0.25, Math.min(2, 1 / scaleNow)) : 1 / Math.max(0.001, root.lastScale)
       live: parent ? parent.live : true
       valueText: current.toFixed(2) + "×"
-      onMoved: function(v) { root.previewKey("plugin:hyprdrive:anim_scale", Number((1 / v).toFixed(3))) }
-      onReleased: function(v) { root.setKey("plugin:hyprdrive:anim_scale", Number((1 / v).toFixed(3))) }
+      onMoved: function(v) { root.previewKey("plugin:hyprmosaic:anim_scale", Number((1 / v).toFixed(3))) }
+      onReleased: function(v) { root.setKey("plugin:hyprmosaic:anim_scale", Number((1 / v).toFixed(3))) }
     }
   }
 
@@ -1972,17 +1971,17 @@ Item {
   Component {
     id: motionControl
     Switch {
-      checked: root.kn("plugin:hyprdrive:anim_scale") > 0.001
+      checked: root.kn("plugin:hyprmosaic:anim_scale") > 0.001
       onToggled: {
         var on = !checked
         if (!on) {
-          var cur = root.kn("plugin:hyprdrive:anim_scale")
+          var cur = root.kn("plugin:hyprmosaic:anim_scale")
           if (cur > 0.001) root.lastScale = cur
-          var ms = root.kn("plugin:hyprdrive:dock:minimize_ms")
+          var ms = root.kn("plugin:hyprmosaic:dock:minimize_ms")
           if (ms > 0) root.lastMinimizeMs = ms
         }
-        root.setMany([["plugin:hyprdrive:anim_scale", on ? (root.lastScale > 0.001 ? root.lastScale : 1) : 0],
-                      ["plugin:hyprdrive:dock:minimize_ms", on ? (root.lastMinimizeMs > 0 ? root.lastMinimizeMs : 400) : 0]])
+        root.setMany([["plugin:hyprmosaic:anim_scale", on ? (root.lastScale > 0.001 ? root.lastScale : 1) : 0],
+                      ["plugin:hyprmosaic:dock:minimize_ms", on ? (root.lastMinimizeMs > 0 ? root.lastMinimizeMs : 400) : 0]])
       }
     }
   }
@@ -2044,8 +2043,8 @@ Item {
       spacing: ui.space(10)
       property var row: parent ? parent.row : ({})
       property bool rowLive: parent ? parent.live : true
-      readonly property string sKey: "plugin:hyprdrive:motion_blur:" + row.site + ":strength"
-      readonly property string fKey: "plugin:hyprdrive:motion_blur:" + row.site + ":fade"
+      readonly property string sKey: "plugin:hyprmosaic:motion_blur:" + row.site + ":strength"
+      readonly property string fKey: "plugin:hyprmosaic:motion_blur:" + row.site + ":fade"
       DropButton {
         visible: !!blurRow.row.clock
         implicitWidth: ui.space(112)
@@ -2504,7 +2503,7 @@ Item {
               Text { textFormat: Text.PlainText; text: root.iconApp ? root.iconApp.name : ""; color: root.fg; font.family: root.fontFamily; font.pixelSize: ui.font.body }
               Text {
                 textFormat: Text.PlainText
-                text: root.iconApp && root.iconApp.override !== "" ? "Custom icon" : (root.iconApp && root.iconApp.trash ? "Hyprdrive's Trash" : root.iconApp && root.iconApp.folder ? "The folder's own icon" : "Its own icon")
+                text: root.iconApp && root.iconApp.override !== "" ? "Custom icon" : (root.iconApp && root.iconApp.trash ? "HyprMosaic's Trash" : root.iconApp && root.iconApp.folder ? "The folder's own icon" : "Its own icon")
                 color: root.dim; font.family: root.fontFamily; font.pixelSize: ui.font.caption
               }
             }
@@ -2600,7 +2599,7 @@ Item {
         Text {
           anchors.verticalCenter: parent.verticalCenter
           width: parent.width - ui.space(60); wrapMode: Text.WordWrap; textFormat: Text.PlainText
-          text: "selfh.st icons -- about 3,000 app logos. The list is downloaded from cdn.jsdelivr.net once a day and searched here; previews of the matches load from there too (so it can see which logos were shown), and picking one downloads it. Off, Hyprdrive never goes online for icons. Logos by selfh.st/icons, CC BY 4.0."
+          text: "selfh.st icons -- about 3,000 app logos. The list is downloaded from cdn.jsdelivr.net once a day and searched here; previews of the matches load from there too (so it can see which logos were shown), and picking one downloads it. Off, HyprMosaic never goes online for icons. Logos by selfh.st/icons, CC BY 4.0."
           color: root.dim; font.family: root.fontFamily; font.pixelSize: ui.font.caption
         }
       }
@@ -2773,7 +2772,7 @@ Item {
               id: markImg
               anchors.centerIn: parent
               width: parent.width * 0.62; height: width
-              source: Qt.resolvedUrl("hyprdrive-icon.png")
+              source: Qt.resolvedUrl("hyprmosaic-icon.png")
               sourceSize: Qt.size(128, 128)
               smooth: true; mipmap: true
               visible: false
@@ -2798,6 +2797,15 @@ Item {
               font.weight: Font.Bold
               font.letterSpacing: -0.3
             }
+            Text {
+              textFormat: Text.PlainText
+              text: "HyprMosaic\nModified version of Hyprdrive by dragosol"
+              width: brand.width - markTile.width - ui.space(12)
+              wrapMode: Text.WordWrap
+              color: root.fg
+              font.family: root.fontFamily
+              font.pixelSize: ui.font.caption
+            }
             Flow {
               width: brand.width - markTile.width - ui.space(12)
               spacing: ui.space(6)
@@ -2817,7 +2825,7 @@ Item {
                   font.pixelSize: ui.font.caption
                 }
               }
-              // UPDATE AVAILABLE (user, 2026-10-24): `hyprdrive update --check`
+              // UPDATE AVAILABLE (user, 2026-10-24): `hyprmosaic update --check`
               // says a newer release is out. Native: a click runs the update in
               // the user's terminal (it asks y/n first), or opens the install
               // instructions when no terminal is found. Omarchy: a click opens
@@ -2851,8 +2859,8 @@ Item {
                 }
               }
             }
-            // RELOAD HYPRDRIVE (owner, 2026-12-18: "add a button under the
-            // update button in settings to reload hyprdrive"): `hyprdrive
+            // RELOAD HYPRMOSAIC (owner, 2026-12-18: "add a button under the
+            // update button in settings to reload hyprmosaic"): `hyprmosaic
             // reload` -- the plugin unloaded and loaded again from its
             // installed copy, then the config re-read. Refused, with its own
             // words, when Hyprland itself was updated since login.
@@ -2870,7 +2878,7 @@ Item {
                 id: reloadText
                 textFormat: Text.PlainText
                 anchors.centerIn: parent
-                text: reloadProc.running ? "Reloading\u2026" : "Reload Hyprdrive"
+                text: reloadProc.running ? "Reloading\u2026" : "Reload HyprMosaic"
                 color: root.fg
                 font.family: root.fontFamily
                 font.pixelSize: ui.font.caption
@@ -2881,7 +2889,7 @@ Item {
                 hoverEnabled: true
                 enabled: !reloadProc.running
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.reloadHyprdrive()
+                onClicked: root.reloadHyprMosaic()
               }
             }
           }
@@ -2971,7 +2979,7 @@ Item {
                 anchors.leftMargin: ui.space(8)
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
-                text: root.updDirty ? "hyprdrive update --approved --discard-local" : "hyprdrive update --approved"
+                text: root.updDirty ? "hyprmosaic update --approved --discard-local" : "hyprmosaic update --approved"
                 color: root.fg
                 font.family: "monospace"
                 font.pixelSize: ui.font.caption
@@ -2986,7 +2994,7 @@ Item {
                 Text { id: copyText; anchors.centerIn: parent; textFormat: Text.PlainText; text: "Copy"
                        color: copyMouse.containsMouse ? root.bg : root.accent; font.family: root.fontFamily; font.pixelSize: ui.font.caption }
                 MouseArea { id: copyMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: root.copyText(root.updDirty ? "hyprdrive update --approved --discard-local" : "hyprdrive update --approved") }
+                            onClicked: root.copyText(root.updDirty ? "hyprmosaic update --approved --discard-local" : "hyprmosaic update --approved") }
               }
             }
             // Or the newest, now.
@@ -3009,7 +3017,7 @@ Item {
         }
 
         // PLUGIN BEHIND THE SETTINGS: the rebuild, in the user's terminal
-        // (`hyprdrive update --rebuild` asks first, builds the version these
+        // (`hyprmosaic update --rebuild` asks first, builds the version these
         // settings are, installs it and reloads the plugin).
         Rectangle {
           id: behindCard
@@ -3035,7 +3043,7 @@ Item {
               width: parent.width
               wrapMode: Text.Wrap
               textFormat: Text.PlainText
-              text: root.pluginOff ? "Hyprdrive isn't running" : "Rebuild the plugin"
+              text: root.pluginOff ? "HyprMosaic isn't running" : "Rebuild the plugin"
               color: root.fg
               font.family: root.fontFamily
               font.pixelSize: ui.font.body
@@ -3046,8 +3054,8 @@ Item {
               wrapMode: Text.Wrap
               textFormat: Text.PlainText
               text: root.pluginOff
-                ? "The Hyprdrive plugin isn't loaded in Hyprland, so changes here can't take effect. Rebuild and reload it, or log out and back in."
-                : "These settings are newer than the Hyprdrive plugin running in Hyprland, so " + root.missingCount
+                ? "The HyprMosaic plugin isn't loaded in Hyprland, so changes here can't take effect. Rebuild and reload it, or log out and back in."
+                : "These settings are newer than the HyprMosaic plugin running in Hyprland, so " + root.missingCount
                   + " of them can't change until it is rebuilt (they are dimmed)."
               color: root.tint(root.fg, 0.75)
               font.family: root.fontFamily
@@ -3266,7 +3274,7 @@ Item {
         }
 
         // SEND FEEDBACK (user, 2026-10-11): always in view, right above the
-        // signature. GitHub's issue form for Hyprdrive, with this install's
+        // signature. GitHub's issue form for HyprMosaic, with this install's
         // version already filled in -- a bug, an idea, anything.
         Rectangle {
           id: feedbackRow
@@ -3944,7 +3952,7 @@ Item {
       }
 
       // ------------------------------------------------------- the confirm
-      // A question before a row changes something outside hyprdrive (a row's
+      // A question before a row changes something outside hyprmosaic (a row's
       // `confirm` in Schema.js). Only Allow runs the change; Cancel, Escape
       // or a click outside the card leave everything as it was. Drawn like
       // the dropdowns, over a dimmed panel.

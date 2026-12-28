@@ -1,6 +1,7 @@
 // Mosaic: the sizes it remembers -- per app (persisted) and per window (across a reload).
 // Split out of Mosaic.cpp; the state is still there (MosaicParts.hpp).
 #include "MosaicParts.hpp"
+#include "Minimize.hpp"
 
 namespace Hyprdrive::Mosaic {
 
@@ -12,14 +13,14 @@ namespace Hyprdrive::Mosaic {
     // mosaic is open. dwindle and scrolling modes don't apply"). Keyed on the
     // app's class; learned only when a window CLOSES while its desktop is in the
     // mosaic arrangement (not its tiles), and used only by mosaic. One line per
-    // app: class<TAB>width<TAB>height, in $XDG_STATE_HOME/hyprdrive/mosaic-sizes.
+    // app: class<TAB>width<TAB>height, in $XDG_STATE_HOME/hyprmosaic/mosaic-sizes.
     namespace MosaicDetail {
 
         std::filesystem::path sizesPath() {
             if (const char* S = std::getenv("XDG_STATE_HOME"); S && *S)
-                return std::filesystem::path{S} / "hyprdrive" / "mosaic-sizes";
+                return std::filesystem::path{S} / "hyprmosaic" / "mosaic-sizes";
             const char* HOME = std::getenv("HOME");
-            return std::filesystem::path{HOME ? HOME : "/tmp"} / ".local" / "state" / "hyprdrive" / "mosaic-sizes";
+            return std::filesystem::path{HOME ? HOME : "/tmp"} / ".local" / "state" / "hyprmosaic" / "mosaic-sizes";
         }
 
         void loadSizes() {
@@ -96,7 +97,9 @@ namespace Hyprdrive::Mosaic {
         }
 
         void onFloating(const PHLWINDOW& w) {
-            if (!w || !w->isFloating())
+            // The stash temporarily floats a tile at its current, possibly
+            // compressed size. Keep its Mosaic preference across that trip.
+            if (!w || !w->isFloating() || Minimize::isMinimized(w))
                 return;
             // A Super+drag floats the window for the drag: that is not the
             // user floating it (user, 2026-10-15, fedora: dragging Steam --
@@ -122,7 +125,7 @@ namespace Hyprdrive::Mosaic {
             return SIG ? SIG : "";
         }
         void saveKept() {
-            std::ofstream f(Hyprdrive::DebugPaths::path("hyprdrive-mosaic-kept"), std::ios::trunc);
+            std::ofstream f(Hyprdrive::DebugPaths::path("hyprmosaic-mosaic-kept"), std::ios::trunc);
             if (!f)
                 return;
             f << keptStamp() << '\n';
@@ -131,7 +134,7 @@ namespace Hyprdrive::Mosaic {
                     f << std::format("{:x} {} {} {}\n", (uintptr_t)W.get(), e.size.x, e.size.y, e.trusted ? 1 : 0);
         }
         void loadKept() {
-            const auto     PATH = Hyprdrive::DebugPaths::path("hyprdrive-mosaic-kept");
+            const auto     PATH = Hyprdrive::DebugPaths::path("hyprmosaic-mosaic-kept");
             std::ifstream  f(PATH);
             std::string    stamp;
             if (!f || !std::getline(f, stamp) || stamp != keptStamp() || stamp.empty())

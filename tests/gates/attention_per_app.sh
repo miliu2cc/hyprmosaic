@@ -4,7 +4,7 @@
 # both off by default: focus a window of the app as soon as it asks for
 # attention; or ignore its requests (no mark anywhere, never takes focus).
 # Exclusive in Get Info (ticking one clears the other).
-# A request is made with `hyprdrive:debug attention <address>`, which calls
+# A request is made with `hyprmosaic:debug attention <address>`, which calls
 # Hyprland's own CWindow::activate -- the xdg-activation path, the one that
 # honours misc:focus_on_activate.
 # Fixtures: kitty (class kitty: has a desktop id, so Get Info offers the checks)
@@ -23,7 +23,7 @@ source "$(dirname "$0")/lib.sh"
 gate_begin apa
 control_build "a build of rel/1.9.69 (c99784d), before the per-app attention checks"
 rig_start
-cfg '{plugin={hyprdrive={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
 go 2; kw kitty 700 450; go 1; kw appz 700 450; kw appz2 600 400; sleep 1.5
 KITTY=$(addr_of kitty); APPZ2=$(addr_of appz2)
 dm() { dbg dockmenu; }
@@ -38,7 +38,7 @@ open_info() {
     click_row "Get Info"
 }
 close_menu() { $R tap Escape >/dev/null; sleep 0.3; $R tap Escape >/dev/null; sleep 0.4; }
-store() { SU sh -c "cat \"\${XDG_STATE_HOME:-\$HOME/.local/state}/hyprdrive/$1\" 2>/dev/null; cat /tmp/hl-$HL_NAME/state/hyprdrive/$1 2>/dev/null" | tr '\n' ' '; }
+store() { SU sh -c "cat \"\${XDG_STATE_HOME:-\$HOME/.local/state}/hyprmosaic/$1\" 2>/dev/null; cat /tmp/hl-$HL_NAME/state/hyprmosaic/$1 2>/dev/null" | tr '\n' ' '; }
 ask() { dbg attention "$1"; }
 active() { J activewindow | jq -r .address; }
 

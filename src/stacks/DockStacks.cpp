@@ -399,7 +399,7 @@ namespace Hyprdrive::Stacks {
     std::string themedIcon(const std::string& name) {
         if (name.empty() || name.starts_with('@') || name.starts_with('/') || name.starts_with(BuiltinIcons::PREFIX))
             return name;
-        return themePrefix(Hyprdrive::Config::getValue<std::string>("plugin:hyprdrive:dock:stack_icon_theme")) + name;
+        return themePrefix(Hyprdrive::Config::getValue<std::string>("plugin:hyprmosaic:dock:stack_icon_theme")) + name;
     }
 
     size_t downloadsIn(const std::string& stackPath) {

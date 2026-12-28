@@ -1,6 +1,6 @@
 #pragma once
 
-// INPUT METHODS IN HYPRDRIVE'S OWN TEXT FIELDS (hyprdrive-omarchy#20).
+// INPUT METHODS IN HYPRMOSAIC'S OWN TEXT FIELDS (hyprdrive-omarchy#20).
 //
 // The overview's search, the dock menu's filter and Rename fields and the stack
 // pane are drawn by the plugin and read keys in the key hook (TextInput::keyFor),
@@ -9,7 +9,7 @@
 //
 // So, while a field is open and an input method is registered, the field acts
 // as an ordinary application's text field. A helper process
-// (ui/ime/hyprdrive-ime.c, an ordinary Wayland client installed beside the .so)
+// (ui/ime/hyprmosaic-ime.c, an ordinary Wayland client installed beside the .so)
 // maps an invisible 1x1 overlay layer surface at the field's caret, on-demand
 // keyboard-interactive, and enables text-input-v3 on it. Hyprland then sends
 // the keys through the input method and draws and places its candidate popup;
@@ -99,5 +99,5 @@ namespace Hyprdrive::Ime {
     // The preedit's underline, x0..x1 at y (render px), clipped to `clip`.
     void drawUnderline(const CBox& clip, float x0, float x1, float y, float scale, const CHyprColor& color, float alpha);
 
-    std::string report(); // `hyprdrive:debug ime`
+    std::string report(); // `hyprmosaic:debug ime`
 }

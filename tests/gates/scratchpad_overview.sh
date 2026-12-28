@@ -4,7 +4,7 @@
 # the close animation) as it opens overview ... or as it closes overview (if
 # overview was open before I opened scratchpad)").
 # general:scratchpad_close_with_overview, on by default. The toggle is the
-# dispatcher Super is bound to (hl.plugin.hyprdrive.overview("toggle")).
+# dispatcher Super is bound to (hl.plugin.hyprmosaic.overview("toggle")).
 # Fixtures: kitty b on desktop 1; kitty s (magenta) in special:scratchpad.
 # Asserts:
 #   A. scratchpad up, toggle: the overview opens, the scratchpad is hidden, the
@@ -22,7 +22,7 @@ gate_begin spo
 
 toggle_sp() { ev 'hl.dispatch(hl.dsp.workspace.toggle_special("scratchpad"))'; }
 special() { J monitors | jq -r '.[0].specialWorkspace.name'; }
-ov() { hq dispatch "hl.plugin.hyprdrive.overview(\"$1\")" >/dev/null 2>&1; }
+ov() { hq dispatch "hl.plugin.hyprmosaic.overview(\"$1\")" >/dev/null 2>&1; }
 nov() { dbg gesture state | grep -o '[0-9] overview(s) open' | cut -c1; }
 active() { J activewindow | jq -r '.class'; }
 # magenta FILE: pixels of s's background, faded too (it fades out over what
@@ -39,7 +39,7 @@ PY
 }
 setup() {
     rig_start; trace_on
-    [ "${CONTROL:-0}" = 1 ] || [ "${1:-on}" = off ] && cfg '{plugin={hyprdrive={general={scratchpad_close_with_overview=false}}}}'
+    [ "${CONTROL:-0}" = 1 ] || [ "${1:-on}" = off ] && cfg '{plugin={hyprmosaic={general={scratchpad_close_with_overview=false}}}}'
     go 1; kw b
     $R win kitty -o cursor_blink_interval=0 -o remember_window_size=no -o initial_window_width=900 -o initial_window_height=600 \
         -o background=#ff00ff --class s >/dev/null
@@ -67,7 +67,7 @@ rig_stop
 # 2026-12-17) the scratchpad closes the overview as it opens, and C cannot arise
 # (scratchpad_zoom_exit.sh covers that).
 setup
-cfg '{plugin={hyprdrive={general={scratchpad_closes_overview=false}}}}'; sleep 0.3
+cfg '{plugin={hyprmosaic={general={scratchpad_closes_overview=false}}}}'; sleep 0.3
 ov toggle; sleep 1.2; toggle_sp; sleep 1
 check "C: overview up, the scratchpad opened over it" "$(is "$(nov) $(special)" "1 special:scratchpad")" "overviews $(nov), special '$(special)'"
 ov toggle; sleep 0.3; C1=$(special); sleep 1.5

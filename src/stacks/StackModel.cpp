@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <sstream>
+#include <string_view>
 
 namespace {
     inline unsigned char sc_uchar(char c) { return static_cast<unsigned char>(c); }
@@ -14,6 +15,9 @@ namespace {
 namespace Hyprdrive::StackModel {
 
     namespace {
+        constexpr std::string_view STORE_HEADER  = "# hyprmosaic stacks v";
+        constexpr std::string_view LEGACY_HEADER = "# hyprdrive stacks v";
+
         unsigned char lower(unsigned char c) {
             return (c >= 'A' && c <= 'Z') ? c + 32 : c;
         }
@@ -162,9 +166,10 @@ namespace Hyprdrive::StackModel {
                 line.pop_back();
             if (line.empty())
                 continue;
-            if (first && line.starts_with("# hyprdrive stacks v")) {
+            if (first && (line.starts_with(STORE_HEADER) || line.starts_with(LEGACY_HEADER))) {
                 first   = false;
-                version = std::atoi(line.c_str() + 20);
+                const auto HEADER = line.starts_with(STORE_HEADER) ? STORE_HEADER : LEGACY_HEADER;
+                version = std::atoi(line.c_str() + HEADER.size());
                 if (version > 2) {
                     out.readOnly = true;
                     out.version  = version;
@@ -206,7 +211,8 @@ namespace Hyprdrive::StackModel {
     }
 
     std::string formatStore(const SStore& store) {
-        std::string out = "# hyprdrive stacks v2\n";
+        std::string out{STORE_HEADER};
+        out += "2\n";
         out += std::string("seeded\t") + (store.seeded ? "1" : "0") + "\n";
         for (const auto& R : store.records) {
             // A tab or newline in the LABEL would break the record; the path may keep tabs (it is last).

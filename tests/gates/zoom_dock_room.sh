@@ -16,7 +16,7 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin zdr
 rig_start
-cfg '{general={layout="mosaic"}, plugin={hyprdrive={mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
+cfg '{general={layout="mosaic"}, plugin={hyprmosaic={mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
 go 1
 
 drawn() { dbg windows | awk -v C="$1" '$1==C {for(i=1;i<=NF;i++){if($i=="pos")p=$(i+1); if($i=="size")s=$(i+1)}; split(p,a,"/"); split(s,b,"/"); split(a[1],xy,","); split(b[1],wh,"x"); print xy[1], xy[2], wh[1], wh[2]; exit}'; }
@@ -32,7 +32,7 @@ shot "$GOUT/zoomed.png"
 check "1: zoomed out with the dock shown: the lowest window ends above the dock (< 985)" "$([ "$L1" -gt 0 ] && [ "$L1" -lt 985 ] && echo 1)" "lowest bottom $L1"
 click 20 540
 
-cfg '{plugin={hyprdrive={dock={show_while_zoomed=false}}}}'; sleep 0.3
+cfg '{plugin={hyprmosaic={dock={show_while_zoomed=false}}}}'; sleep 0.3
 click 20 540; L2=$(lowest)
 check "2: show_while_zoomed off: the canvas uses the full height (lowest bottom >= 985)" "$(ge "$L2" 985)" "lowest bottom $L2"
 click 20 540

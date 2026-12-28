@@ -1,4 +1,4 @@
-// Host test for Demangle.hpp: `hyprdrive:debug hooks` names and signatures,
+// Host test for Demangle.hpp: `hyprmosaic:debug hooks` names and signatures,
 // and the exception types TerminateLog writes, as a person reads them.
 #include "Demangle.hpp"
 

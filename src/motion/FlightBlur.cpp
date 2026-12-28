@@ -307,7 +307,7 @@ namespace Hyprdrive::FlightBlur {
 
         // The frost a window gets behind it while it moves: Hyprland's cached
         // background blur where Hyprland itself would read that for this window
-        // standing still, a live blur where hyprdrive blocks the cache (a
+        // standing still, a live blur where hyprmosaic blocks the cache (a
         // dragged or floating tile) or Hyprland would blur live -- so moving
         // and still look the same. box: monitor-local physical px.
         void queueFrost(Render::CRenderContext& ctx, const PHLWINDOW& window, const CBox& box, int rounding, float roundingPower, float alpha, bool live) {
@@ -359,7 +359,7 @@ namespace Hyprdrive::FlightBlur {
     }
 
     int samples() {
-        return std::clamp(Config::getValue<int>("plugin:hyprdrive:dock:minimize_motion_blur"), 0, 32);
+        return std::clamp(Config::getValue<int>("plugin:hyprmosaic:dock:minimize_motion_blur"), 0, 32);
     }
 
     bool drawBlurred(PHLMONITOR monitor, const PHLWINDOW& window, const CBox& prevBox, const CBox& box, const std::function<void()>& draw, int samplesOverride) {
@@ -389,7 +389,7 @@ namespace Hyprdrive::FlightBlur {
         //     the window -- text at half strength, border gone, for exactly the
         //     frames the smear was on (user's recording, 2026-10-10). The frost
         //     reads what the window would have read standing still: Hyprland's
-        //     cached background blur, or live where hyprdrive blocks that.
+        //     cached background blur, or live where hyprmosaic blocks that.
         //   - a frosted plate (the search pane, dock chrome) moves out to the
         //     main pass, ahead of the element, so it frosts what is under it.
         bool  surfaceBlur = false;
@@ -528,7 +528,7 @@ namespace Hyprdrive::FlightBlur {
         if (!Config::g_pluginKeysRegistered)
             return SITES[I].strength * envelope(SITES[I].fade, progress);
 
-        static auto& ON = Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:motion_blur:enabled");
+        static auto& ON = Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:motion_blur:enabled");
         if (!*ON)
             return 0.F;
 
@@ -536,8 +536,8 @@ namespace Hyprdrive::FlightBlur {
         static std::array<CConfigValue<Hyprlang::FLOAT>*, SITE_COUNT>  STRENGTH{};
         static std::array<CConfigValue<std::string>*, SITE_COUNT>      FADE{}; // std::string: see Motion.cpp
         if (!STRENGTH[I]) {
-            STRENGTH[I] = &Config::valueRef<Hyprlang::FLOAT>(std::format("plugin:hyprdrive:motion_blur:{}:strength", SITES[I].name));
-            FADE[I]     = &Config::valueRef<std::string>(std::format("plugin:hyprdrive:motion_blur:{}:fade", SITES[I].name));
+            STRENGTH[I] = &Config::valueRef<Hyprlang::FLOAT>(std::format("plugin:hyprmosaic:motion_blur:{}:strength", SITES[I].name));
+            FADE[I]     = &Config::valueRef<std::string>(std::format("plugin:hyprmosaic:motion_blur:{}:fade", SITES[I].name));
         }
         const float STRENGTHV = std::clamp(sc<float>(**STRENGTH[I]), 0.F, 1.F);
         const std::string& FADEV = **FADE[I];
@@ -574,8 +574,8 @@ namespace Hyprdrive::FlightBlur {
     }
 
     std::string debugReport(bool reset) {
-        std::string out = std::format("hyprdrive blur: enabled={} layout_samples={} flight_samples={} shutter={:.2f} | site strength asked/smeared/drawn trail mean/max px:",
-                                      Config::getValue<int>("plugin:hyprdrive:motion_blur:enabled"), layoutSamples(), samples(), g_shutter);
+        std::string out = std::format("hyprmosaic blur: enabled={} layout_samples={} flight_samples={} shutter={:.2f} | site strength asked/smeared/drawn trail mean/max px:",
+                                      Config::getValue<int>("plugin:hyprmosaic:motion_blur:enabled"), layoutSamples(), samples(), g_shutter);
         for (size_t i = 0; i < SITE_N; ++i)
             out += std::format(" {} {:.2f} {}/{}/{} trail {:.0f}/{:.0f}", SITES[i].name, amount(sc<ESite>(i), 0.F), g_siteStat[i].asked, g_siteStat[i].smeared, g_siteStat[i].drawn,
                                g_siteStat[i].smeared ? g_siteStat[i].trailSum / g_siteStat[i].smeared : 0.0, g_siteStat[i].trailMax);
@@ -593,7 +593,7 @@ namespace Hyprdrive::FlightBlur {
     }
 
     int layoutSamples() {
-        return std::clamp(Config::getValue<int>("plugin:hyprdrive:layout_motion_blur"), 0, 32);
+        return std::clamp(Config::getValue<int>("plugin:hyprmosaic:layout_motion_blur"), 0, 32);
     }
 
     void trackLayoutMotion(PHLMONITOR monitor, const std::function<bool(const PHLWINDOW&)>& skip) {

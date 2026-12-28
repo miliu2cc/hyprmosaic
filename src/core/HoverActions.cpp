@@ -84,7 +84,7 @@ namespace Hyprdrive::HoverActions {
             bool found = false;
             auto* hook = FunctionHooks::firstMatch("HoverActions", name, destination, {}, &found);
             if (!found)
-                Log::logger->log(Log::WARN, Log::logFnName(), "[hyprdrive] {} not found: {} on a hovered tile or dock preview acts on the focused window", name, what);
+                Log::logger->log(Log::WARN, Log::logFnName(), "[hyprmosaic] {} not found: {} on a hovered tile or dock preview acts on the focused window", name, what);
             if (hook && !hook->hook())
                 hook = nullptr;
             return hook;

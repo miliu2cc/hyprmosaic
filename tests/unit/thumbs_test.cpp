@@ -29,7 +29,7 @@ static void check(bool ok, const std::string& what) {
 }
 
 static fs::path g_log; // the stand-in's: one line per run, the file it was run on
-static const std::string KIND = "image/x-hyprdrive-thumbs-test";
+static const std::string KIND = "image/x-hyprmosaic-thumbs-test";
 
 static int runsOf(const fs::path& p) {
     std::ifstream in(g_log);

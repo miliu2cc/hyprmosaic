@@ -9,17 +9,17 @@ Search::SFrameRows Search::frameRows(CSession& S, PHLMONITOR monitor, MONITORID 
                                      const std::function<size_t()>& gridWindows) {
     const bool QUERIED = overviewSearchPaneUp(S);
 
-    const size_t MATCHES = !S.query.text.empty() ? matchingWindows() : 0;
+    const bool   SPATIAL = Hyprdrive::Config::getSpatialOverview();
+    const bool   SHOW_TILES = QUERIED && (!SPATIAL || !S.query.text.empty());
+    const size_t GRID_TILES = SHOW_TILES && monitor->m_activeWorkspace ? gridWindows() : 0;
+    // A minimized window can outlive its original desktop. The spatial
+    // panel still has its preview even though no strip cell can count it.
+    const size_t MATCHES = SPATIAL ? GRID_TILES : S.query.text.empty() ? 0 : matchingWindows();
     auto         RESULTS = QUERIED ? overviewSearchRows(S) : std::vector<SSearchRow>{};
     const uint64_t ROWSGEN = QUERIED ? overviewSearchRowsGen() : 0;
 
     // An app hit is a hit: "no matches" must not contradict a listed result.
     const bool EMPTYRESULT = QUERIED && !S.query.text.empty() && MATCHES == 0 && RESULTS.empty();
-
-    // How many previews the grid below is showing, which is what the row budget
-    // is a ratio OF. Needed BEFORE the trim: the trim is what decides how many
-    // rows exist, so a cap computed after it could never raise the ceiling.
-    const size_t GRID_TILES = QUERIED && monitor->m_activeWorkspace ? gridWindows() : 0;
 
     auto SECTIONS = overviewSearchSections(RESULTS);
     overviewTrimSectionsToFit(S, SECTIONS, monitor, GRID_TILES);
@@ -85,6 +85,12 @@ bool Search::stepField(CSession& S, PHLMONITOR monitor, bool zooming) {
     // and a target that wanders by a fraction of a pixel re-arms the spring --
     // which snaps within its epsilon -- every frame it steps.
     const float NEEDL       = FIELDMOTION.contentL > 0.F ? std::ceil(FIELDMOTION.contentL + OVERVIEW_PILL_ENDROOML) : 0.F;
+    if (Hyprdrive::Config::getSpatialOverview()) {
+        // The field and the results sheet have the same horizontal anchor at
+        // rest, on hover, and while typing. Only the text inside it scrolls.
+        const float WIDTH = std::min(OVERVIEW_PILL_FIELDQL, MAXFIELDL);
+        return FIELDMOTION.stepTo(WIDTH, std::max(0.F, NEEDL - WIDTH), Time::steadyNow());
+    }
     // While the overview zooms in or out around a pill at rest, the field
     // LANDS on its width: the glyphs are re-rasterised at each step of the
     // zoom, and a whole-px font size divided by a float scale wobbles a few
@@ -95,6 +101,7 @@ bool Search::stepField(CSession& S, PHLMONITOR monitor, bool zooming) {
 
 void Search::publish(CSession& S, MONITORID view, SSearchLayout&& LAYOUT, size_t GRID_TILES, float gridShiftL, bool QUERIED, const std::vector<SSearchRow>& RESULTS,
                      uint64_t rowsGen) {
+    LAYOUT.scene       = S.layoutOn(view).scene;
     LAYOUT.stripPlateL = S.layoutOn(view).stripPlateL;
     LAYOUT.gridTiles   = GRID_TILES;
     LAYOUT.gridNudgeL  = S.layoutOn(view).gridNudgeL;

@@ -33,7 +33,7 @@ namespace Hyprdrive::HoverTarget {
     // written in Lua says "the active window" (Omarchy's
     // o.workspaces.move_window passes hl.get_active_window()'s address, the
     // legacy movetoworkspace the focused window) --, the plugin's own code is
-    // not the caller (`ownCall`: a hyprdrive dispatcher, or an action run
+    // not the caller (`ownCall`: a hyprmosaic dispatcher, or an action run
     // from inside one already retargeted: plugin code names its windows),
     // there is a target, and it is not the focused window already (then
     // nothing changes).

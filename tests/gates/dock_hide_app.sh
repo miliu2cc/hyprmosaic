@@ -4,7 +4,7 @@
 # right click context menu where it completely hides the app (not just in a
 # different desktop but just never shows it)"). A per-app check in Get Info,
 # off by default, stored as the other Get Info lists are
-# ($XDG_STATE_HOME/hyprdrive/dock-hidden-apps, 0600). The settings panel's
+# ($XDG_STATE_HOME/hyprmosaic/dock-hidden-apps, 0600). The settings panel's
 # Dock > Hidden from Dock list shows it and its Show button
 # (`hdpanel dock-hidden unhide ID`) takes it off.
 # Fixtures: kitty (class kitty: a desktop id, so Get Info offers the row),
@@ -23,7 +23,7 @@ source "$(dirname "$0")/lib.sh"
 gate_begin dha
 control_build "a build before Hide from Dock (7ae523e)"
 rig_start
-cfg '{plugin={hyprdrive={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
 go 1; kw kitty 700 450; kw appz 600 400; sleep 1.2
 KITTY=$(addr_of kitty)
 dm() { dbg dockmenu; }
@@ -34,7 +34,7 @@ park() { $R ptr move $1 $2 >/dev/null; sleep 0.8; }
 click_row() { local B; B=$(rowbox "$1"); [ -n "$B" ] || return 1; park $(centre "$B"); $R ptr click left >/dev/null; sleep 0.6; }
 menu_on_kitty() { local B; B=$(box_of "icon kitty"); [ -n "$B" ] || return 1; park $(centre "$B"); $R ptr click right >/dev/null; sleep 0.8; }
 close_menu() { $R tap Escape >/dev/null; sleep 0.3; $R tap Escape >/dev/null; sleep 0.4; }
-SDIR() { SU sh -c 'd="${XDG_STATE_HOME:-$HOME/.local/state}/hyprdrive"; [ -d "$d" ] && echo "$d" || echo /tmp/hl-'"$HL_NAME"'/state/hyprdrive'; }
+SDIR() { SU sh -c 'd="${XDG_STATE_HOME:-$HOME/.local/state}/hyprmosaic"; [ -d "$d" ] && echo "$d" || echo /tmp/hl-'"$HL_NAME"'/state/hyprmosaic'; }
 store() { SU sh -c "cat \"$(SDIR)/$1\" 2>/dev/null" | tr '\n' ' '; }
 store_mode() { SU sh -c "stat -c %a \"$(SDIR)/$1\" 2>/dev/null"; }
 # The rig user cannot read this tree: it runs a copy of the panel's helper.

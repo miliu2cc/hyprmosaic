@@ -50,7 +50,7 @@ namespace ToolSearch {
         // survives a restart.
         std::string lastTargetPath() {
             const char* HOME = std::getenv("HOME");
-            return HOME ? std::string(HOME) + "/.cache/hyprdrive/translate-last" : "";
+            return HOME ? std::string(HOME) + "/.cache/hyprmosaic/translate-last" : "";
         }
 
         std::string& lastTargetMemo() {
@@ -166,7 +166,7 @@ namespace ToolSearch {
             posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
             posix_spawn_file_actions_addclose(&actions, fds[0]);
 
-            std::vector<std::string> argvS = {"sh", "-c", script, "hyprdrive-tool"};
+            std::vector<std::string> argvS = {"sh", "-c", script, "hyprmosaic-tool"};
             argvS.insert(argvS.end(), args.begin(), args.end());
             std::vector<char*> argv;
             for (auto& a : argvS)

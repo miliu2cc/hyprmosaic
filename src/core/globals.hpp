@@ -30,7 +30,7 @@ inline constexpr const char* HOUSE_ACCEL_BEZIER = "hyprdriveClose";
 float houseEase(bool decel, float t);
 
 // OVERVIEW_CPP_SPEC §13.12 X52. Keystroke-to-paint profiler for the search
-// path. Gated on $HYPRDRIVE_PROFILE so it is one predictable branch when
+// path. Gated on $HYPRMOSAIC_PROFILE so it is one predictable branch when
 // off ($SCROLLOVERVIEW_PROFILE also works, for one release); the standing rule is that a performance claim is closed by a measurement
 // of the moment complained about, and this is the instrument for that moment.
 namespace Prof {
@@ -40,8 +40,8 @@ namespace Prof {
         // the thing to measure is a moment you can reproduce in ten seconds.
         // The sentinel file is read once per plugin LOAD, so `touch` it and
         // hot-reload the plugin and the same instrument is live.
-        static const bool ON = std::getenv("HYPRDRIVE_PROFILE") != nullptr || std::getenv("SCROLLOVERVIEW_PROFILE") != nullptr ||
-                               Hyprdrive::DebugPaths::flagOn("hyprdrive-profile.on"); // ours only (DebugPaths.hpp)
+        static const bool ON = std::getenv("HYPRMOSAIC_PROFILE") != nullptr || std::getenv("SCROLLOVERVIEW_PROFILE") != nullptr ||
+                               Hyprdrive::DebugPaths::flagOn("hyprmosaic-profile.on"); // ours only (DebugPaths.hpp)
         return ON;
     }
 
@@ -102,7 +102,7 @@ namespace Membership {
     // environment is read once and the CALL SITE branches on it, which is what
     // makes "off" mean a predictable branch rather than a cheaper function.
     inline bool shadowEnabled() {
-        static const bool ON = std::getenv("HYPRDRIVE_MEMBERSHIP_SHADOW") != nullptr;
+        static const bool ON = std::getenv("HYPRMOSAIC_MEMBERSHIP_SHADOW") != nullptr;
         return ON;
     }
 
@@ -115,7 +115,7 @@ namespace Membership {
     // the Z20 class. Same discipline as above: off unless asked for, and it
     // writes to a file from inside the frame, so it is never a shipping path.
     inline bool renderShadowEnabled() {
-        static const bool ON = std::getenv("HYPRDRIVE_RENDERLIST_SHADOW") != nullptr;
+        static const bool ON = std::getenv("HYPRMOSAIC_RENDERLIST_SHADOW") != nullptr;
         return ON;
     }
 
@@ -136,7 +136,7 @@ namespace Membership {
     // other symptom at all. So: how long has it been since this window's last
     // preview draw, and had its entry already lapsed by the time we got here.
     inline bool previewShadowEnabled() {
-        static const bool ON = std::getenv("HYPRDRIVE_PREVIEW_SHADOW") != nullptr;
+        static const bool ON = std::getenv("HYPRMOSAIC_PREVIEW_SHADOW") != nullptr;
         return ON;
     }
 

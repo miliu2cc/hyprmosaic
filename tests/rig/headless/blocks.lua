@@ -1,11 +1,11 @@
 -- blocks.lua -- a headless-rig config with Omarchy's per-monitor workspace
--- blocks EMULATED (omarchy-blocks.lua) and Hyprdrive loaded through its real
+-- blocks EMULATED (omarchy-blocks.lua) and HyprMosaic loaded through its real
 -- 00-plugin.lua fragment, so the block publisher runs as on Omarchy:
 --
 --   hl.sh start --config tests/rig/headless/blocks.lua \
 --       --env HD_BLOCKS_LUA=tests/rig/headless/omarchy-blocks.lua \
---       --env HD_PLUGIN_LUA=config/hyprdrive/00-plugin.lua \
---       --env HYPRDRIVE_SO=/abs/hyprdrive.so --env XDG_STATE_HOME=/tmp/hl-<name>/state
+--       --env HD_PLUGIN_LUA=config/hyprmosaic/00-plugin.lua \
+--       --env HYPRMOSAIC_SO=/abs/hyprmosaic.so --env XDG_STATE_HOME=/tmp/hl-<name>/state
 --
 -- (hl.sh copies each file hyprtest cannot read and hands Hyprland the copy.)
 -- XDG_STATE_HOME must be a directory hyprtest owns: the emulation writes

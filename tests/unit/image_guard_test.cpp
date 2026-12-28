@@ -132,7 +132,7 @@ int main(int argc, char** argv) {
     CHECK(!decodable(std::string("<svg/>"), MAX_FILE_BYTES + 1, MAX_ICON_PIXELS));
 
     // A path that cannot be opened is the decoder's to fail on.
-    CHECK(decodable(std::string("/nonexistent/hyprdrive-image-guard")));
+    CHECK(decodable(std::string("/nonexistent/hyprmosaic-image-guard")));
 
     std::printf("image_guard_test: %d checks, %d failed\n", g_checks, g_failed);
     return g_failed ? 1 : 0;

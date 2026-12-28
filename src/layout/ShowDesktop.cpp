@@ -21,6 +21,7 @@
 #define protected public
 #include <hyprutils/animation/AnimatedVariable.hpp>
 #include "ShowDesktop.hpp"
+#include "Mosaic.hpp"
 #include "MotionClock.hpp"
 #include "ShowDesktopMath.hpp"
 #include "Config.hpp"
@@ -102,9 +103,9 @@ namespace Hyprdrive::ShowDesktop {
         }
 
         void trace(const std::string& s) {
-            if (!DebugPaths::flagOn("hyprdrive-mosaic.on"))
+            if (!DebugPaths::flagOn("hyprmosaic-mosaic.on"))
                 return;
-            if (FILE* const F = DebugPaths::openLog("hyprdrive-mosaic.log")) {
+            if (FILE* const F = DebugPaths::openLog("hyprmosaic-mosaic.log")) {
                 std::fprintf(F, "showdesktop %s\n", s.c_str());
                 std::fclose(F);
             }
@@ -224,8 +225,9 @@ namespace Hyprdrive::ShowDesktop {
                 if (!W || !W->mapped() || W->isHidden() || Hyprdrive::Compat::pinned(W) || W->m_workspace != WS || !W->m_realPosition)
                     continue;
                 // Its whole drawn box (border, decorations), at its place.
-                const CBox     B     = W->getFullWindowBoundingBox();
-                const Vector2D SHIFT = W->m_realPosition->goal() - W->m_realPosition->value();
+                const auto     MINI  = Mosaic::miniatureBox(W);
+                const CBox     B     = MINI ? *MINI : W->getFullWindowBoundingBox();
+                const Vector2D SHIFT = MINI ? Vector2D{} : W->m_realPosition->goal() - W->m_realPosition->value();
                 const SVec     D     = outOf({B.x + SHIFT.x, B.y + SHIFT.y, B.w, B.h}, SCREEN, MARGIN);
                 SWin e;
                 e.window = W;

@@ -6,7 +6,7 @@
 # OverviewStrip.cpp). The chrome was sized for a 2160 px tall screen and kept
 # those logical sizes everywhere: on 1280x800 the search row and the strip took
 # 34% of the screen open and 62% with a query.
-# State from `hyprdrive:debug search` (search.lib: rowL, bandH, stripPlateL,
+# State from `hyprmosaic:debug search` (search.lib: rowL, bandH, stripPlateL,
 # pill, container, ui, tip), `debug stripclean` (the strip plate) and `debug
 # drawn` (the grid's tiles), all rendered px except the *L logical heights.
 # Fixtures: HEADLESS-1 at each geometry below with a one-line kitty panel on the
@@ -44,7 +44,7 @@ gridtop() { local c t m=999999; for c in gsbeta gsgamma gsdelta; do t=$(drawn_y 
 calc() { awk "BEGIN { $1 }"; }
 bx() { echo "$1" | cut -d, -f"$2"; }   # bx "x,y,w,h" N
 search_start
-cfg "{plugin={hyprdrive={scale=0.84,layout=\"horizontal\",workspace_gap=40,anim_scale=1.053,mosaic={infinite_canvas=true,zoom_labels=\"hover\",default=true}$UIS}}}" >/dev/null
+cfg "{plugin={hyprmosaic={scale=0.84,layout=\"horizontal\",workspace_gap=40,anim_scale=1.053,mosaic={infinite_canvas=true,zoom_labels=\"hover\",default=true}$UIS}}}" >/dev/null
 $R eval "hl.monitor({ output = '$M', mode = '1920x1080@60', position = '0x0', scale = 1 })" >/dev/null; sleep 1
 $R win kitty +kitten panel --edge=top --lines=1 sleep 9999 >/dev/null; sleep 2
 go 2; kw gsalpha 700 450; kw gsecho 600 400; go 1; kw gsbeta 700 450; kw gsgamma 600 420; kw gsdelta 500 380; sleep 0.5

@@ -366,7 +366,7 @@ void closeMenu();
 // dock's next one replaces this. Drawn by renderOverlayMenu, last of the
 // overview's chrome; overlayMenuAnimating asks for its eases' frames.
 bool openOverlayMenu(PHLMONITOR monitor, const CBox& anchor, std::vector<OverlayMenu::SItem> items, std::function<OverlayMenu::SReply(const std::string&)> act,
-                     bool byKey);
+                     bool byKey, PHLWINDOW titleWindow = nullptr);
 bool overlayMenuOpen();
 // THE OVERVIEW'S WINDOW TILE MENU (OverviewTileMenu.cpp): the dock window
 // menu's actions on one window -- the same rows, run through activateRow as
@@ -408,22 +408,6 @@ void stopFavoritesWatch();
 bool menuContains(PHLMONITOR monitor, const Vector2D& point);
 bool menuClick(PHLMONITOR monitor, const Vector2D& point);
 
-// X34. A hotkey press. `number` is the reference's 1..10 -- the SLOT, so the
-// tenth app is 10 even though its key is <Super>0 -- and not a keycap, so a
-// config that rebinds the digits still names the same app. `shift` and `ctrl`
-// are the modifier the binding carries and they pick the same three behaviours
-// a click does: plain runs `click-action`, shift runs `shift-click-action`,
-// ctrl opens a new window. Out of range is not an error -- the reference
-// activates nothing and still shows the overlay, which is what tells you the
-// slot is empty.
-void hotkey(int number, bool shift, bool ctrl);
-
-// X34. `<Super>q`: show the number overlay for `shortcut_timeout`, and reveal
-// the dock while it is up if `hotkeys_show_dock`. Also runs after every hotkey.
-void showOverlay();
-
-// X34. Is the overlay up right now? For the acceptance rig, which has to know
-// what the frame it is about to capture is supposed to contain.
 // Damage the monitor when the pill's shape changes -- an app opening or closing,
 // the dock being switched off, the hovered icon moving -- and every frame while a
 // live preview is in it. MUST be called before the frame is rendered: damage
@@ -442,7 +426,7 @@ bool damageIfChanged(PHLMONITOR monitor);
 void forgetMonitor(MONITORID id);
 
 // WHY THIS DOCK IS ASKING FOR FRAMES, or nullptr when it is not: the name of
-// the needsFrames term that answered. For `hyprdrive:debug frames`, because a
+// the needsFrames term that answered. For `hyprmosaic:debug frames`, because a
 // monitor repainting with nothing moving is this plugin's most expensive bug
 // class and every previous hunt for one cost a custom build (2026-09-15).
 const char* frameReason(PHLMONITOR monitor);
@@ -466,7 +450,7 @@ void minimizeWithFlight(PHLMONITOR monitor, PHLWINDOW window, bool bounceOnLand 
 bool debugActivate(PHLMONITOR monitor, const std::string& wmClass);
 // ...and its context menu's "Move to this workspace" on that class's window.
 bool debugMoveHere(PHLMONITOR monitor, const std::string& wmClass);
-// `hyprdrive:debug dockmenu`: the hover pane's cells and the menu's rows.
+// `hyprmosaic:debug dockmenu`: the hover pane's cells and the menu's rows.
 std::string debugMenuReport(PHLMONITOR monitor);
 // `debug menutrace [clear]`: every frame a context menu (the dock's or an
 // overlay menu) drew lately -- opening or closing, its progress, its plate's
@@ -546,6 +530,7 @@ void dismissHoverPanelNow();
 void onWindowOpen(const PHLWINDOW& window);
 // A window closed (main.cpp's window.close listener): a menu row for it goes.
 void onWindowClose(const PHLWINDOW& window);
+void onWindowRules(const PHLWINDOW& window);
 // A window asked for attention (main.cpp's window.urgent listener): its app's
 // Get Info choice -- focus it, or drop the request (DockAttention.cpp).
 void onWindowUrgent(const PHLWINDOW& window);

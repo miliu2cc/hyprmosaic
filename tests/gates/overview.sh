@@ -23,7 +23,7 @@
 #      moves to 3's card), Omarchy's move (its bind names the ACTIVE window by
 #      address), Super+H (minimize); each over no tile: the focused window
 #      (lib.sh hover_actions)
-#   3. a click on a2's tile (`hyprdrive:debug tile a2`): the overview closes, a2
+#   3. a click on a2's tile (`hyprmosaic:debug tile a2`): the overview closes, a2
 #      has the focus, the pointer is on a2 -- at its centre (+-2 px) unless the
 #      click point was on a2 already (then it stays: OverviewLifecycle.cpp handoff)
 #   4. in the strip, desktop 2's card Super+dragged before desktop 1's: b1 is now
@@ -45,7 +45,7 @@ source "$(dirname "$0")/lib.sh"
 gate_begin ovw
 rig_start
 cfg '{general={layout="mosaic"}}'
-hq -j getoption plugin:hyprdrive:ui_scale | jq -e .str >/dev/null 2>&1 && cfg '{plugin={hyprdrive={ui_scale="1"}}}'
+hq -j getoption plugin:hyprmosaic:ui_scale | jq -e .str >/dev/null 2>&1 && cfg '{plugin={hyprmosaic={ui_scale="1"}}}'
 ev 'hl.bind("SUPER + F", hl.dsp.window.fullscreen({ action = "toggle" }))'
 go 2; kw b1 700 450; go 1; kw a1 700 450; kw a2 600 400; sleep 0.5
 $R ptr move 700 1000 >/dev/null; settle 3 geom; G0=$(geom); shot "$GOUT/before.png"

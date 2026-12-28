@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # reload_survivor -- a reload with Mosaic on and windows parked on specials never shown: the compositor lives.
 # Protects the owner's rule "never crash the compositor" and the Reload
-# Hyprdrive button (1.9.73): fedora's Hyprland died three times at a live
+# HyprMosaic button (1.9.73): fedora's Hyprland died three times at a live
 # reload (cores 4566 12-14, 348395 12-16, 4822 12-18), SEGV in
 # CConfigManager::postConfigReload emitting into code that was no longer
 # mapped. removeAlgo swaps the layout only on live workspaces
@@ -12,7 +12,7 @@
 #      as rules.lua parks xembedsniproxy), one on special:scratchpad shown and
 #      hidden again, one on desktop 2 then closed
 #   1. plugin unload, plugin load (its config reload), then a config reload:
-#      the compositor answers after each, hyprdrive listed again
+#      the compositor answers after each, hyprmosaic listed again
 #   2. no core dump at stop
 # Also reports (not a check) any "outlives the unload" line of the build's own
 # log, which names the workspace a surviving Mosaic object was on.
@@ -24,7 +24,7 @@ gate_begin rsv
 rig_start
 cfg '{general={layout="mosaic"}}'; sleep 1
 alive() { hq -j monitors >/dev/null 2>&1 && echo 1 || echo 0; }
-listed() { hq plugin list 2>/dev/null | grep -q '^Plugin hyprdrive' && echo 1 || echo 0; }
+listed() { hq plugin list 2>/dev/null | grep -q '^Plugin hyprmosaic' && echo 1 || echo 0; }
 
 kw desk 700 450
 kw tray 300 200

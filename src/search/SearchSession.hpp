@@ -78,14 +78,13 @@ struct CSession {
 
         // X52 secondary. ~40 call sites consult the window gate, so one frame
         // asks the same question about the same window dozens of times. The
-        // answer cannot change within a frame, so it is cached for the frame.
-        // The key carries the QUERY as well as the frame counter, not a
-        // generation number someone has to remember to bump.
+        // Cache it for this frame, query and window membership generation.
         //
         // These were function-local statics of an inline function. Same single
         // instance, but now they are reset with the query that keys them instead
         // of relying on the key comparison alone.
         uint64_t                                         memoFrame = ~0ULL;
+        uint64_t                                         memoMembers = 0;
         std::string                                      memoQuery;
         std::unordered_map<Desktop::View::CWindow*, bool> memo;
     } query;
@@ -112,7 +111,7 @@ struct CSession {
         // results are not known at the keystroke -- the providers answer over the
         // next frames -- so the keyboard hook sets this and the search render
         // step spends it once there is a result to select. Cleared by the spend,
-        // so a deliberate Tab back to the grid (-1) is never overridden.
+        // so a deliberate move back to the grid (-1) is never overridden.
         bool             selectFirstPending = false;
         bool             explicitSelection  = false;
         ESearchIntent    intent             = ESearchIntent::Typing;

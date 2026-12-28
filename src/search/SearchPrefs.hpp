@@ -2,7 +2,7 @@
 
 // WHAT SEARCH KNOWS ABOUT YOU, live (SearchPrefsModel.hpp has the rules and
 // the file format). One small private file,
-// $XDG_STATE_HOME/hyprdrive/search (0600, beside the dock's per-app lists and
+// $XDG_STATE_HOME/hyprmosaic/search (0600, beside the dock's per-app lists and
 // Get Info's icon overrides): the pins, the hidden results and groups, and
 // what was learned from picks.
 //
@@ -47,6 +47,6 @@ namespace Hyprdrive::SearchPrefs {
     std::string path();
     // Write what is owed now and remove the timer (PLUGIN_EXIT).
     void shutdown();
-    // `hyprdrive:debug searchprefs`: the counts, the path, what is owed.
+    // `hyprmosaic:debug searchprefs`: the counts, the path, what is owed.
     std::string report();
 }

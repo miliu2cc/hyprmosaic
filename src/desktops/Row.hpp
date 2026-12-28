@@ -7,12 +7,12 @@
 // Omarchy 4.5 gives every monitor a BLOCK of desktop numbers
 // (default/hypr/monitor-workspaces.lua: block 0 = 1-10, block 1 = 11-20, ...,
 // keyed by the monitor in ~/.local/state/omarchy/monitor-workspaces) and
-// renumbers into it on every config reload and monitor change. Hyprdrive used
+// renumbers into it on every config reload and monitor change. HyprMosaic used
 // one global row 1..N and renumbered back: the two fought. Now each monitor has
-// a Row, and Hyprdrive only ever numbers a desktop inside the row of the
+// a Row, and HyprMosaic only ever numbers a desktop inside the row of the
 // monitor it is on (DesktopPlan::check, Verdict::OutsideRow). Omarchy's
 // reconcile never moves a desktop that already sits in its own monitor's block,
-// so every layout Hyprdrive makes is a fixed point of it: no fight.
+// so every layout HyprMosaic makes is a fixed point of it: no fight.
 //
 // A row is SLOTS: slot 1..capacity are the block's own ids (base+1 ..
 // base+capacity); slot capacity+1, +2, ... are the row's OVERFLOW, ids
@@ -21,7 +21,7 @@
 // id (block*10+11 is the next block's). Omarchy sees an overflow id as a guest
 // of a block no monitor owns (block_of_id = (id-1)//10 is ~100000+): merge()'s
 // append_slot finds no room while the block is full, so it stays put; once the
-// block has room Hyprdrive's own compaction pulls it in first, in order --
+// block has room HyprMosaic's own compaction pulls it in first, in order --
 // where append_slot would put it.
 //
 // With blocks off (no Omarchy, Omarchy before 4.5, omarchy.lua not loaded)

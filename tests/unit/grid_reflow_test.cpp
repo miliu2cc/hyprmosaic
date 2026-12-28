@@ -37,7 +37,7 @@ static int g_checks = 0, g_failed = 0;
 using TP           = double;
 static double g_now = 0.0;
 static const auto ELAPSED = [](const TP& since) { return static_cast<float>(g_now - since); };
-// The house pair (MotionPresets.hpp "hyprdrive": decel 0.16,1 0.3,1, accel
+// The house pair (MotionPresets.hpp "hyprmosaic": decel 0.16,1 0.3,1, accel
 // 0.7,0 0.84,0), solved here by bisection: the steep start is the point.
 static float bezier(float x1, float y1, float x2, float y2, float x) {
     const auto AT = [](float p1, float p2, float u) { return 3 * (1 - u) * (1 - u) * u * p1 + 3 * (1 - u) * u * u * p2 + u * u * u; };

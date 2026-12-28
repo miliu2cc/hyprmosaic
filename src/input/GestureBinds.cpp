@@ -52,7 +52,7 @@ class CDispatcherGesture : public ITrackpadGesture {
 
 namespace PluginDetail {
 // Register / unregister a trackpad gesture. Used by the hyprlang keyword, the
-// Lua `hyprdrive.gesture` function, and the `hyprdrive:gesture` dispatcher.
+// Lua `hyprmosaic.gesture` function, and the `hyprmosaic:gesture` dispatcher.
 std::expected<void, std::string> applyTrackpadGesture(size_t fingerCount, eTrackpadGestureDirection direction, const std::string& action, uint32_t modMask, float deltaScale,
                                                              bool disableInhibit, const std::string& arg) {
     if (fingerCount <= 1 || fingerCount >= 10)
@@ -164,7 +164,7 @@ std::expected<void, std::string> applyTrackpadGesture(size_t fingerCount, eTrack
     return std::unexpected(std::format("Invalid gesture: {}", action));
 }
 
-// Lua-facing registrar (hyprdrive.gesture). takes the direction/mods as strings and resolves
+// Lua-facing registrar (hyprmosaic.gesture). takes the direction/mods as strings and resolves
 // them the same way the keyword does, then defers to applyTrackpadGesture.
 SDispatchResult onRegisterOverviewGesture(size_t fingerCount, const std::string& directionStr, const std::string& action, const std::string& mods, float deltaScale,
                                                  bool disableInhibit, const std::string& arg) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# reload_blocks -- `hyprdrive reload` with Omarchy's blocks, Mosaic in the config file and a disabled panel: every fullscreen window stays fullscreen.
+# reload_blocks -- `hyprmosaic reload` with Omarchy's blocks, Mosaic in the config file and a disabled panel: every fullscreen window stays fullscreen.
 # Protects: the owner's report 2026-11-11 (laptop, Omarchy edition 8210965):
-# `hyprdrive reload` took three fullscreen windows out of fullscreen, and the
+# `hyprmosaic reload` took three fullscreen windows out of fullscreen, and the
 # one on a fullscreen trip "went home". Layout mosaic IN THE CONFIG FILE; one
 # monitor (block 2) with desktops 1..n left outside its block by an older
 # build; the internal panel disabled at runtime, so every config reload
@@ -16,7 +16,7 @@
 # t2 + k2 on 2, k3 on 3, the XWayland wine_state on 4, k5 on 5); f1 and
 # wine_state fullscreen alone (settled), t2 fullscreen with company (a trip to
 # 3, a debt: k3.. move along); then the laptop's blocks (panel block 0,
-# HEADLESS-1 block 2) and the CLI's steps exactly (ui/bin/hyprdrive
+# HEADLESS-1 block 2) and the CLI's steps exactly (ui/bin/hyprmosaic
 # cmd_power("reload")): plugin list, 0.3 s, plugin unload, plugin list, plugin
 # load, plugin list, `hyprctl reload`; the panel is disabled again 0.6 s later.
 # Asserts:
@@ -27,12 +27,12 @@
 #   B. then a plain `hyprctl reload` (panel on, off again): no sample of the
 #      three leaves fullscreen, the trip is kept
 #   C. t2 out of fullscreen: home, on k2's desktop (whatever its id became)
-# Control: --so a4d6892 (/home/dragos/Projects/hyprdrive-native/hyprdrive.so,
+# Control: --so a4d6892 (/home/dragos/Projects/hyprmosaic-native/hyprmosaic.so,
 # the build before the fix): A fails (fullscreen 0 on f1 and t2, t2 home with
 # k2). Recorded 2026-11-11: FAILS as it must.
 source "$(dirname "$0")/lib.sh"
 gate_begin rlb
-control_build "a4d6892, e.g. /home/dragos/Projects/hyprdrive-native/hyprdrive.so"
+control_build "a4d6892, e.g. /home/dragos/Projects/hyprmosaic-native/hyprmosaic.so"
 
 RIG=$ROOT/tests/rig/headless
 seed() { SU bash -c "mkdir -p '$ST/state/omarchy' && chmod 755 '$ST' '$ST/state' '$ST/state/omarchy' && printf '$1' > '$ST/state/omarchy/monitor-workspaces'"; }
@@ -40,8 +40,8 @@ cc -O2 -o "$GOUT/wine_state" "$ROOT/tests/rig/xstate/wine_state.c" $(pkg-config 
 chmod 755 "$GOUT" "$GOUT/wine_state"
 
 seed '0\tHEADLESS-1\tHEADLESS-1\n'
-rig_start --config "$RIG/blocks.lua" --env "HD_BLOCKS_LUA=$RIG/omarchy-blocks.lua" --env "HD_PLUGIN_LUA=$ROOT/config/hyprdrive/00-plugin.lua" \
-    --env "HYPRDRIVE_SO=$SO" --env "XDG_STATE_HOME=$ST/state" --env "HD_LAYOUT=mosaic"
+rig_start --config "$RIG/blocks.lua" --env "HD_BLOCKS_LUA=$RIG/omarchy-blocks.lua" --env "HD_PLUGIN_LUA=$ROOT/config/hyprmosaic/00-plugin.lua" \
+    --env "HYPRMOSAIC_SO=$SO" --env "XDG_STATE_HOME=$ST/state" --env "HD_LAYOUT=mosaic"
 trace_on
 panel_off() { ev 'hl.monitor({ output = "HEADLESS-2", disabled = true })'; }
 check "mosaic from the config file" "$(is "$(hq getoption general:layout -j | jq -r .str)" mosaic)" "$(hq getoption general:layout -j | jq -r .str)"
@@ -68,7 +68,7 @@ seed '0\t\tHEADLESS-2\n2\tHEADLESS-1\tHEADLESS-1\n'; sleep 0.5
 : > "$GOUT/events.log"; SU socat -u "UNIX-CONNECT:$RT/hypr/$SIG/.socket2.sock" - > "$GOUT/events.log" 2>/dev/null & _bg_pids="${_bg_pids:-} $!"; sleep 0.3
 T0=$(trace | wc -l)
 sampler_start s 'echo "$(date +%s.%N | cut -c7-14) $(fsd) | $(ids)"'
-# ui/bin/hyprdrive cmd_power("reload"), step by step
+# ui/bin/hyprmosaic cmd_power("reload"), step by step
 hq plugin list >/dev/null; sleep 0.3
 hq plugin unload "$LOADED" >/dev/null; hq plugin list >/dev/null
 hq plugin load "$LOADED" >/dev/null; hq plugin list >/dev/null

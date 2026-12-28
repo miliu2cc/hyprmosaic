@@ -59,7 +59,7 @@ namespace Hyprdrive::DesktopSwitch {
         std::chrono::steady_clock::time_point g_activatingAt;
 
         bool refuseGameActivation(const PHLWINDOW& w) {
-            static auto& ON = Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:general:games_stay_put");
+            static auto& ON = Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:general:games_stay_put");
             if (!*ON || !w || !w->m_workspace || !FullscreenGuard::isGame(w))
                 return false;
             const auto MON = w->m_workspace->m_monitor.lock();
@@ -77,13 +77,13 @@ namespace Hyprdrive::DesktopSwitch {
         SNotchAccumulator g_notches;
 
         // The desktop strip (DesktopStrip.hpp).
-        constexpr const char* KEY_SMOOTH     = "plugin:hyprdrive:binds:scroll_desktops_smooth";
-        constexpr const char* KEY_TICKS      = "plugin:hyprdrive:binds:scroll_desktops_ticks";
-        constexpr const char* KEY_STICKY     = "plugin:hyprdrive:binds:scroll_desktops_sticky";
-        constexpr const char* KEY_STOP_EMPTY = "plugin:hyprdrive:binds:scroll_desktops_stop_at_empty";
-        constexpr const char* KEY_POPULATED  = "plugin:hyprdrive:binds:scroll_desktops_populated_only";
-        constexpr const char* KEY_BOUNCE     = "plugin:hyprdrive:animation:desktop_row_bounce";
-        constexpr const char* KEY_JUMP       = "plugin:hyprdrive:animation:desktop_jump_through";
+        constexpr const char* KEY_SMOOTH     = "plugin:hyprmosaic:binds:scroll_desktops_smooth";
+        constexpr const char* KEY_TICKS      = "plugin:hyprmosaic:binds:scroll_desktops_ticks";
+        constexpr const char* KEY_STICKY     = "plugin:hyprmosaic:binds:scroll_desktops_sticky";
+        constexpr const char* KEY_STOP_EMPTY = "plugin:hyprmosaic:binds:scroll_desktops_stop_at_empty";
+        constexpr const char* KEY_POPULATED  = "plugin:hyprmosaic:binds:scroll_desktops_populated_only";
+        constexpr const char* KEY_BOUNCE     = "plugin:hyprmosaic:animation:desktop_row_bounce";
+        constexpr const char* KEY_JUMP       = "plugin:hyprmosaic:animation:desktop_jump_through";
 
         // A switch in progress: the desktop its OUT half took away, and where
         // that one was on screen before Hyprland moved it (hkStartAnimation).
@@ -333,7 +333,7 @@ namespace Hyprdrive::DesktopSwitch {
             if (!found) {
                 // Not fatal: the switches then animate as Hyprland decides,
                 // which is what both toggles' defaults ask for anyway.
-                HyprlandAPI::addNotification(HYPRDRIVE_HANDLE, std::format("[hyprdrive] desktop animation toggles unavailable: no {}", mangled),
+                HyprlandAPI::addNotification(HYPRDRIVE_HANDLE, std::format("[hyprmosaic] desktop animation toggles unavailable: no {}", mangled),
                                              CHyprColor{1.0, 0.6, 0.2, 1.0}, 5000);
                 return nullptr;
             }

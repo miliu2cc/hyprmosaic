@@ -1,10 +1,10 @@
 #pragma once
 
-// THE TRAY ICON (owner, 2026-11-26: "a tray icon for hyprdrive so users can
-// easily access their settings"). Setting: plugin:hyprdrive:general:tray_icon,
+// THE TRAY ICON (owner, 2026-11-26: "a tray icon for hyprmosaic so users can
+// easily access their settings"). Setting: plugin:hyprmosaic:general:tray_icon,
 // on by default (Settings > General > Tray).
 //
-// Plain Hyprland: the icon is ui/tray/hyprdrive-tray, a StatusNotifierItem
+// Plain Hyprland: the icon is ui/tray/hyprmosaic-tray, a StatusNotifierItem
 // process of its own (D-Bus stays off the compositor thread), installed beside
 // this .so. This module only starts it and stops it:
 //   - started with its stdin on the read end of a pipe whose write end is held
@@ -23,7 +23,7 @@
 // Omarchy: nothing here runs. The bar button (ui/Panel.qml) is the icon, with
 // its own menu, and it reads the same setting.
 //
-// HYPRDRIVE_TRAY=0 in the compositor's environment: never start it (test rigs
+// HYPRMOSAIC_TRAY=0 in the compositor's environment: never start it (test rigs
 // that share the session bus with a real desktop).
 
 namespace Hyprdrive::TrayIcon {

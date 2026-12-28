@@ -1,6 +1,7 @@
 // MosaicPack: the tight mosaic (MosaicPackFinal.hpp's pack), the dwindle
 // tiles, the calculated limit, and the size each window arrives with.
 #include "MosaicPack.hpp"
+#include "MosaicAdaptive.hpp"
 #include "MosaicCanvas.hpp"
 
 #include <chrono>
@@ -90,6 +91,50 @@ int main() {
     const SRect  UHD{0, 0, 3820, 2096};
     const SRect  K4{0, 44, 3840, 2116};
     const double GAP = 10;
+
+    // Adaptive sizing uses a separate set of trial boxes. The same three
+    // terminal preferences should work on a large monitor and a small laptop.
+    {
+        namespace Adaptive = Hyprdrive::MosaicAdaptive;
+        std::vector<Adaptive::SItem> windows(3);
+        for (size_t i = 0; i < windows.size(); ++i)
+            windows[i] = {.preferred = {800, 600}, .minimum = {120, 90}, .frame = {800, 600}, .lastUsed = i + 1, .canProject = true};
+        const auto arrange = [&](SRect area) { return Adaptive::plan(windows, area, std::nullopt, GAP, nullptr); };
+        const auto large = arrange(UHD);
+        expect(large && large->boxes[0].w == 800 && large->boxes[2].h == 600 && std::ranges::count(large->miniature, true) == 0,
+               "adaptive: natural sizes when space allows");
+        const auto slight = arrange({0, 0, 2300, 650});
+        expect(slight && std::ranges::count(slight->miniature, true) == 0 && slight->boxes[0].w < slight->boxes[1].w && slight->boxes[2].w == 800,
+               "adaptive: older windows yield more before projecting anything");
+        const SRect desk{100, 44, 1920, 1036};
+        const auto three = arrange(desk);
+        expect(three && three->miniature == std::vector<bool>{true, false, false} && three->boxes[0].w == 256 && three->boxes[0].h == 192 &&
+                   contract(three->boxes, three->boxes, desk, GAP), "adaptive: three terminals, one proportional miniature and no overlaps");
+        windows[0].projected = true;
+        const auto tight = arrange({0, 0, 2180, 650});
+        expect(tight && tight->miniature[0], "adaptive: a projected window waits for return headroom");
+        const auto room = arrange({0, 0, 2250, 650});
+        expect(room && std::ranges::count(room->miniature, true) == 0, "adaptive: recover as space returns");
+        windows[0].lastUsed = 4;
+        const auto restored = arrange(desk);
+        expect(restored && restored->miniature == std::vector<bool>{false, true, false} && restored->boxes[0].w == 800,
+               "adaptive: restoring promotes the miniature and demotes the oldest neighbour");
+        windows[1].canProject = false;
+        const auto protectedItem = arrange(desk);
+        expect(protectedItem && protectedItem->miniature == std::vector<bool>{false, false, true}, "adaptive: respect exclusions");
+        windows[0].maximum = {640, 480};
+        const auto capped = arrange(UHD);
+        expect(capped && capped->boxes[0].w == 640 && capped->boxes[0].h == 480 && windows[0].preferred.w == 800,
+               "adaptive: cap the configured size without changing the preference");
+        for (auto& window : windows) {
+            window.canProject = false;
+            window.minimum = {400, 300};
+        }
+        const auto crowded = arrange({0, 0, 1230, 390});
+        expect(crowded && std::ranges::all_of(crowded->boxes, [](const SRect& box) { return box.w >= 400 && box.h >= 300; }),
+               "adaptive: respect per-client minimum size under pressure");
+        expect(!arrange({0, 0, 300, 200}), "adaptive: impossible minimums hand off to the fallback layout");
+    }
 
     // One window: its own size, dead centre.
     {

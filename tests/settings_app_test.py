@@ -7,12 +7,12 @@ without a compositor (native port B1, A18-A20). Part of `make check`.
     the two front ends cannot drift: Quickshell refuses imports from outside the
     app's directory, which is why they are links and not ../ imports;
   - hdpanel, Omarchy forced: animation leaves and Mosaic binds are what they
-    were before the port (the same lines, Mosaic's inside hyprdrive_omarchy());
-  - hdpanel, plain Hyprland: no chord is taken by "auto", an explicit chord is,
+    were before the port (the same lines, Mosaic's inside hyprmosaic_omarchy());
+  - hdpanel, plain Hyprland: auto takes the cycle chord and leaves the arrows free,
     "none" takes nothing; animations come back from the user's own snapshot,
     with a vanished curve falling back to `default`, and with no snapshot a
     reload is asked for instead of Omarchy's curves;
-  - the hyprdrive-settings launcher on Omarchy: the panel when the Omarchy
+  - the hyprmosaic-settings launcher on Omarchy: the panel when the Omarchy
     shell answers, the standalone app when it does not.
 """
 import json
@@ -48,13 +48,13 @@ for qml in sorted((ROOT / "ui" / "settings").glob("*.qml")):
     text = qml.read_text()
     check("%s: no Omarchy shell imports" % qml.name, not re.search(r"^\s*import\s+qs\.", text, re.M))
     check("%s: no ../ imports (Quickshell blackholes them)" % qml.name, not re.search(r'^\s*import\s+"\.\./', text, re.M))
-for f in ("Schema.js", "Model.js", "hyprdrive-icon.png"):
+for f in ("Schema.js", "Model.js", "hyprmosaic-icon.png"):
     p = ROOT / "ui" / "settings" / f
     check("settings/%s is the panel's file" % f,
           p.is_symlink() and p.resolve() == (ROOT / "ui" / f).resolve())
 
 # Every row type and condition the panel renders, the app renders too.
-panel = (ROOT / "ui" / "HyprdrivePanel.qml").read_text()
+panel = (ROOT / "ui" / "HyprMosaicPanel.qml").read_text()
 app = (ROOT / "ui" / "settings" / "SettingsPage.qml").read_text()
 for kind in sorted(set(re.findall(r'case "(\w+)": return \w+Control', panel))):
     check("row type %s handled" % kind, ('case "%s": return' % kind) in app)
@@ -64,12 +64,12 @@ for cond in sorted(set(re.findall(r'case "(\w+)": return k', panel))):
 
 # ---------------------------------------------------------------- hdpanel
 def load(integration):
-    os.environ.pop("HYPRDRIVE_NO_OMARCHY", None)
-    os.environ["HYPRDRIVE_INTEGRATION"] = integration
+    os.environ.pop("HYPRMOSAIC_NO_OMARCHY", None)
+    os.environ["HYPRMOSAIC_INTEGRATION"] = integration
     # No compositor: hyprctl() must find nothing rather than a real session.
     os.environ["XDG_RUNTIME_DIR"] = tempfile.mkdtemp()
     os.environ["HYPRLAND_INSTANCE_SIGNATURE"] = "none"
-    os.environ["PATH"] = "/nonexistent"  # no hyprdrive-integration CLI either
+    os.environ["PATH"] = "/nonexistent"  # no hyprmosaic-integration CLI either
     # load_module() is gone in newer Pythons: spec + exec_module instead.
     loader = SourceFileLoader("hdpanel_" + integration, str(ROOT / "ui" / "bin" / "hdpanel"))
     m = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
@@ -87,8 +87,8 @@ check("omarchy: off disables Omarchy's leaves + windowsMove",
       all("leaf = '%s', enabled = false" % l[0] in off for l in om.OMARCHY_ANIM_LEAVES) and "windowsMove" in off)
 check("omarchy: on restores looknfeel's curves", restored and "easeOutQuint" in on and "popin 87%" in on)
 lines = "\n".join(om.mosaic_lua({"keys": {om.MOSAIC_ON: True}}))
-check("omarchy: auto = Super+L + Super+arrows, under hyprdrive_omarchy()",
-      "if hyprdrive_omarchy and hyprdrive_omarchy() then" in lines and "hl.unbind('SUPER + L')" in lines and "SUPER + LEFT" in lines)
+check("omarchy: auto = Super+Shift+R + Super+arrows, under hyprmosaic_omarchy()",
+      "if hyprmosaic_omarchy and hyprmosaic_omarchy() then" in lines and "hl.unbind('SUPER + SHIFT + R')" in lines and "SUPER + LEFT" in lines)
 
 na = load("none")
 check("integration forced none", na.integration() == "none")
@@ -97,18 +97,18 @@ check("none: chords 'none' bind nothing", "hl.bind(" not in lines and "hl.unbind
 lines = na.mosaic_lua({"keys": {na.MOSAIC_ON: True, na.MOSAIC_CYCLE: "SUPER + M", na.MOSAIC_FOCUS: "SUPER + ALT"}})
 txt = "\n".join(lines)
 check("none: an explicit chord is bound unguarded",
-      "hl.unbind('SUPER + M')" in txt and "'SUPER + ALT + LEFT'" in txt and "hyprdrive_omarchy" not in txt)
+      "hl.unbind('SUPER + M')" in txt and "'SUPER + ALT + LEFT'" in txt and "hyprmosaic_omarchy" not in txt)
 lines = na.mosaic_lua({"keys": {na.MOSAIC_ON: True, na.MOSAIC_CYCLE: "auto", na.MOSAIC_FOCUS: "auto"}})
-cyc = [l for l in lines if l.startswith("hl.") and "SUPER + L" in l]
-check("none: auto cycle = Super+L, unbind-then-bind, not desktop-guarded (J4/A18)",
-      cyc == ["hl.unbind('SUPER + L')",
-              "hl.bind('SUPER + L', hl.dsp.exec_cmd('/x/hd-layout-cycle'), { description = 'Cycle workspace layout' })"], repr(cyc))
-check("none: auto focus binds only inside hyprdrive_omarchy()",
-      all(l.startswith("    ") for l in lines if ("hl.bind(" in l or "hl.unbind(" in l) and "SUPER + L" not in l)
+cyc = [l for l in lines if l.startswith("hl.") and "SUPER + SHIFT + R" in l]
+check("none: auto cycle = Super+Shift+R, unbind-then-bind, not desktop-guarded (J4/A18)",
+      cyc == ["hl.unbind('SUPER + SHIFT + R')",
+              "hl.bind('SUPER + SHIFT + R', hl.dsp.exec_cmd('/x/hd-layout-cycle'), { description = 'Cycle workspace layout' })"], repr(cyc))
+check("none: auto focus binds only inside hyprmosaic_omarchy()",
+      all(l.startswith("    ") for l in lines if ("hl.bind(" in l or "hl.unbind(" in l) and "SUPER + SHIFT + R" not in l)
       and any("SUPER + LEFT" in l for l in lines))
 lines = om.mosaic_lua({"keys": {om.MOSAIC_ON: True}})
-check("omarchy: the cycle bind is unchanged (Super+L -> the script beside hdpanel)",
-      "hl.bind('SUPER + L', hl.dsp.exec_cmd('/x/hd-layout-cycle'), { description = 'Cycle workspace layout' })" in lines)
+check("omarchy: the cycle bind is unchanged (Super+Shift+R -> the script beside hdpanel)",
+      "hl.bind('SUPER + SHIFT + R', hl.dsp.exec_cmd('/x/hd-layout-cycle'), { description = 'Cycle workspace layout' })" in lines)
 store = {"animSnapshot": [
     {"name": "global", "enabled": True, "speed": 8.0, "bezier": "default", "style": ""},
     {"name": "windows", "enabled": True, "speed": 4.0, "bezier": "snappy", "style": "popin 80%"},
@@ -144,23 +144,23 @@ def launch(panel_answers, *args):
         qs = pathlib.Path(d) / "qs"
         qs.write_text('#!/bin/sh\necho "$*" >> "%s"\n'
                       'case "$*" in\n'
-                      '  *"ipc call dragos.hyprdrive"*) [ "$PANEL" = 1 ] && exit 0; exit 255 ;;\n'
-                      '  *"ipc call hyprdrive-settings"*) exit 255 ;;\n'
+                      '  *"ipc call local.hyprmosaic"*) [ "$PANEL" = 1 ] && exit 0; exit 255 ;;\n'
+                      '  *"ipc call hyprmosaic-settings"*) exit 255 ;;\n'
                       'esac\nexit 0\n' % log)
         qs.chmod(0o755)
-        env = {"PATH": "%s:/usr/bin:/bin" % d, "HOME": d, "HYPRDRIVE_INTEGRATION": "omarchy",
+        env = {"PATH": "%s:/usr/bin:/bin" % d, "HOME": d, "HYPRMOSAIC_INTEGRATION": "omarchy",
                "PANEL": "1" if panel_answers else "0"}
-        r = subprocess.run(["sh", str(ROOT / "ui" / "settings" / "hyprdrive-settings")] + list(args),
+        r = subprocess.run(["sh", str(ROOT / "ui" / "settings" / "hyprmosaic-settings")] + list(args),
                            env=env, capture_output=True, text=True, timeout=20)
         return r.returncode, (log.read_text().splitlines() if log.exists() else [])
 
 
 rc, calls = launch(True)
 check("omarchy, panel up: the panel opens, nothing else",
-      rc == 0 and len(calls) == 1 and "ipc call dragos.hyprdrive open" in calls[0], repr(calls))
+      rc == 0 and len(calls) == 1 and "ipc call local.hyprmosaic open" in calls[0], repr(calls))
 rc, calls = launch(False)
 check("omarchy, no shell: falls back to the standalone app",
-      rc == 0 and calls and "ipc call dragos.hyprdrive open" in calls[0]
+      rc == 0 and calls and "ipc call local.hyprmosaic open" in calls[0]
       and calls[-1].startswith("-n -p ") and calls[-1].endswith("settings/shell.qml"), repr(calls))
 rc, calls = launch(False, "--pane", "dock")
 check("omarchy, no shell: the deep link reaches the standalone app",
@@ -190,22 +190,26 @@ check("schema: every bind row id is one hdpanel fills",
 # press: "Not bound by default: bind ... in your config").
 check("keybinds: every toggle row is an hdpanel bind switch",
       set(re.findall(r'toggle: "(\w+)"', schema)) == set(na.BIND_SWITCHES))
-# Off by default, but show desktop (user, 2026-11-10: "leave it on by
-# default"): untouched settings bind Super+D to it, and only that.
+check("keybinds: Mosaic and the auto cycle are on at first save",
+      na.mosaic_state({}) == (True, False) and na.mosaic_chords({})[0] == "SUPER + SHIFT + R")
 txt = "\n".join(na.keybinds_lua({}))
-check("keybinds: by default only show desktop binds -- Super+D, guarded",
-      txt.count("hl.bind(") == 1 and "pcall(function() return hl.plugin.hyprdrive.show_desktop() end)" in txt
-      and "hl.unbind('SUPER + D')" in txt and "hl.bind('SUPER + D', a0, { description = 'Show desktop' })" in txt)
-check("keybinds: show desktop off -> no binds", na.keybinds_lua({"binds": {"show_desktop": False}}) == [])
-txt = "\n".join(na.keybinds_lua({"binds": {"minimize": True, "settings": True}}))
-check("keybinds: minimize on = guarded unbind-then-bind of Super+H",
-      "pcall(function() return hl.plugin.hyprdrive.minimize('window') end)" in txt
-      and "hl.unbind('SUPER + H')" in txt and "hl.bind('SUPER + H', a0, { description = 'Minimize window' })" in txt)
-check("keybinds: settings on = Super+Comma", "hl.bind('SUPER + COMMA', a0, { description = 'Hyprdrive settings' })" in txt)
-txt = "\n".join(na.keybinds_lua({"keys": {na.HOT_KEYS: True}, "binds": {"show_desktop": False}}))
-check("keybinds: dock hotkeys on = Super+1..0 to hotkey()",
-      "hl.unbind('SUPER + code:10')" in txt and "hl.plugin.hyprdrive.hotkey('10')" in txt and txt.count("hl.bind(") == 10)
-check("keybinds: dock hotkeys rebind (reload)", meta[na.HOT_KEYS].get("reload") is True)
+check("keybinds: default window commands are guarded",
+      txt.count("hl.bind(") == 3 and "pcall(function() return hl.plugin.hyprmosaic.show_desktop() end)" in txt
+      and "hl.unbind('SUPER + D')" in txt and "hl.bind('SUPER + D', action, { description = 'Show desktop' })" in txt)
+check("keybinds: minimize uses Super+N and never toggles a minimized window",
+      "pcall(function() return hl.plugin.hyprmosaic.minimize('only') end)" in txt
+      and "hl.unbind('SUPER + N')" in txt and "hl.bind('SUPER + N', action, { description = 'Minimize window' })" in txt)
+check("keybinds: Super+Shift+N restores the last minimized window",
+      "pcall(function() return hl.plugin.hyprmosaic.minimize('restore') end)" in txt
+      and "hl.bind('SUPER + SHIFT + N', action, { description = 'Restore last minimized window' })" in txt)
+check("keybinds: disabling the three defaults frees all window shortcuts",
+      na.keybinds_lua({"binds": {"minimize": False, "restore": False, "show_desktop": False}}) == [])
+txt = "\n".join(na.keybinds_lua({"binds": {"settings": True}}))
+check("keybinds: settings on = Super+Comma", "hl.bind('SUPER + COMMA', action, { description = 'HyprMosaic settings' })" in txt)
+old_dock_key = na.PLUGIN + "dock:hot_keys"
+txt = "\n".join(na.keybinds_lua({"keys": {old_dock_key: True}}))
+check("keybinds: legacy dock settings cannot take number keys",
+      "code:" not in txt and ".hotkey(" not in txt and old_dock_key not in meta and 'bind: "hotkeys"' not in schema)
 with tempfile.TemporaryDirectory() as d:
     na.FRAGDIR = pathlib.Path(d)
     na.STORE = pathlib.Path(d) / "panel.json"
@@ -213,13 +217,13 @@ with tempfile.TemporaryDirectory() as d:
     na.hyprctl = lambda *a: reloads.append(a) or ""
     na.cmd_bind_set(["minimize", "on"])
     frag = (pathlib.Path(d) / na.PANEL_FRAG).read_text()
-    check("bind-set minimize on: 40-panel.lua binds it under hyprdrive_loaded(), reloads",
-          "if hyprdrive_loaded and hyprdrive_loaded() then" in frag and "hl.bind('SUPER + H'" in frag and ("reload",) in reloads)
-    check("bind-set: the dump reports it", na.bind_switches(na.load_store()) == {"minimize": True, "settings": False, "show_desktop": True, "last_window": False})
+    check("bind-set minimize on: 40-panel.lua binds it under hyprmosaic_loaded(), reloads",
+          "if hyprmosaic_loaded and hyprmosaic_loaded() then" in frag and "hl.bind('SUPER + N'" in frag and ("reload",) in reloads)
+    check("bind-set: the dump reports it", na.bind_switches(na.load_store()) == {"minimize": True, "restore": True, "settings": False, "show_desktop": True, "last_window": False})
     reloads.clear()
     na.cmd_bind_set(["minimize", "off"])
     check("bind-set minimize off: gone, and reloads",
-          "SUPER + H" not in (pathlib.Path(d) / na.PANEL_FRAG).read_text() and ("reload",) in reloads)
+          "SUPER + N" not in (pathlib.Path(d) / na.PANEL_FRAG).read_text() and ("reload",) in reloads)
 
 # REFRESH (make install's): 40-panel.lua as this version writes it, from the
 # settings already saved, panel.json untouched -- so a switch a release turns
@@ -235,16 +239,38 @@ with tempfile.TemporaryDirectory() as d:
         na.cmd_refresh([])
     frag = (pathlib.Path(d) / na.PANEL_FRAG).read_text()
     check("refresh, settings never touched: 40-panel.lua binds Super+D to show desktop",
-          "hl.bind('SUPER + D', a0, { description = 'Show desktop' })" in frag)
-    check("refresh: panel.json not written, nothing reloaded", not na.STORE.exists() and reloads == [])
+          "hl.bind('SUPER + D', action, { description = 'Show desktop' })" in frag)
+    check("refresh: panel.json not written, nothing reloaded", not na.STORE.exists() and all(call[0] == "getoption" for call in reloads))
     na.STORE.write_text('{"binds": {"show_desktop": false, "minimize": true}}')
     before = na.STORE.read_text()
     with _cl.redirect_stdout(_io.StringIO()):
         na.cmd_refresh([])
     frag = (pathlib.Path(d) / na.PANEL_FRAG).read_text()
     check("refresh: a switch turned off stays off, one turned on stays on",
-          "SUPER + D" not in frag and "hl.bind('SUPER + H'" in frag)
+          "hl.bind('SUPER + D'" not in frag and "hl.bind('SUPER + N'" in frag)
     check("refresh: panel.json byte for byte as it was", na.STORE.read_text() == before)
+
+# Nix upgrades the panel during a parse, with compositor IPC unavailable.
+with tempfile.TemporaryDirectory() as d:
+    offline = load("none")
+    offline.FRAGDIR = pathlib.Path(d)
+    offline.STORE = offline.FRAGDIR / "panel.json"
+    saved = {"keys": {old_dock_key: True, offline.MOSAIC_CYCLE: "SUPER + M"},
+             "binds": {"minimize": False}, "bindChords": {"restore": "SUPER + ALT + N"}}
+    offline.STORE.write_text(json.dumps(saved))
+    panel_path = offline.FRAGDIR / offline.PANEL_FRAG
+    panel_path.write_text("-- stale bindings\n" + offline.BEGIN + "\n-- keep me\n" + offline.END + "\n")
+    offline.main(["hdpanel", "refresh", "--offline"])
+    frag = panel_path.read_text()
+    check("offline refresh: keeps custom chords and disabled switches",
+          "hl.bind('SUPER + M'" in frag and "hl.bind('SUPER + ALT + N'" in frag
+          and "hl.bind('SUPER + N'" not in frag and "hl.bind('SUPER + SHIFT + R'" not in frag)
+    check("offline refresh: no live session, retired dock keys or gesture migration",
+          offline._env() is None and "hot_keys" not in frag and ".hotkey(" not in frag
+          and offline.STORE.read_text() == json.dumps(saved))
+    check("offline refresh: updates the generated section only",
+          "Keybindings v2" in frag and "stale bindings" not in frag and "-- keep me" in frag)
+    os.environ["PATH"] = path_save
 
 # ------------------------------------------------------- the chord editor
 # Settings -> Keybinds edits chords: click a key, press the new one (the QML),
@@ -272,10 +298,12 @@ def bnd(mask, key, desc, submap=""):
 
 
 BINDS = [bnd(64, "K", "Keybindings"), bnd(64, "comma", "Dismiss notification"), bnd(64, "", "Switch to workspace 3"),
-         bnd(64, "H", "Minimize window"), bnd(64, "mouse_down", "Next desktop (empty ones too)"),
+         bnd(64, "N", "Minimize window"), bnd(65, "N", "Restore last minimized window"),
+         bnd(64, "mouse_down", "Next desktop (empty ones too)"),
          bnd(64, "mouse_up", "Previous desktop (empty ones too)"), bnd(72, "LEFT", "Move left"),
-         bnd(64, "L", "Cycle workspace layout"), bnd(64, "R", "x", submap="hyprdrive")]
-OURS = [{"mods": "SUPER", "key": "H", "dispatcher": "minimize", "submap": ""},
+         bnd(65, "R", "Cycle workspace layout"), bnd(64, "R", "x", submap="hyprmosaic")]
+OURS = [{"mods": "SUPER", "key": "N", "dispatcher": "minimize", "arg": "only", "submap": ""},
+        {"mods": "SUPER + SHIFT", "key": "N", "dispatcher": "minimize", "arg": "restore", "submap": ""},
         {"mods": "SUPER", "key": "mouse_down", "dispatcher": "desktop", "submap": ""}]
 SUBMAP = ["default"]
 CALLS = []
@@ -285,7 +313,7 @@ def fake_hyprctl(*a):
     CALLS.append(a)
     if a[:2] == ("binds", "-j"):
         return json.dumps(BINDS)
-    if a[:2] == ("hyprdrive-binds", "-j"):
+    if a[:2] == ("hyprmosaic-binds", "-j"):
         return json.dumps(OURS)
     if a == ("submap",):
         return SUBMAP[0] + "\n"
@@ -316,12 +344,16 @@ c = na.check_chord({}, "settings", "SUPER + COMMA")
 check("bind-check: key names match case-insensitively", len(c["owners"]) == 1, c)
 c = na.check_chord({}, "settings", "SUPER + 3")
 check("bind-check: Super+3 hits a keyless code:12 workspace bind", len(c["owners"]) == 1, c)
-c = na.check_chord({}, "settings", "SUPER + H")
-check("bind-check: hyprdrive's own row (hyprdrive-binds), named",
-      c["owners"] == [{"kind": "hyprdrive", "id": "minimize", "description": "Minimize window",
-                       "chord": "SUPER + H", "row": "Minimize"}], c)
-check("bind-check: the row itself is self", na.check_chord({}, "minimize", "SUPER + H")["self"])
-check("bind-check: the layout cycle by its description", na.check_chord({}, "settings", "SUPER + L")["owners"][0]["id"] == "layout_cycle")
+c = na.check_chord({}, "settings", "SUPER + N")
+check("bind-check: hyprmosaic's own row (hyprmosaic-binds), named",
+      c["owners"] == [{"kind": "hyprmosaic", "id": "minimize", "description": "Minimize window",
+                       "chord": "SUPER + N", "row": "Minimize"}], c)
+check("bind-check: the row itself is self", na.check_chord({}, "minimize", "SUPER + N")["self"])
+check("bind-check: restoring is a separate row", na.check_chord({}, "restore", "SUPER + SHIFT + N")["self"])
+rows = na.keybinds({})
+check("keybinds: separate minimize and restore chords",
+      [r["chord"] for r in rows["minimize"]] == ["SUPER + N"] and [r["chord"] for r in rows["restore"]] == ["SUPER + SHIFT + N"])
+check("bind-check: the layout cycle by its description", na.check_chord({}, "settings", "SUPER + SHIFT + R")["owners"][0]["id"] == "layout_cycle")
 c = na.check_chord({}, "focus", "SUPER + ALT + ARROWS")
 check("bind-check: MODS + ARROWS checks all four arrows", [o["description"] for o in c["owners"]] == ["Move left"], c)
 c = na.check_chord({}, "desktop", "SUPER + mouse_down")
@@ -340,17 +372,17 @@ with tempfile.TemporaryDirectory() as d:
     check("bind-set CHORD: stored, row on, reloads", st["bindChords"]["settings"] == "SUPER + SHIFT + S"
           and st["binds"]["settings"] is True and ("reload",) in CALLS, st)
     check("bind-set CHORD: 40-panel.lua binds it, action before unbind",
-          "hl.bind('SUPER + SHIFT + S', a0, { description = 'Hyprdrive settings' })" in frag()
-          and frag().index("hl.plugin.hyprdrive.settings()") < frag().index("hl.unbind('SUPER + SHIFT + S')"))
+          "hl.bind('SUPER + SHIFT + S', action, { description = 'HyprMosaic settings' })" in frag()
+          and frag().index("hl.plugin.hyprmosaic.settings()") < frag().index("hl.unbind('SUPER + SHIFT + S')"))
     a = answer(na.cmd_bind_set, ["settings", "SUPER + K"])
     check("bind-set over a config bind takes it and says so", a["took"] == ["Keybindings"] and "hl.unbind('SUPER + K')" in frag(), a)
     answer(na.cmd_bind_set, ["settings", "off"])
-    check("bind-set off keeps the chord", na.load_store()["bindChords"]["settings"] == "SUPER + K" and "description = 'Hyprdrive settings'" not in frag())
+    check("bind-set off keeps the chord", na.load_store()["bindChords"]["settings"] == "SUPER + K" and "description = 'HyprMosaic settings'" not in frag())
     answer(na.cmd_bind_set, ["minimize", "on"])
-    a = answer(na.cmd_bind_set, ["settings", "SUPER + H", "--replace"])
+    a = answer(na.cmd_bind_set, ["settings", "SUPER + N", "--replace"])
     st = na.load_store()
-    check("--replace turns hyprdrive's own owner off", a.get("freed") == ["minimize"] and st["binds"]["minimize"] is False
-          and "hl.bind('SUPER + H', a0, { description = 'Hyprdrive settings' })" in frag(), a)
+    check("--replace turns hyprmosaic's own owner off", a.get("freed") == ["minimize"] and st["binds"]["minimize"] is False
+          and "hl.bind('SUPER + N', action, { description = 'HyprMosaic settings' })" in frag(), a)
     a = answer(na.cmd_bind_set, ["layout_cycle", "SUPER ALT, M"])
     check("bind-set layout_cycle CHORD = the cycle_bind key", na.load_store()["keys"][na.MOSAIC_CYCLE] == "SUPER + ALT + M", a)
     answer(na.cmd_bind_set, ["focus", "super ctrl"])
@@ -413,7 +445,7 @@ def _when_cases(path):
     body = body[:body.index("default: return true")]
     return set(_re.findall(r'case "(\w+)":', body))
 _whens = set(_re.findall(r'when: "(\w+)"', (ROOT / "ui" / "Schema.js").read_text()))
-for _page in ("ui/HyprdrivePanel.qml", "ui/settings/SettingsPage.qml"):
+for _page in ("ui/HyprMosaicPanel.qml", "ui/settings/SettingsPage.qml"):
     _missing = sorted(_whens - _when_cases(_page))
     check("every Schema.js `when` has a rowEnabled case in " + _page, not _missing, " ".join(_missing))
 

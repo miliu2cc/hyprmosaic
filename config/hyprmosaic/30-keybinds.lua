@@ -1,0 +1,89 @@
+-- hyprmosaic fragment 30-keybinds -- default shortcuts and the overview submap.
+--
+-- MACHINE-OWNED above the raw-snippet marker; USER-OWNED below it. Everything
+-- above BEGIN is rewritten wholesale when this fragment is regenerated;
+-- everything between BEGIN and END is carried across verbatim.
+--
+-- Tapping SUPER alone toggles the overview. There is deliberately NO bind here:
+-- the plugin detects the tap itself (main.cpp registerTapSuper), because on
+-- 0.56 every bind form on SUPER_L fires the same whether SUPER was tapped or
+-- held as a modifier, so a bind fires on every SUPER+<key> shortcut too.
+-- Disable with: plugin:hyprmosaic:tap_super = false
+--
+-- SUPER+SPACE stays whatever you bound it to (the Omarchy menu on Omarchy). A
+-- tap (press and release, no other key) is not a chord, so the two do not fight.
+--
+-- SUPER+1..0 stay your workspace binds.
+
+if hyprmosaic_loaded and hyprmosaic_loaded() then
+    local dest = (os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.config")) .. "/hypr/hyprmosaic"
+    -- A fresh Nix install has no panel fragment. Once the panel writes it,
+    -- it owns these shortcuts, including any that have been turned off.
+    local panel = io.open(dest .. "/40-panel.lua", "r")
+    if panel then
+        panel:close()
+    else
+        local function bind(chord, action, description)
+            hl.unbind(chord)
+            hl.bind(chord, action, { description = description })
+        end
+        local hm = hl.plugin.hyprmosaic
+        bind("SUPER + N", hm.minimize("only"), "Minimize window")
+        bind("SUPER + SHIFT + N", hm.minimize("restore"), "Restore last minimized window")
+
+        local function option(key)
+            local ok, value = pcall(hl.get_config, "plugin:hyprmosaic:mosaic:" .. key)
+            if ok and type(value) ~= "table" then return value end
+        end
+        local enabled = option("enabled")
+        if enabled == nil or enabled == true or enabled == 1 then
+            local cycle = option("cycle_bind")
+            if type(cycle) ~= "string" or cycle == "" or cycle == "auto" or cycle == "[[EMPTY]]" then
+                cycle = "SUPER + SHIFT + R"
+            end
+            local off = { none = true, off = true, ["false"] = true, ["0"] = true }
+            if not off[cycle:lower()] then
+                bind(cycle, hl.dsp.exec_cmd("hyprmosaic-layout-cycle"), "Cycle workspace layout")
+            end
+        end
+    end
+
+    -- While the overview is open the plugin enters this submap (it does so only
+    -- because these binds exist). Inside it the global SUPER+mouse:272 window.drag
+    -- bind cannot match, so a click with SUPER still held reaches the overview
+    -- instead of being eaten by the drag bind.
+    hl.define_submap("hyprmosaic", function()
+        hl.bind("mouse:272",         hl.plugin.hyprmosaic.window([[click]]), { mouse = true, description = "Overview: select" })
+        hl.bind("SUPER + mouse:272", hl.plugin.hyprmosaic.window([[click]]), { mouse = true, description = "Overview: select (SUPER held)" })
+    end)
+
+    -- 3-finger swipe up opens the overview and follows the fingers; swipe
+    -- down closes it (and on a canvas desktop zooms it out, like holding Super). Reversing mid-gesture undoes the motion. Super tap
+    -- still toggles. When the settings panel has written 35-gestures.lua it
+    -- owns the whole map (including workspace / close / zoom), so skip these
+    -- factory defaults or they would double-register on reload.
+    local owned = io.open(dest .. "/35-gestures.lua", "r")
+    if owned then
+        owned:close()
+    else
+        -- Already there is not an error (#21): when these run a second time
+        -- against the same set of gestures (an Omarchy login on Hyprland 0.57
+        -- showed it), Hyprland refuses the repeat ("Previous UP shadows new
+        -- UP"), and that error used to stop the rest of this file. Any other
+        -- refusal still does (tests/keybinds_gesture_test.py).
+        local function hd_gesture(spec)
+            local ok, err = pcall(function() hl.plugin.hyprmosaic.gesture(spec) end)
+            if not ok and not tostring(err):find("shadow", 1, true) then
+                error(err, 0)
+            end
+        end
+        hd_gesture({ fingers = 3, direction = "up" })
+        -- Down zooms a canvas desktop out (the overview's swipe elsewhere).
+        -- A plugin older than canvas_zoom (not reloaded since this file was
+        -- installed) refuses it: the plain overview swipe then, not an error
+        -- that stops the rest of this file.
+        if not pcall(function() hd_gesture({ fingers = 3, direction = "down", action = "canvas_zoom" }) end) then
+            hd_gesture({ fingers = 3, direction = "down" })
+        end
+    end
+end

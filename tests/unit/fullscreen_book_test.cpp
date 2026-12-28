@@ -65,7 +65,12 @@ static void decisions() {
     // a fullscreen app in the place: its trip owes it now
     CHECK(decide(EKind::Trip, {.at = 2, .exists = true, .any = true, .trip = true}) == EPay::ToTrip);
     CHECK(decide(EKind::Beside, {.at = 2, .exists = true, .any = true, .trip = true}) == EPay::ToTrip);
-    // start: alone or stay settles; next makes room only when not free; free walks
+    // next preserves gaps and reuses an unpaid insertion during rapid toggles.
+    CHECK(!reuseEmpty("next", true, false));
+    CHECK(reuseEmpty("next", true, true));
+    CHECK(reuseEmpty("next", false, false));
+    CHECK(reuseEmpty("free", true, false));
+    // start: alone or stay settles; free walks
     const auto NONE_FREE = [](Id) { return false; };
     const auto ALL_FREE  = [](Id) { return true; };
     CHECK(start("next", 1, 0, ALL_FREE).settle);
@@ -291,7 +296,11 @@ namespace sim {
                 }))
                 return false;
             const auto* E = byId(id);
-            return !E || (E->mon == mon && othersOn(E->key, -1) == 0 && !isTripSpace(E->key));
+            if (E && (E->mon != mon || othersOn(E->key, -1) || isTripSpace(E->key)))
+                return false;
+            const bool OWED = std::ranges::any_of(debts, [&](const SDebt& d) { return placeOf(d) == id; });
+            const bool LATER = std::ranges::any_of(desks, [&](const auto& d) { return d.id > id && othersOn(d.key, -1) > 0; });
+            return reuseEmpty(mode, LATER, OWED);
         }
         STrip* tripOf(int w) {
             for (auto& T : trips)
@@ -725,6 +734,8 @@ static void fiftyCycles() {
                 w.drive(true);
             for (int i = 0; i < 50; ++i) {
                 w.on(APP);
+                if (HOLES)
+                    CHECK(w.populated() == (std::set<Id>{1, 2, 5, 8}));
                 w.off(APP);
                 if (!SPAM)
                     w.reconcile();
@@ -941,6 +952,7 @@ static void displayMidTrip() {
     // when it is done 5's desktop comes back to 2, not left at 3 with a hole.
     {
         auto      w   = sim::make(2, {5}, false);
+        w.mode = "free";
         const int APP = w.wins[0].id;
         w.on(APP);
         CHECK(w.trips.size() == 1 && !w.trips[0].owes);

@@ -52,9 +52,9 @@ special_shown() { J monitors | jq -r '.[0].specialWorkspace.name'; }
 sample() { sampler_start "$1" "echo \$(win $1 .fullscreen)"; }
 flips() { sampler_stop "$1" >/dev/null; grep -v '^$' "$GOUT/$1.samp" | uniq | wc -l | awk '{print $1 - 1}'; }
 overview_ok() {
-    hq dispatch 'hl.plugin.hyprdrive.overview("toggle all")' >/dev/null 2>&1; sleep 1.2
+    hq dispatch 'hl.plugin.hyprmosaic.overview("toggle all")' >/dev/null 2>&1; sleep 1.2
     local o; o=$(dbg gesture state | grep -o '[0-9] overview(s) open')
-    hq dispatch 'hl.plugin.hyprdrive.overview("toggle all")' >/dev/null 2>&1; sleep 1.2
+    hq dispatch 'hl.plugin.hyprmosaic.overview("toggle all")' >/dev/null 2>&1; sleep 1.2
     local c; c=$(dbg gesture state | grep -o '[0-9] overview(s) open')
     [ "$o" = "1 overview(s) open" ] && [ "$c" = "0 overview(s) open" ] && echo 1 || echo "open:$o close:$c"
 }
@@ -156,8 +156,8 @@ check "H: on the empty 2, k fullscreen in the scratchpad: fullscreen on 2" "$(is
 rig_stop
 
 # I. the setting off: it stays in the scratchpad. J. alone in the scratchpad: fullscreen there.
-rig_start; trace_on; cfg '{plugin={hyprdrive={general={scratchpad_fullscreen_desktop=false}}}}'
-check "I: the option is off" "$(is "$(hq getoption plugin:hyprdrive:general:scratchpad_fullscreen_desktop | head -1)" "bool: false")" "$(hq getoption plugin:hyprdrive:general:scratchpad_fullscreen_desktop | head -1)"
+rig_start; trace_on; cfg '{plugin={hyprmosaic={general={scratchpad_fullscreen_desktop=false}}}}'
+check "I: the option is off" "$(is "$(hq getoption plugin:hyprmosaic:general:scratchpad_fullscreen_desktop | head -1)" "bool: false")" "$(hq getoption plugin:hyprmosaic:general:scratchpad_fullscreen_desktop | head -1)"
 go 1; kw b; kw s; kw k; sp "$(addr_of s)"; sp "$(addr_of k)"; sleep 0.6
 K=$(addr_of k); toggle_sp; sleep 0.8; focus "$K"; sleep 0.3; I0=$(ids)
 sample k; fs "$K" set; sleep 1; I1=$(fsw k); sleep 2; I2=$(fsw k); FI=$(flips k)

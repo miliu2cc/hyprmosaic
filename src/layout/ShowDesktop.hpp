@@ -6,7 +6,7 @@
 // in the active workspace completely out of view with an animation, reversable
 // at any point of course, and leave it on by default").
 //
-// hyprdrive:show_desktop [toggle|on|off] -- in Lua hl.plugin.hyprdrive.
+// hyprmosaic:show_desktop [toggle|on|off] -- in Lua hl.plugin.hyprmosaic.
 // show_desktop() -- bound to Super+D by the Keybinds switch (hdpanel's
 // BIND_SWITCHES "show_desktop", on by default). Every window of the focused
 // monitor's desktop -- tiled, floating or fullscreen; not a pinned one, which

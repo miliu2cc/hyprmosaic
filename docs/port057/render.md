@@ -1,7 +1,7 @@
 # Renderer port reference: Hyprland 0.56.2 -> 0.57.2
 
 Scope: pass elements, render context, GL draw calls, framebuffers, render-stage events, window transformers.
-Only symbols Hyprdrive actually uses are listed. All includes are `<hyprland/src/...>`.
+Only symbols HyprMosaic actually uses are listed. All includes are `<hyprland/src/...>`.
 
 ## The one model change everything else follows from
 
@@ -157,7 +157,7 @@ struct SRenderStageEvent {
 |---|---|---|---|
 | 45 | `SP<IFramebuffer> transform(SP<IFramebuffer> in)` | `virtual SWindowTransformBuffer transform(CRenderContext& ctx, const SWindowTransformBuffer& in, const SWindowTransformContext& context) = 0;` | `in.framebuffer` holds only `in.box` (monitor-local **pixels**), not a full-monitor FB. `context.currentBox/inputBox/outputBox` are monitor-local **logical**. Return `in` for pass-through; on failure return `{.framebuffer = in.framebuffer, .box = in.box, .success = false}`. |
 | 46 | `void amendTransformedRenderData(const CBox& currentBox, SMotionBlurData*)` | `virtual void amendTransformedRenderData(CRenderContext& ctx, const CBox& currentBox, SMotionBlurData* pMotionBlurData, const Render::SWindowRenderPresentation& presentation);` | |
-| 47 | `void preWindowRender(CSurfacePassElement::SRenderData*)` | `virtual void preWindowRender(CRenderContext& ctx, CSurfacePassElement::SRenderData* pRenderData);` | Not overridden by Hyprdrive today. |
+| 47 | `void preWindowRender(CSurfacePassElement::SRenderData*)` | `virtual void preWindowRender(CRenderContext& ctx, CSurfacePassElement::SRenderData* pRenderData);` | Not overridden by HyprMosaic today. |
 | -- | (new virtuals, all defaulted) | `int priority() const` (0; wobble 10, motion blur 100, sorted ascending), `bool active() const` (true), `bool blocksDirectScanout() const`, `bool allocatesOutputBuffer() const` (true), `CBox transformedExtents(const CBox&) const`, `CBox sourceBoxForOutput(const CBox&, const CBox&) const`, `CBox transformBoxForDamage(const CBox&) const` | FlightBlur (returns `in`): override `allocatesOutputBuffer()` -> `false`, like `CMotionBlurTransformer`. Genie draws outside the window: override `transformedExtents()` to return window ∪ icon box (logical), or its output is clipped and damage is wrong. Inactive transformers are skipped entirely. |
 | 48 | `window->m_transformers` (`std::vector<UP<IWindowTransformer>>`) | `window->effects().transformers()` -> `const UP<Render::CWindowTransformerList>&` | Pointee is mutable: `window->effects().transformers()->emplace<T>(args...)` returns `T*` and re-sorts by priority; `->get<T>()` finds by `dynamic_cast`; `->empty()`; `->removeInactive()`. The vector is private `m_transformers`. **There is no `size()`, `begin()`/`end()` or `erase`**: layout/SizeAck.cpp:80 (`W->m_transformers.size()`) must use `!empty()` (or the private-hack vector). |
 
@@ -185,7 +185,7 @@ list->removeInactive();
    call `list->sort()` (also private) after re-inserting.
 2. **`push/popMonitorTransformEnabled`, `monitorTransformEnabled()`, `STexPassElement::flipEndFrame`.** Removed with
    no switch: the pass buffer is always monitor-oriented and only the final copy rotates (`RPT_OUTPUT`). Drawing a
-   Hyprdrive FB back with `tex->m_transform` is the equivalent. If an FB was rendered under `RPT_EXPORT`/`RPT_FB`
+   HyprMosaic FB back with `tex->m_transform` is the equivalent. If an FB was rendered under `RPT_EXPORT`/`RPT_FB`
    with a rotated projection, draw it with that same projection (`setProjectionType`) rather than a transform flip.
 3. **Transformer input as a full-monitor framebuffer (Genie used `m_transformedSize` and `getUnusedWorkBuffer()`).**
    0.57 hands a cropped buffer (`in.box`) sized to the plan's input box. Hyprland's pattern (CWobbleTransformer):

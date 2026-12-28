@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # fs_trip -- FULLSCREEN DESKTOPS, mode "next" (the default).
-# Protects (project_hyprdrive_designed_behaviours, Fullscreen [11-05..11-09]):
-#   "going fullscreen moves the app to desktop n if free, else n+1, reusing an
-#    adjacent empty desktop instead of creating one; exit puts everything back
-#    and removes the desktop it made"
+# Max and fullscreen insert a desktop and preserve gaps in the user's row.
 # Asserts:
 #   1. desktops 1:{a,b} 2:{c} 3:{d}; a goes fullscreen -> a alone on 2, c and d
 #      bumped to 3 and 4, 2 is shown, a is fullscreen
 #   2. a leaves fullscreen -> 1:{a,b} 2:{c} 3:{d} again (the made desktop is gone)
-#   3. desktops 1:{a,b} 3:{d} (2 empty): a goes fullscreen -> it takes the free 2,
-#      d stays on 3 (nothing bumped, no new desktop); exit -> 1:{a,b} 3:{d}
+#   3. desktops 1:{a,b} 3:{d} (2 empty): a goes fullscreen -> it takes 2,
+#      d moves to 4; exit -> 1:{a,b} 3:{d}
 #   4. an app ALONE on its desktop stays there
+#   4b. switching Max -> Full -> Max keeps one trip and its original home
+#   4c. Dock restores preserve the owner's mode, even after another window
+#       takes the desktop. An ordinary restore also respects a new owner.
 #   5. in Mosaic, a1 a2 on 1: a1's round trip leaves both at their boxes (they
 #      came back swapped before MosaicTripHold, 3ad1da3..d714041: a1 817,242
 #      and a2 207,342 instead of 207,242 / 1117,342)
@@ -25,8 +25,11 @@
 # 2026-11-11 (5..6 on the fix): control FAILS as it must.
 source "$(dirname "$0")/lib.sh"
 gate_begin fst
+mx() { ev "hl.dispatch(hl.dsp.window.fullscreen({ window = [[address:$1]], mode = \"maximized\", action = \"$2\" }))"; }
+park() { hq dispatch 'hl.plugin.hyprmosaic.minimize()' >/dev/null 2>&1; }
+bring_back() { hq dispatch 'hl.plugin.hyprmosaic.minimize("restore")' >/dev/null 2>&1; }
 rig_start
-[ "$CONTROL" = 1 ] && cfg '{plugin={hyprdrive={general={fullscreen_desktop="stay"}}}}'
+[ "$CONTROL" = 1 ] && cfg '{plugin={hyprmosaic={general={fullscreen_desktop="stay"}}}}'
 go 1; kw a; kw b; go 2; kw c; go 3; kw d; go 1; sleep 0.5
 A=$(addr_of a); START=$(ids)
 check "start layout" "$(is "$START" '1:2 2:1 3:1')" "$START"
@@ -39,18 +42,64 @@ fs "$A" unset; wait_for 3 "[ \"\$(ids)\" = '$START' ]"; settle 3 ids
 check "exit: everything back, the made desktop removed" "$(is "$(ids)" "$START")" "$(ids)"
 check "exit: app home on 1" "$(is "$(win a .workspace.id)" 1)" "a on $(win a .workspace.id)"
 
-# a free n+1 is reused instead of a new desktop being made
+# A gap after the source stays between the inserted and following desktops.
 move_to "$(addr_of c)" 3; go 1; settle 3 ids
 S2=$(ids); check "free-2 layout" "$(is "$S2" '1:2 3:2')" "$S2"
 focus "$A"; fs "$A" set; wait_for 3 "[ \"\$(win a .workspace.id)\" != 1 ]"; settle 3 ids
-check "fullscreen with 2 free: app takes 2, 3 not bumped" "$(is "$(ids)" '1:1 2:1 3:2')" "$(ids)"
+check "fullscreen with 2 free: app takes 2, 3 shifts to 4" "$(is "$(ids)" '1:1 2:1 4:2')" "$(ids)"
 fs "$A" unset; wait_for 3 "[ \"\$(ids)\" = '$S2' ]"; settle 3 ids
-check "exit with 2 free: back to 1, 3 untouched" "$(is "$(ids)" "$S2")" "$(ids)"
+check "exit with 2 free: back to 1, 4 returns to 3" "$(is "$(ids)" "$S2")" "$(ids)"
+
+# Changing the visible mode, then parking and restoring, keeps this one trip.
+focus "$A"
+mx "$A" set
+settle 3 geom
+check "4b: Max inserts 2 and preserves the gap" "$(is "$(win a .fullscreen) $(ids)" '1 1:1 2:1 4:2')" "$(geom)"
+fs "$A" set
+settle 3 geom
+check "4b: switching to Full keeps that desktop" "$(is "$(win a .fullscreen) $(ids)" '2 1:1 2:1 4:2')" "$(geom)"
+mx "$A" set
+settle 3 geom
+check "4b: switching back to Max also keeps it" "$(is "$(win a .fullscreen) $(ids)" '1 1:1 2:1 4:2')" "$(geom)"
+park
+settle 3 geom
+check "4b: the owner parks in the Dock" "$(is "$(win a .workspace.name)" '"special:minimized"')" "$(geom)"
+bring_back
+settle 3 geom
+check "4b: restore brings Max back on 2" "$(is "$(win a .workspace.id) $(win a .fullscreen) $(ids)" '2 1 1:1 2:1 4:2')" "$(geom)"
+mx "$A" unset
+wait_for 4 '[ "$(ids)" = "$S2" ]'
+check "4b: exiting Max pays the insertion back once" "$(is "$(win a .workspace.id) $(ids)" "1 $S2")" "$(geom)"
 
 # alone on its desktop: stays
 D=$(addr_of d); close_win "$(addr_of c)"; go 3; sleep 0.6; focus "$D"; fs "$D" set; sleep 1.2; settle 3 ids
 check "an app alone on its desktop stays there" "$(is "$(win d '"\(.workspace.id) \(.fullscreen)"')" '"3 2"')" "$(win d '"\(.workspace.id) \(.fullscreen)"') ids $(ids)"
 fs "$D" unset; sleep 0.5
+
+# A settled owner has no trip yet. Its formerly empty workspace can be
+# occupied by a replacement while it is minimized.
+mx "$D" set
+settle 3 geom
+park
+settle 3 geom
+check "4c: settled owner parks on the stash" "$(is "$(win d .workspace.name)" '"special:minimized"')" "$(geom)"
+go 3
+kw replacement
+bring_back
+settle 4 geom
+check "4c: owner restores maximized beside the replacement" "$(is "$(win d .workspace.id) $(win d .fullscreen) $(win replacement .workspace.id)" '4 1 3')" "$(geom)"
+mx "$D" unset
+settle 4 geom
+check "4c: owner returns to its new home with both modes clear" "$(is "$(win d .workspace.id) $(win d .fullscreen) $(win d .fullscreenClient)" '3 0 0')" "$(geom)"
+focus "$(addr_of replacement)"
+park
+settle 3 geom
+focus "$D"
+mx "$D" set
+settle 3 geom
+bring_back
+settle 4 geom
+check "4c: restoring a tiled neighbour preserves the Max owner" "$(is "$(win d .workspace.id) $(win d .fullscreen) $(win replacement .workspace.id)" '3 1 4')" "$(geom)"
 rig_stop
 
 # in Mosaic, "exit puts everything back" -- the windows too, at their boxes
@@ -87,8 +136,8 @@ check "5c: changed meanwhile: a1 arrives by the normal rules" "$(trace | grep -q
 check "5c: ... a3 is gone, a1 and a2 keep their sizes, no overlap" "$(is "$(sizes "$(geom)") $(overlaps)" "$(sizes "$G1" | sed 's/a3 [0-9x]* //') 0")" "$(geom)"
 rig_stop
 
-# hybrid tiling (five 700x450 do not fit): a round trip puts the tiles back
-rig_start; cfg '{general={layout="mosaic"}}'
+# Legacy hybrid tiling (five 700x450 do not fit): a round trip puts the tiles back.
+rig_start; cfg '{general={layout="mosaic"},plugin={hyprmosaic={mosaic={adaptive=false}}}}'
 go 1; for i in 1 2 3 4 5; do kexec m$i 700 450; sleep 0.5; done
 $R ptr move 700 1000 >/dev/null; settle 3 geom; G3=$(geom)
 check "6: five windows tile (m1 is not at its own 696x446)" "$(echo "$G3" | grep -q 'm1 1 [0-9,]* 696x446' && echo 0 || echo 1)" "$G3"

@@ -1,6 +1,10 @@
 #include "Minimize.hpp"
 #include "ConfigureHold.hpp"
+#include "FlightController.hpp"
+#include "FullscreenDesktop.hpp"
+#include "Mosaic.hpp"
 #include <optional>
+#include <unordered_map>
 
 #include <algorithm>
 #include <sstream>
@@ -14,6 +18,7 @@
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/layout/LayoutManager.hpp>
+#include <hyprland/src/layout/space/Space.hpp>
 #include <hyprland/src/layout/target/Target.hpp>
 #include <hyprland/src/output/Monitor.hpp>
 #include <hyprland/src/state/WorkspaceState.hpp>
@@ -28,14 +33,19 @@ struct SEntry {
     PHLWINDOWREF window;
     WORKSPACEID  workspace = WORKSPACE_INVALID;
     std::string  workspaceName;
-    std::string  workspaceAddress; // 0.57: what a named or special workspace is found and made by
-    bool         special = false;
+    std::string  workspaceAddress;
+    bool         moving = false;
     MONITORID    monitor = MONITOR_INVALID;
+    Vector2D     monitorPosition;
     CBox         box;
     bool         floating = false;
+    PHLWORKSPACEREF origin;
+    CHyprSignalListener renumbered;
 };
 
 std::vector<SEntry> g_entries;
+CHyprSignalListener g_taskbarRequest;
+std::unordered_map<uint64_t, CHyprSignalListener> g_clientRequests;
 
 // The workspace tracker holds only weak refs (see ensureNoWorkspaceGaps), so
 // this strong ref is what keeps the stash alive while it is empty.
@@ -83,12 +93,82 @@ void dropDeadEntries() {
     std::erase_if(g_entries, [](const auto& e) { return !e.window.lock(); });
 }
 
+void remember(const PHLWINDOW& window, const PHLWORKSPACE& workspace, const CBox& box, bool floating) {
+    auto& entry = g_entries.emplace_back();
+    entry.window    = window;
+    entry.origin    = workspace;
+    entry.box       = box;
+    entry.floating  = floating;
+    if (workspace->m_monitor)
+        entry.monitorPosition = workspace->m_monitor->m_position;
+
+    // DesktopOrder inserts and removes workspaces in place. Refresh the
+    // fallback address as well, in case Hyprland reaps this desktop later.
+    const auto sync = [weak = PHLWINDOWREF{window}] {
+        const auto W = weak.lock();
+        if (!W)
+            return;
+        const auto it = entryFor(W);
+        if (it == g_entries.end())
+            return;
+        if (const auto WS = it->origin.lock()) {
+            it->workspace        = Compat::id(WS);
+            it->workspaceName    = WS->displayName();
+            it->workspaceAddress = WS->addressableName();
+            it->monitor          = WS->m_monitor ? WS->m_monitor->m_id : MONITOR_INVALID;
+        }
+    };
+    sync();
+    entry.renumbered = workspace->m_events.idChanged.listen(sync);
+}
+
+void request(const PHLWINDOW& window, bool minimized) {
+    if (!window || !window->mapped() || !window->m_workspace)
+        return;
+    const auto it = entryFor(window);
+    if ((it != g_entries.end()) == minimized || (it != g_entries.end() && it->moving))
+        return;
+    if (minimized) {
+        if (!Compat::isSpecial(window->m_workspace) && !window->backend().traits().overrideRedirect)
+            Flight::minimize(window->m_monitor.lock(), window);
+    } else
+        Flight::restore(window->m_monitor.lock(), window);
+}
+
 PHLWORKSPACE putBack(PHLWINDOW window, const SEntry& ENTRY);
 
 }
 
 bool isStash(const PHLWORKSPACE& workspace) {
     return workspace && workspace->displayName() == STASH_NAME;
+}
+
+void watchWindow(const PHLWINDOW& window) {
+    if (!window)
+        return;
+    g_clientRequests[window->metadata().stableID()] = window->backend().m_events.stateRequest.listen([weak = PHLWINDOWREF{window}](const auto& state) {
+        if (state.minimized.has_value())
+            request(weak.lock(), *state.minimized);
+    });
+}
+
+void forgetWindow(const PHLWINDOW& window) {
+    if (!window)
+        return;
+    g_clientRequests.erase(window->metadata().stableID());
+    std::erase_if(g_entries, [&](const auto& entry) { return !entry.window || entry.window.lock() == window; });
+}
+
+void startRequests() {
+    g_taskbarRequest = Event::bus()->m_events.window.minimize.listen(request);
+    for (const auto& W : Desktop::windowState()->windows())
+        if (W && W->mapped())
+            watchWindow(W);
+}
+
+void stopRequests() {
+    g_taskbarRequest.reset();
+    g_clientRequests.clear();
 }
 
 void adoptStashedWindows() {
@@ -109,7 +189,7 @@ void adoptStashedWindows() {
             continue;
 
         const auto TARGET = WINDOW->layoutTarget();
-        g_entries.emplace_back(SEntry{WINDOW, Hyprdrive::Compat::id(HOME), HOME->displayName(), HOME->addressableName(), Hyprdrive::Compat::isSpecial(HOME), MONITOR->m_id, TARGET ? TARGET->position() : CBox{}, false});
+        remember(WINDOW, HOME, TARGET ? TARGET->position() : CBox{}, false);
     }
 }
 
@@ -118,13 +198,12 @@ bool isMinimized(PHLWINDOW window) {
 }
 
 void onWindowMoved(PHLWINDOW window, PHLWORKSPACE workspace) {
-    // minimize() records the entry first and moves the window ONTO the stash
-    // after, and restore() drops the entry before moving it off -- so a move
-    // off the stash with the entry still standing is never one of ours.
+    // putBack can move a second time to make room for a maximized window.
+    // Its floating-mode callbacks must see the entry throughout both moves.
     if (!window || isStash(workspace))
         return;
 
-    if (const auto IT = entryFor(window); IT != g_entries.end())
+    if (const auto IT = entryFor(window); IT != g_entries.end() && !IT->moving)
         g_entries.erase(IT);
 }
 
@@ -156,6 +235,15 @@ namespace {
             if (w.lock() == window)
                 return box;
         return std::nullopt;
+    }
+
+    CBox normalBox(const PHLWINDOW& window, bool beforeGroupMove) {
+        if (const auto source = Mosaic::miniatureSourceBox(window))
+            return *source;
+        if (window->isFloating())
+            return window->layoutTarget()->position();
+        using Geometry = Desktop::View::IGeometric;
+        return window->geometricBox(beforeGroupMove ? Geometry::GEOMETRIC_GOAL : Geometry::GEOMETRIC_CURRENT);
     }
 }
 
@@ -223,9 +311,7 @@ CGestureBoxes::CGestureBoxes(const std::vector<PHLWINDOW>& windows) {
         // the border too, and pinning the float at that grew it by two columns
         // every cycle (measured). A float's target box is its box.
         if (TARGET && !isMinimized(window))
-            g_gestureBoxes.emplace_back(window,
-                                        window->isFloating() ? TARGET->position() :
-                                                               CBox{window->position(Desktop::View::IGeometric::GEOMETRIC_GOAL), window->size(Desktop::View::IGeometric::GEOMETRIC_GOAL)});
+            g_gestureBoxes.emplace_back(window, normalBox(window, true));
     }
 }
 
@@ -261,17 +347,15 @@ bool minimize(PHLWINDOW window, bool handoffFocus) {
     // there on the stash and told so (measured: 67x308 for a 32x150 terminal).
     // Nothing has animated inside one click, so the drawn box is still the one
     // the window had, and the one its client was last told.
-    const auto GESTUREBOX = gestureBoxFor(window);
-    const CBox SEEN       = GESTUREBOX       ? *GESTUREBOX :
-              window->isFloating() ? TARGET->position() :
-                                     CBox{window->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT), window->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT)};
+    const auto SAVED    = gestureBoxFor(window);
+    const CBox STASHBOX = SAVED ? *SAVED : normalBox(window, false);
 
     // X41/X42: a workspace move is exactly where geometry gets destroyed
     // silently, so capture the real box first and put it back on restore.
-    g_entries.emplace_back(SEntry{window, Hyprdrive::Compat::id(WORKSPACE), WORKSPACE->displayName(), WORKSPACE->addressableName(), Hyprdrive::Compat::isSpecial(WORKSPACE), WORKSPACE->m_monitor ? WORKSPACE->m_monitor->m_id : MONITOR_INVALID, SEEN,
-                                  window->isFloating()});
-
-    const CBox STASHBOX = SEEN;
+    const bool WASFLOATING = window->isFloating();
+    remember(window, WORKSPACE, STASHBOX, WASFLOATING);
+    g_entries.back().moving = true;
+    FullscreenDesktop::beforeMinimize(window);
 
     // FLOAT IT BEFORE IT GOES, at the box it has. Moved in tiled, the stash
     // tiled it -- the first arrival is handed the whole monitor -- and the float
@@ -289,6 +373,14 @@ bool minimize(PHLWINDOW window, bool handoffFocus) {
     }
 
     Desktop::globalWindowController()->moveWindowToWorkspace(window, STASHWS);
+    if (window->m_workspace != STASHWS) {
+        if (TARGET->space() && TARGET->floating() != WASFLOATING)
+            g_layoutManager->changeFloatingMode(TARGET);
+        FullscreenDesktop::afterRestore(window, true);
+        if (const auto it = entryFor(window); it != g_entries.end())
+            g_entries.erase(it);
+        return false;
+    }
 
     // THE STASH IS A TILED WORKSPACE, and that is visible to the user: every new
     // minimize retiles everything already stashed, so each window there shrinks
@@ -329,18 +421,10 @@ bool minimize(PHLWINDOW window, bool handoffFocus) {
     // focused so the flying proxy renders bright, and calls handoffMinimizedFocus
     // when the flight lands. The origin workspace is captured in the ledger
     // entry above, so the landing can find it even though the window is stashed.
-    if (handoffFocus && Desktop::focusState()->isWindowActive(window)) {
-        PHLWINDOW next;
-        for (const auto& CANDIDATE : Desktop::windowState()->windows()) {
-            if (CANDIDATE != window && CANDIDATE->mapped() && CANDIDATE->m_workspace == WORKSPACE)
-                next = CANDIDATE;
-        }
-
-        if (next)
-            Desktop::focusState()->fullWindowFocus(next, Desktop::FOCUS_REASON_OTHER);
-        else
-            Desktop::focusState()->resetWindowFocus();
-    }
+    if (const auto it = entryFor(window); it != g_entries.end())
+        it->moving = false;
+    if (handoffFocus)
+        handoffMinimizedFocus(window);
 
     return true;
 }
@@ -352,11 +436,14 @@ void handoffMinimizedFocus(PHLWINDOW window) {
     // The window is stashed now; its origin workspace is the ledger's, the same
     // one minimize() would have handed off to. Reap-safe: if that workspace is
     // gone (last window minimized), nothing there to focus -> reset.
-    const auto ORIGIN = originalWorkspace(window);
+    const auto IT = entryFor(window);
+    if (IT == g_entries.end())
+        return;
+    const auto ORIGIN = IT->origin.lock();
     PHLWINDOW  next;
-    if (ORIGIN != WORKSPACE_INVALID) {
+    if (ORIGIN && ORIGIN->visible()) {
         for (const auto& CANDIDATE : Desktop::windowState()->windows()) {
-            if (CANDIDATE != window && CANDIDATE->mapped() && CANDIDATE->m_workspace && Hyprdrive::Compat::id(CANDIDATE->m_workspace) == ORIGIN)
+            if (CANDIDATE != window && CANDIDATE->mapped() && !CANDIDATE->isHidden() && CANDIDATE->m_workspace == ORIGIN && !Mosaic::miniatureBox(CANDIDATE))
                 next = CANDIDATE;
         }
     }
@@ -372,33 +459,39 @@ CBox originalBox(PHLWINDOW window) {
     return IT == g_entries.end() ? CBox{} : IT->box;
 }
 
-// 0.57 has no id+name create(): numbered entries and special ones are made differently.
-PHLWORKSPACE recreate(const SEntry& entry) {
-    const auto MON = State::monitorState()->query().id(entry.monitor).run();
-    if (!MON)
-        return nullptr;
-    if (entry.special)
-        return State::workspaceState()->createSpecial(entry.workspaceAddress, MON);
-    if (entry.workspace > 0)
-        return State::workspaceState()->createNumbered(Workspace::SWorkspaceNumberedID{sc<uint32_t>(entry.workspace)}, MON, entry.workspaceName);
-    return State::workspaceState()->createNamed(entry.workspaceAddress, MON, entry.workspaceName);
+static PHLMONITOR homeMonitor(const SEntry& entry) {
+    if (const auto origin = entry.origin.lock(); origin && origin->m_monitor && origin->m_monitor->m_enabled)
+        return origin->m_monitor.lock();
+    auto MON = State::monitorState()->query().id(entry.monitor).run();
+    if (!MON || !MON->m_enabled)
+        MON = Desktop::focusState()->monitor();
+    return MON;
 }
 
-bool showOriginalWorkspace(PHLWINDOW window) {
-    const auto IT = entryFor(window);
-    if (IT == g_entries.end())
-        return false;
+PHLMONITOR originalMonitor(PHLWINDOW window) {
+    const auto it = entryFor(window);
+    return it == g_entries.end() ? nullptr : homeMonitor(*it);
+}
 
-    auto WORKSPACE = workspaceByID(IT->workspace);
-    if (!WORKSPACE)
-        WORKSPACE = recreate(*IT);
-    if (!WORKSPACE)
-        return false;
-
-    if (const auto MONITOR = WORKSPACE->m_monitor.lock(); MONITOR && MONITOR->m_activeWorkspace != WORKSPACE)
-        MONITOR->changeWorkspace(WORKSPACE, false, true, !Hyprdrive::Compat::isSpecial(WORKSPACE)); // 0.56 always focused a special workspace
-
-    return true;
+static PHLWORKSPACE restoreWorkspace(const SEntry& entry) {
+    if (const auto origin = entry.origin.lock(); origin && origin->m_monitor && origin->m_monitor->m_enabled)
+        return origin;
+    const auto MON = homeMonitor(entry);
+    if (!MON)
+        return nullptr;
+    if (entry.workspace > 0) {
+        // A different desktop may have taken this number during compaction.
+        // Recreate a free number, otherwise use the monitor's current desktop.
+        if (workspaceByID(entry.workspace))
+            return MON->m_activeWorkspace;
+        return State::workspaceState()->createNumbered(Workspace::SWorkspaceNumberedID{sc<uint32_t>(entry.workspace)}, MON, entry.workspaceName);
+    }
+    for (const auto& weak : State::workspaceState()->workspaces()) {
+        const auto ws = weak.lock();
+        if (ws && !Compat::isSpecial(ws) && ws->addressableName() == entry.workspaceAddress)
+            return ws;
+    }
+    return State::workspaceState()->createNamed(entry.workspaceAddress, MON, entry.workspaceName);
 }
 
 bool restore(PHLWINDOW window) {
@@ -407,18 +500,25 @@ bool restore(PHLWINDOW window) {
     dropDeadEntries();
     Membership::bump("restore");
 
-    if (!window)
+    if (!window || !window->mapped())
         return false;
 
     const auto IT = entryFor(window);
-    if (IT == g_entries.end())
+    if (IT == g_entries.end() || IT->moving)
         return false;
 
+    // Moves and floating changes emit synchronous callbacks. Leave the entry
+    // discoverable, but never keep a reference into the vector across one.
+    IT->moving = true;
     const auto ENTRY = *IT;
-    g_entries.erase(IT);
-
     const auto WORKSPACE = putBack(window, ENTRY);
-    if (!WORKSPACE)
+    if (const auto current = entryFor(window); current != g_entries.end()) {
+        if (!WORKSPACE && window->mapped() && isStash(window->m_workspace))
+            current->moving = false;
+        else
+            g_entries.erase(current);
+    }
+    if (!WORKSPACE || !window->mapped())
         return false;
 
     if (const auto MONITOR = WORKSPACE->m_monitor.lock(); MONITOR && MONITOR->m_activeWorkspace != WORKSPACE)
@@ -464,14 +564,14 @@ PHLWORKSPACE putBack(PHLWINDOW window, const SEntry& ENTRY) {
     // Minimizing the last window of a workspace lets Hyprland reap it the
     // moment the user looks away, and without this the window is stranded on
     // the stash with no way back. Measured: leave the workspace and it is gone.
-    auto WORKSPACE = workspaceByID(ENTRY.workspace);
-    if (!WORKSPACE)
-        WORKSPACE = recreate(ENTRY);
+    const auto WORKSPACE = restoreWorkspace(ENTRY);
 
     if (!WORKSPACE)
         return nullptr;
 
     Desktop::globalWindowController()->moveWindowToWorkspace(window, WORKSPACE);
+    if (!window->m_workspace || isStash(window->m_workspace))
+        return nullptr;
 
     // ponytail: only floating windows own their box. A tiled window's geometry
     // belongs to the layout, and writing it back would fight the retile.
@@ -497,8 +597,20 @@ PHLWORKSPACE putBack(PHLWINDOW window, const SEntry& ENTRY) {
         if (TARGET->floating() != ENTRY.floating && TARGET->space())
             g_layoutManager->changeFloatingMode(TARGET);
 
-        if (ENTRY.floating && !ENTRY.box.empty())
-            TARGET->setPositionGlobal(ENTRY.box);
+        if (ENTRY.floating && !ENTRY.box.empty()) {
+            CBox box = ENTRY.box;
+            // A monitor can move or disappear while the window is parked.
+            // Preserve the screen-local offset and recover an off-screen box.
+            if (const auto mon = window->m_monitor.lock(); mon && TARGET->space()) {
+                box.translate(mon->m_position - ENTRY.monitorPosition);
+                const auto& area = TARGET->space()->workArea(true);
+                if (!area.empty() && box.intersection(area).empty()) {
+                    box.x = std::clamp(box.x, area.x, area.x + std::max(0., area.w - box.w));
+                    box.y = std::clamp(box.y, area.y, area.y + std::max(0., area.h - box.h));
+                }
+            }
+            TARGET->setPositionGlobal(box);
+        }
 
         // Z4: warp for TILED restores too. The re-entered window otherwise
         // draws its first frames easing from a transient pre-retile box
@@ -508,7 +620,8 @@ PHLWORKSPACE putBack(PHLWINDOW window, const SEntry& ENTRY) {
         TARGET->warpPositionSize();
     }
 
-    return WORKSPACE;
+    FullscreenDesktop::afterRestore(window);
+    return window->m_workspace;
 }
 
 }

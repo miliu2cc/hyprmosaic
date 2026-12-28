@@ -27,8 +27,8 @@ namespace Hyprdrive::DockTilt {
 
 namespace {
 
-constexpr const char* KEY_HOVER = "plugin:hyprdrive:dock:hover_tilt";
-constexpr const char* KEY_PRESS = "plugin:hyprdrive:dock:press_tilt";
+constexpr const char* KEY_HOVER = "plugin:hyprmosaic:dock:hover_tilt";
+constexpr const char* KEY_PRESS = "plugin:hyprmosaic:dock:press_tilt";
 
 constexpr float DEG = 3.14159265F / 180.F;
 
@@ -167,7 +167,7 @@ SP<CShader> shader() {
     auto s = makeShared<CShader>();
     if (!s->createProgram(VERT, FRAG, true, true)) {
         g_shaderFailed = true;
-        Log::logger->log(Log::ERR, "[hyprdrive] dock tilt shader failed to build; icons stay flat");
+        Log::logger->log(Log::ERR, "[hyprmosaic] dock tilt shader failed to build; icons stay flat");
         return nullptr;
     }
 

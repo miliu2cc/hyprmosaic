@@ -103,7 +103,7 @@ printf 'Source\tLocal (not from a package)\n'
             posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
             posix_spawn_file_actions_addclose(&actions, fds[0]);
 
-            std::string        a0 = "sh", a1 = "-c", a2 = SCRIPT, a3 = "hyprdrive-info", a4 = req.path, a5 = req.exec;
+            std::string        a0 = "sh", a1 = "-c", a2 = SCRIPT, a3 = "hyprmosaic-info", a4 = req.path, a5 = req.exec;
             std::vector<char*> argv = {a0.data(), a1.data(), a2.data(), a3.data(), a4.data(), a5.data(), nullptr};
 
             pid_t     pid = -1;

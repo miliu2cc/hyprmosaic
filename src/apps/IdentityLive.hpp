@@ -47,12 +47,12 @@ namespace Hyprdrive::AppIdentity {
     // canonicalKey / sameApp over the live app inventory.
     std::string canonical(std::string_view storedId);
     bool        sameApp(std::string_view a, std::string_view b);
-    // Should Hyprdrive place it (tile, dock, overview)? Wine's systray
+    // Should HyprMosaic place it (tile, dock, overview)? Wine's systray
     // fallback and its popups are not placeable.
     bool     placeable(const PHLWINDOW& w);
     uint64_t generation();
 
-    // `hyprdrive:debug identity`: every window's live answer, its facts and
+    // `hyprmosaic:debug identity`: every window's live answer, its facts and
     // the worker's state.
     std::string liveReport();
 }

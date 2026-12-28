@@ -181,12 +181,6 @@ namespace PluginDetail {
     extern CHyprSignalListener g_pTapSuperAxisHook;
     extern bool g_tapSuperCandidate;
     extern uint32_t g_tapSuperPressedAt;
-    extern bool g_tapShiftCandidate;
-    extern uint32_t g_tapShiftPressedAt;
-    extern uint32_t g_tapShiftLastTapMs;
-    extern bool g_tapCtrlCandidate;
-    extern uint32_t g_tapCtrlPressedAt;
-    extern uint32_t g_tapCtrlLastTapMs;
 
     extern void setDockCursor(bool on);
     extern void hkSendWindowSize(void* thisptr, bool force);
@@ -227,7 +221,6 @@ namespace PluginDetail {
     extern SDispatchResult onDebugDispatcher(std::string arg);
     extern SDispatchResult onGestureDispatcher(std::string arg);
     extern SDispatchResult onMinimizeDispatcher(std::string arg);
-    extern SDispatchResult onHotkeyDispatcher(std::string arg);
     extern SDispatchResult onStackDispatcher(std::string arg);
 } // namespace PluginDetail
 

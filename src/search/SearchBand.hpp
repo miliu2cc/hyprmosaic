@@ -60,7 +60,8 @@ inline float overviewResultsSpanW(PHLMONITOR monitor) {
         return 1.F;
 
     const float GAPL = overviewMissionControlGap(monitor); // this monitor's (UiScale.hpp)
-    return std::clamp(sc<float>(monitor->m_size.x) * 0.84F, 880.F, std::max(1.F, sc<float>(monitor->m_size.x) - (GAPL * 2.F)));
+    const float LIMIT = std::max(1.F, sc<float>(monitor->m_size.x) - GAPL * 2.F);
+    return std::clamp(sc<float>(monitor->m_size.x) * 0.84F, std::min(880.F, LIMIT), LIMIT);
 }
 
 // A DICTIONARY/TRANSLATOR ROW IS AS TALL AS ITS TEXT (user, 2026-09-24:
@@ -234,6 +235,11 @@ inline float overviewResultsSectionHeight(const SSearchSection& section, float s
 inline float overviewResultsBudgetL(Search::CSession& S, PHLMONITOR monitor, size_t gridTiles) {
     if (!monitor)
         return 0.F;
+
+    if (Hyprdrive::Config::getSpatialOverview()) {
+        const auto& SCENE = S.layoutOn(monitor->m_id).scene;
+        return sc<float>(SCENE.contentBottom - SCENE.contentTop) * (gridTiles ? 0.48F : 1.F);
+    }
 
     // min(360 x uT, a share of the screen): UiScale::resultsBudgetL. Pinned
     // (ui_scale a number) the share is the old 0.42, so 1 is the old budget.

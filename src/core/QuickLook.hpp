@@ -10,10 +10,10 @@
 //          (app_id folio-preview), which replaces Sushi from Omarchy 4.6.
 //          It has no D-Bus side, so this end gives it Sushi's semantics:
 //          the same file again closes it, another file swaps it in place.
-// Which one: `plugin:hyprdrive:quick_look_app` -- auto (Sushi if installed,
+// Which one: `plugin:hyprmosaic:quick_look_app` -- auto (Sushi if installed,
 // else Folio), sushi, or folio.
 //
-// Whichever opens, a preview Hyprdrive asked for:
+// Whichever opens, a preview HyprMosaic asked for:
 //   - never takes the focus and never moves the pointer: Sushi presents itself
 //     through xdg-activation, and with focus_on_activate Hyprland focused it
 //     and warped the cursor to its middle (CWindow::activate -> warpCursor).
@@ -37,7 +37,7 @@ namespace Hyprdrive::QuickLook {
     EApp app();
     bool available();
 
-    // A window of either previewer (any, not only Hyprdrive's).
+    // A window of either previewer (any, not only HyprMosaic's).
     bool isPreviewClass(const std::string& windowClass);
 
     // Show `path`. toggle: the same file again closes it (Space's toggle).
@@ -47,7 +47,7 @@ namespace Hyprdrive::QuickLook {
     // Close it, shrinking into `into` (or the box it grew from) when given.
     void close(std::optional<CBox> into = std::nullopt);
 
-    // What Hyprdrive is previewing: "" when nothing (also once the user closed
+    // What HyprMosaic is previewing: "" when nothing (also once the user closed
     // the previewer themselves).
     const std::string& shownPath();
     bool               active();

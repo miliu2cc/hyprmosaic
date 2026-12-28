@@ -30,13 +30,15 @@
 #include <format>
 #include <optional>
 #include <string>
+#include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace Hyprdrive::WindowPlacement {
     namespace {
         using namespace PlacementModel;
 
-        CHyprSignalListener g_openEarly, g_open, g_close, g_floating;
+        CHyprSignalListener g_openEarly, g_open, g_openLate, g_close, g_floating;
 
         using clock = std::chrono::steady_clock;
         int64_t nowMs() {
@@ -115,13 +117,39 @@ namespace Hyprdrive::WindowPlacement {
             PHLWINDOWREF win;
             SOutcome     outcome;
             bool         ownSize = false; // set up to tile at its own size: again at window.open
+            bool         deferFocus = false;
+            bool         focusHeld = false;
+            bool         hadOverride = false;
         };
         std::vector<SPlaced> g_placed;
 
-        void trace(const std::string& s) {
-            if (!DebugPaths::flagOn("hyprdrive-mosaic.on"))
+        void releaseMapFocus(SPlaced& p) {
+            if (!std::exchange(p.focusHeld, false))
                 return;
-            if (FILE* const F = DebugPaths::openLog("hyprdrive-mosaic.log")) {
+            if (const auto W = p.win.lock(); W && W->m_ruleApplicator) {
+                auto& noFocus = W->m_ruleApplicator->noFocus();
+                if (p.hadOverride)
+                    noFocus.set(false, Desktop::Types::PRIORITY_SET_PROP);
+                else
+                    noFocus.unset(Desktop::Types::PRIORITY_SET_PROP);
+            }
+        }
+
+        void forgetPlacement(const PHLWINDOW& w) {
+            // A map interrupted before openLate can leave a temporary
+            // noFocus override on the window that is about to remap.
+            std::erase_if(g_placed, [&](SPlaced& p) {
+                if (p.win && p.win.lock() != w)
+                    return false;
+                releaseMapFocus(p);
+                return true;
+            });
+        }
+
+        void trace(const std::string& s) {
+            if (!DebugPaths::flagOn("hyprmosaic-mosaic.on"))
+                return;
+            if (FILE* const F = DebugPaths::openLog("hyprmosaic-mosaic.log")) {
                 std::fprintf(F, "%lld placement %s\n",
                              (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(), s.c_str());
                 std::fclose(F);
@@ -129,7 +157,7 @@ namespace Hyprdrive::WindowPlacement {
         }
 
         bool openTiled() {
-            return Config::getValue<bool>("plugin:hyprdrive:general:open_tiled");
+            return Config::getValue<bool>("plugin:hyprmosaic:general:open_tiled");
         }
 
         bool enforcedOn(const PHLWORKSPACE& ws) {
@@ -169,12 +197,12 @@ namespace Hyprdrive::WindowPlacement {
             f.placeable     = WS && !Hyprdrive::Compat::isSpecial(WS) && !Hyprdrive::Compat::pinned(w) && XT != EXType::Unplaceable && !(w->backend().isX11() && w->backend().traits().overrideRedirect);
             f.passing       = XT == EXType::Passing;
             f.floating      = w->isFloating();
-            f.tagged        = w->m_ruleApplicator && w->m_ruleApplicator->m_tagKeeper.isTagged("hyprdrive-float");
-            f.overFullscreen = w->m_ruleApplicator && w->m_ruleApplicator->m_tagKeeper.isTagged("hyprdrive-over-fullscreen");
+            f.tagged        = w->m_ruleApplicator && w->m_ruleApplicator->m_tagKeeper.isTagged("hyprmosaic-float");
+            f.overFullscreen = w->m_ruleApplicator && w->m_ruleApplicator->m_tagKeeper.isTagged("hyprmosaic-over-fullscreen");
             f.ruleFloat     = w->m_ruleApplicator && w->m_ruleApplicator->static_.floating.value_or(false);
             Vector2D size;
             f.fixedSize = OwnSizeTile::fixedSize(w, size);
-            f.child     = w->backend().parent() || (w->backend().isX11() && w->backend().parent());
+            f.child     = w->backend().parent() != nullptr;
             f.modal     = w->backend().traits().modal;
             return f;
         }
@@ -183,12 +211,23 @@ namespace Hyprdrive::WindowPlacement {
             return a && b && ((a->backend().pid() > 0 && a->backend().pid() == b->backend().pid()) || (!a->metadata().appID().empty() && a->metadata().appID() == b->metadata().appID()));
         }
 
+        bool childOf(const PHLWINDOW& window, const PHLWINDOW& owner) {
+            // Native dialogs and file choosers can have their own dialogs.
+            // Stop at cycles in X11 transient hints.
+            std::unordered_set<const void*> seen;
+            for (auto parent = window->backend().parent(); parent && seen.insert(parent.get()).second; parent = parent->backend().parent())
+                if (parent == owner)
+                    return true;
+            return false;
+        }
+
         SPlaceFacts placeFacts(const PHLWINDOW& w, const PHLWORKSPACE& ws) {
             const auto APP = FullscreenDesktop::fullscreenAppOn(ws);
             return {.enforce       = enforcedOn(ws),
                     .fullscreenApp = APP && APP != w,
                     .sameApp       = APP && APP != w && sameApp(APP, w),
-                    .stay          = Config::getValue<std::string>("plugin:hyprdrive:general:fullscreen_desktop") == "stay"};
+                    .stay          = Config::getValue<std::string>("plugin:hyprmosaic:general:fullscreen_desktop") == "stay",
+                    .ownerIsParent = APP && APP != w && childOf(w, APP)};
         }
 
         // Tile, before the layout files it: the target's floating() reads this
@@ -200,14 +239,10 @@ namespace Hyprdrive::WindowPlacement {
             return OWN;
         }
 
-        void remember(const PHLWINDOW& w, const SOutcome& o, bool ownSize) {
-            std::erase_if(g_placed, [&](const SPlaced& p) { return !p.win || p.win.lock() == w; });
-            g_placed.push_back({w, o, ownSize});
-        }
-
         void onOpenEarly(const PHLWINDOW& w) {
             if (!w || !g_pCompositor || g_pCompositor->m_isShuttingDown)
                 return;
+            forgetPlacement(w);
             // Mapped again (an X11 window Wine withdrew and maps once more,
             // its size hints changed): its own-size tile is decided afresh --
             // owned again below at its new fixed size, or a window like any
@@ -215,13 +250,14 @@ namespace Hyprdrive::WindowPlacement {
             // unmap already; this keeps the map from ever inheriting a tile.
             if (OwnSizeTile::owned(w))
                 OwnSizeTile::release(w, "mapped again: decided afresh");
-            const char*        WHY      = Intent::judge(w);
-            const bool         PROMPTED = WHY != nullptr;
+            const bool         NO_FOCUS = (w->m_state & Desktop::View::WINDOW_STATE_NO_INITIAL_FOCUS) || w->m_ruleApplicator->noFocus().valueOrDefault();
+            const bool         PROMPTED = Intent::judge(w) && !NO_FOCUS;
             Intent::opened(w);
             const SWindowFacts FACTS  = factsOf(w);
             const EIntent      INTENT = intentOf(w);
             SOutcome           o      = decide(FACTS, INTENT, placeFacts(w, w->m_workspace), PROMPTED);
             const auto         FROM  = w->m_workspace;
+            bool deferFocus = false;
             if (o.kind == EOutcome::Beside) {
                 const auto TO = FullscreenDesktop::beside(w, PROMPTED);
                 // Decided again where it went (no fullscreen app there); if it
@@ -231,28 +267,28 @@ namespace Hyprdrive::WindowPlacement {
                     // No place for it (refused, logged): OVERLAY -- on top of
                     // the app as Hyprland has it, the only float nobody asked
                     // for.
-                    o = SOutcome{.kind = EOutcome::Leave, .why = EWhy::OverFullscreen};
-                } else
-                    o = {.kind = THERE.kind, .why = THERE.why, .ownSize = THERE.ownSize, .prompted = PROMPTED};
-                if (TO && THERE.kind == EOutcome::Tile && w->isFloating())
-                    remember(w, o, tile(w, THERE.ownSize));
-                else
-                    remember(w, o, false);
-            } else {
-                FullscreenDesktop::openedOn(w, PROMPTED);
-                bool own = false;
-                if (o.kind == EOutcome::Tile && (w->isFloating() || o.ownSize))
-                    own = tile(w, o.ownSize);
-                // His float, remembered across a remap: it maps floating again.
-                if (o.kind == EOutcome::Float && o.why == EWhy::Intent && INTENT == EIntent::Float)
-                    w->windowTarget()->setFloatingInitial(true);
-                // Over a fullscreen app by its tag: floating, so Hyprland's map
-                // lets it over the app (m_allowedOverFullscreen) and a focus
-                // brings it to the top instead of ending the fullscreen.
-                if (o.kind == EOutcome::Float && o.why == EWhy::OverFullscreen)
-                    w->windowTarget()->setFloatingInitial(true);
-                remember(w, o, own);
-            }
+                    o = {.kind = EOutcome::Float, .why = EWhy::OverFullscreen};
+                } else {
+                    o = THERE;
+                    o.prompted = PROMPTED;
+                    deferFocus = true;
+                }
+            } else
+                deferFocus = FullscreenDesktop::openedOn(w, PROMPTED);
+            bool own = false;
+            if (o.kind == EOutcome::Tile && (w->isFloating() || o.ownSize))
+                own = tile(w, o.ownSize);
+            // Hyprland allows new floating windows above the owner. Keeping
+            // its transients floating prevents a tiled focus takeover.
+            if (o.kind == EOutcome::Float && (o.why == EWhy::OverFullscreen || (o.why == EWhy::Intent && INTENT == EIntent::Float)))
+                w->windowTarget()->setFloatingInitial(true);
+
+            // NO_INITIAL_FOCUS also suppresses the client's requested mode in
+            // Hyprland 0.57. Undo only Intent's own flag for a redirected map.
+            // The short noFocus override below avoids skipping that mode.
+            if (deferFocus && !NO_FOCUS && Intent::quiet(w))
+                w->m_state &= ~Desktop::View::WINDOW_STATE_NO_INITIAL_FOCUS;
+            g_placed.push_back({w, o, own, deferFocus});
             trace(std::format("{} {:x} on {}: {} ({}){}{}", w->metadata().appID(), (uintptr_t)w.get(), FROM ? Hyprdrive::Compat::id(FROM) : -1,
                               o.kind == EOutcome::Tile        ? "tile" :
                                   o.kind == EOutcome::Float  ? "float" :
@@ -264,10 +300,18 @@ namespace Hyprdrive::WindowPlacement {
         // window.open: Hyprland set every tiled window's pseudo size to its
         // first box after the layout filed it; an own-size tile's is its own.
         void onOpen(const PHLWINDOW& w) {
-            for (const auto& P : g_placed)
-                if (P.ownSize && P.win.lock() == w && !w->isFloating() && OwnSizeTile::tileAtOwnSize(w))
-                    if (const auto T = w->layoutTarget(); T && T->space())
-                        T->space()->recalculate();
+            const auto P = std::ranges::find_if(g_placed, [&](const SPlaced& p) { return p.win.lock() == w; });
+            if (!w || P == g_placed.end())
+                return;
+            auto& noFocus = w->m_ruleApplicator->noFocus();
+            if (P->deferFocus && !noFocus.valueOrDefault()) {
+                P->focusHeld = true;
+                P->hadOverride = noFocus.hasValue() && noFocus.getPriority() == Desktop::Types::PRIORITY_SET_PROP;
+                noFocus.set(true, Desktop::Types::PRIORITY_SET_PROP);
+            }
+            if (P->ownSize && !w->isFloating() && OwnSizeTile::tileAtOwnSize(w))
+                if (const auto T = w->layoutTarget(); T && T->space())
+                    T->space()->recalculate();
         }
     }
 
@@ -282,7 +326,7 @@ namespace Hyprdrive::WindowPlacement {
                 const auto W = REF.lock();
                 if (!W || !W->mapped() || !W->isFloating() || !W->m_workspace || Fullscreen::controller()->isFullscreen(W) || Minimize::isMinimized(W))
                     continue;
-                if (!retile(factsOf(W), intentOf(W), {.enforce = enforcedOn(W->m_workspace)}))
+                if (!retile(factsOf(W), intentOf(W), placeFacts(W, W->m_workspace)))
                     continue;
                 auto IT = std::ranges::find_if(g_budgets, [&](const SBudgetRec& b) { return b.win.lock() == W; });
                 if (IT == g_budgets.end()) {
@@ -294,7 +338,7 @@ namespace Hyprdrive::WindowPlacement {
                 if (!IT->budget.spend(nowMs())) {
                     trace(std::format("{} {:x} keeps floating itself: left floating (gave up after {} re-tiles in {} ms)", W->metadata().appID(), (uintptr_t)W.get(), CBudget::RETILES,
                                       CBudget::SPAN));
-                    Log::logger->log(Log::WARN, Log::logFnName(), "[hyprdrive] placement: {} keeps floating itself, left floating", W->metadata().appID());
+                    Log::logger->log(Log::WARN, Log::logFnName(), "[hyprmosaic] placement: {} keeps floating itself, left floating", W->metadata().appID());
                     continue;
                 }
                 trace(std::format("{} {:x} floated by its layout or the app: tiled again", W->metadata().appID(), (uintptr_t)W.get()));
@@ -337,8 +381,13 @@ namespace Hyprdrive::WindowPlacement {
     void init() {
         g_openEarly = Event::bus()->m_events.window.openEarly.listen([](PHLWINDOW w) { onOpenEarly(w); });
         g_open      = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) { onOpen(w); });
+        g_openLate  = Event::bus()->m_events.window.openLate.listen([](PHLWINDOW w) {
+            for (auto& p : g_placed)
+                if (p.win.lock() == w)
+                    releaseMapFocus(p);
+        });
         g_close     = Event::bus()->m_events.window.close.listen([](PHLWINDOW w) {
-            std::erase_if(g_placed, [&](const SPlaced& p) { return !p.win || p.win.lock() == w; });
+            forgetPlacement(w);
             std::erase_if(g_budgets, [&](const SBudgetRec& b) { return !b.win || b.win.lock() == w; });
             const int64_t NOW = nowMs();
             std::erase_if(g_intents, [&](SIntentRec& i) {
@@ -361,13 +410,16 @@ namespace Hyprdrive::WindowPlacement {
             g_floatHook = nullptr;
         if (!g_floatHook) {
             trace("CWindowTarget::setFloating not hooked: decided at the map only");
-            Log::logger->log(Log::WARN, Log::logFnName(), "[hyprdrive] placement: CWindowTarget::setFloating not found ({}): a layout's later float is left alone", found ? "hook failed" : "missing");
+            Log::logger->log(Log::WARN, Log::logFnName(), "[hyprmosaic] placement: CWindowTarget::setFloating not found ({}): a layout's later float is left alone", found ? "hook failed" : "missing");
         }
     }
 
     void shutdown() {
         g_openEarly.reset();
         g_open.reset();
+        g_openLate.reset();
+        for (auto& p : g_placed)
+            releaseMapFocus(p);
         g_close.reset();
         g_floating.reset();
         if (g_timer) {

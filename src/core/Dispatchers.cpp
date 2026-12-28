@@ -50,19 +50,19 @@ SDispatchResult onGestureDispatcher(std::string arg) {
     const std::string CMD = std::string{data[0]};
     if (CMD.empty() || CMD == "help") {
         return {.success = false,
-                .error   = "hyprdrive:gesture add|remove <fingers> <direction> <action> [arg] [mod:KEYS] [scale:N] [disable_inhibit]"};
+                .error   = "hyprmosaic:gesture add|remove <fingers> <direction> <action> [arg] [mod:KEYS] [scale:N] [disable_inhibit]"};
     }
 
     const bool REMOVE = CMD == "remove" || CMD == "unset" || CMD == "del";
     const bool ADD    = CMD == "add" || CMD == "set";
     if (!ADD && !REMOVE)
-        return {.success = false, .error = std::format("hyprdrive:gesture: unknown command {}", CMD)};
+        return {.success = false, .error = std::format("hyprmosaic:gesture: unknown command {}", CMD)};
 
     size_t fingerCount = 0;
     try {
         fingerCount = std::stoul(std::string{data[1]});
     } catch (...) {
-        return {.success = false, .error = "hyprdrive:gesture: fingers must be an integer"};
+        return {.success = false, .error = "hyprmosaic:gesture: fingers must be an integer"};
     }
 
     const std::string DIRSTR = std::string{data[2]};
@@ -126,41 +126,44 @@ SDispatchResult onGestureDispatcher(std::string arg) {
     return {};
 }
 
-// OVERVIEW_CPP_SPEC §13.9 X24. hyprgnomedock does not exist yet, so this is how
-// the minimize engine is driven and tested until its icons can call it.
 SDispatchResult onMinimizeDispatcher(std::string arg) {
-    if (arg == "restore") {
+    if (arg == "restore" || arg.starts_with("restore ")) {
         // Nothing minimized is nothing to do, not an error: a bind's error is
         // Lua's "runtime error" toast.
         const auto MINIMIZED = Hyprdrive::Minimize::minimized();
         if (MINIMIZED.empty())
             return {};
 
-        // X54: back out through the DOCK, so it flies from its icon instead of
-        // reappearing. The dock owns the animation because it owns the target.
-        Hyprdrive::Dock::restoreWithFlight(Desktop::focusState()->monitor(), MINIMIZED.back());
+        // A launcher can restore a particular window by its Lua stable_id.
+        // Focusing it in place would expose the entire minimized workspace.
+        auto target = MINIMIZED.back();
+        if (arg != "restore") {
+            const auto ID = std::string_view{arg}.substr(8);
+            const auto IT = std::ranges::find_if(MINIMIZED, [ID](const auto& w) { return w && std::format("{:x}", w->metadata().stableID()) == ID; });
+            if (IT == MINIMIZED.end())
+                return {};
+            target = *IT;
+        }
+        Hyprdrive::Dock::restoreWithFlight(Desktop::focusState()->monitor(), target);
         return {};
     }
 
-    // SUPER+H AGAIN (r/omarchy, 2026-10-24: "if I press Super+H again while in
-    // the same workspace, I get a runtime error in Lua. It would be fantastic if
-    // we could restore a minimized window to its original position using
-    // Win+H"). With no window of this desktop focused -- the one just minimized
-    // took the focus with it -- the same chord brings back the window most
-    // recently minimized FROM this desktop, flying out of the dock to where it
-    // was. Windows minimized from other desktops stay in the dock, and with
-    // nothing to minimize or restore the press does nothing, quietly: the old
-    // "no focused window" error was the Lua runtime error.
-    // SUPER+H ON A HOVERED WINDOW (owner, 2026-11-11: the Super+key actions
-    // follow the hover target, HoverActions.hpp): the overview tile or dock
-    // preview under the pointer is minimized instead of the focused window --
-    // or, a minimized window's preview, brought back. This dispatcher is the
-    // plugin's own code (SOwnCall), so it asks the rule itself.
+    // Keep the original single-key toggle for minimize("window"). The
+    // separate minimize shortcut must never undo a previous minimize.
+    const bool TOGGLE = arg != "only";
     const auto MONITOR = Desktop::focusState()->monitor();
     auto       WINDOW  = Desktop::focusState()->window();
+    if (scrollOverviews().empty() && g_pInputManager) {
+        const auto HIT = monitorUnderCursor();
+        if (HIT && !Hyprdrive::Dock::occupiesPointer(HIT->first, HIT->second)) {
+            if (auto miniature = Hyprdrive::Mosaic::miniatureAt(g_pInputManager->getMouseCoordsInternal()))
+                WINDOW = miniature;
+        }
+    }
     if (const auto HOVERED = Hyprdrive::HoverTarget::window(); Hyprdrive::HoverTarget::retarget(false, false, false, !!HOVERED, HOVERED == WINDOW)) {
         if (Hyprdrive::Minimize::isMinimized(HOVERED)) {
-            Hyprdrive::Dock::restoreWithFlight(MONITOR, HOVERED);
+            if (TOGGLE)
+                Hyprdrive::Dock::restoreWithFlight(MONITOR, HOVERED);
             return {};
         }
         WINDOW = HOVERED;
@@ -170,6 +173,8 @@ SDispatchResult onMinimizeDispatcher(std::string arg) {
         return {};
     }
 
+    if (!TOGGLE)
+        return {};
     const auto HERE = MONITOR ? (MONITOR->m_activeSpecialWorkspace ? MONITOR->m_activeSpecialWorkspace : MONITOR->m_activeWorkspace) : PHLWORKSPACE{};
     if (!HERE)
         return {};
@@ -179,28 +184,6 @@ SDispatchResult onMinimizeDispatcher(std::string arg) {
             Hyprdrive::Dock::restoreWithFlight(MONITOR, *it);
             return {};
         }
-    return {};
-}
-
-// OVERVIEW_CPP_SPEC §13.9 X34. All thirty accelerators and `<Super>q` land
-// here; the compositor's `bind` lines carry which is which.
-SDispatchResult onHotkeyDispatcher(std::string arg) {
-    if (arg == "overlay") {
-        Hyprdrive::Dock::showOverlay();
-        return {};
-    }
-
-    bool shift = false;
-    bool ctrl  = false;
-    if (arg.starts_with("shift ")) {
-        shift = true;
-        arg   = arg.substr(6);
-    } else if (arg.starts_with("ctrl ")) {
-        ctrl = true;
-        arg  = arg.substr(5);
-    }
-
-    Hyprdrive::Dock::hotkey(std::stoi(arg), shift, ctrl);
     return {};
 }
 
@@ -218,12 +201,12 @@ SDispatchResult onHotkeyDispatcher(std::string arg) {
 // thing in this plugin has, and a Nautilus script wraps it for the file
 // manager's own right-click menu (scripts/install-nautilus-pin.sh).
 //
-//     hyprdrive:stack pin /home/you/Downloads
-//     hyprdrive:stack unpin /home/you/Downloads
-//     hyprdrive:stack toggle /home/you/Downloads     -- pin if not pinned, else unpin
-//     hyprdrive:stack view grid /home/you/Downloads
-//     hyprdrive:stack sort mtime /home/you/Downloads
-//     hyprdrive:stack clear                          -- every stack, for gate_slate
+//     hyprmosaic:stack pin /home/you/Downloads
+//     hyprmosaic:stack unpin /home/you/Downloads
+//     hyprmosaic:stack toggle /home/you/Downloads     -- pin if not pinned, else unpin
+//     hyprmosaic:stack view grid /home/you/Downloads
+//     hyprmosaic:stack sort mtime /home/you/Downloads
+//     hyprmosaic:stack clear                          -- every stack, for gate_slate
 //
 // A path is taken RAW to the end of the line: paths contain spaces, and any
 // splitting cleverer than "the verb, then the rest" would refuse the ones that

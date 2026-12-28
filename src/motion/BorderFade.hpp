@@ -8,7 +8,7 @@
 // THE BORDER FADE (user, 2026-10-16): when focus moves to a window, Hyprland
 // does not snap its border to col.active_border -- it fades it over the
 // `border` animation (Omarchy and fedora: 5.39 = 539 ms on easeOutQuint). Every
-// ring in hyprdrive that goes from the resting (inactive) colour to the lit
+// ring in hyprmosaic that goes from the resting (inactive) colour to the lit
 // (active) one when hovered or selected fades the same way, on the same leaf,
 // so the chrome and the windows change state at one speed.
 //

@@ -9,10 +9,10 @@
 #   A. steam_app_2357570 (no env at all): `debug identity` key steam-app-2357570,
 #      the newest shortcut's name (Overwatch®, not the stale "Overwatch 2"), dock group hd:steam-app-2357570, a dock icon for it
 #   B. two umu games, both class steam_app_default, one prefix: two dock items
-#      (hd:hyprdrive-wine-alpha.exe, hd:hyprdrive-wine-beta.exe), each resolved
+#      (hd:hyprmosaic-wine-alpha.exe, hd:hyprmosaic-wine-beta.exe), each resolved
 #      by the worker from /proc (argv0 + WINEPREFIX)
 #   C. a native window (kitty, class kk): group kk, unchanged
-#   D. 30 windows mapping with a slow source (HYPRDRIVE_IDENTITY_DELAY_MS=400,
+#   D. 30 windows mapping with a slow source (HYPRMOSAIC_IDENTITY_DELAY_MS=400,
 #      jobs queue): no compositor frame gap over 50 ms while they map, then the
 #      plugin unloads with jobs still queued: no core, the compositor answers.
 #      The worst IPC round trip is printed as a MEASURE line.
@@ -64,7 +64,7 @@ hasicon() { grep -qF " icon $1 " "$GOUT/dockmenu.txt"; }
 fake() { local cls=$1 a0=$2 title=$3; shift 3; $R win env DISPLAY="$D" "$@" "$GOUT/fake_wine" "$cls" "$a0" "$title" 60 >/dev/null; }
 
 rig_start --home "$H"; go 1
-cfg '{plugin={hyprdrive={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
 wait_for 6 '[ -n "$(xdisplay)" ]' || { $R win env DISPLAY=:99 true >/dev/null 2>&1; wait_for 6 '[ -n "$(xdisplay)" ]'; }
 D=$(xdisplay); [ -n "$D" ] || skip "XWayland never announced a display"
 kw kk
@@ -81,7 +81,7 @@ check "A: named by its newest shortcut, not by its class" "$(echo "$A" | grep -q
 check "A: grouped as hd:steam-app-2357570" "$(echo "$A" | grep -q 'group=hd:steam-app-2357570 ' && echo 1 || echo 0)" "$(echo "$A" | grep -o 'group=[^ ]*')"
 I=$(icons); echo "$I" > "$GOUT/icons.txt"
 check "A: a dock icon for the game" "$(echo " $I" | grep -q ' hd:steam-app-2357570 ' && echo 1 || echo 0)" "icons: $I"
-check "B: two umu games, two dock items" "$(echo " $I" | grep -q ' hd:hyprdrive-wine-alpha.exe ' && echo " $I" | grep -q ' hd:hyprdrive-wine-beta.exe ' && echo 1 || echo 0)" "icons: $I"
+check "B: two umu games, two dock items" "$(echo " $I" | grep -q ' hd:hyprmosaic-wine-alpha.exe ' && echo " $I" | grep -q ' hd:hyprmosaic-wine-beta.exe ' && echo 1 || echo 0)" "icons: $I"
 check "B: no shared steam_app_default item" "$(echo " $I" | grep -q ' steam_app_default ' && echo 0 || echo 1)" "icons: $I"
 C=$(idline kk)
 check "C: a native window keeps its class as its group" "$(echo "$C" | grep -q 'group=kk ' && echo 1 || echo 0)" "$(echo "$C" | grep -o 'group=[^ ]*')"
@@ -108,7 +108,7 @@ check "G: explorer.exe joins the game of its session" "$([ -n "$GG" ] && [ "$GE"
 check "G: no dock item of its own" "$(hasicon explorer.exe && echo 0 || echo 1)" "icons: $I"
 rig_stop
 
-rig_start --home "$H" --env HYPRDRIVE_IDENTITY_DELAY_MS=400; go 1
+rig_start --home "$H" --env HYPRMOSAIC_IDENTITY_DELAY_MS=400; go 1
 wait_for 6 '[ -n "$(xdisplay)" ]' || { $R win env DISPLAY=:99 true >/dev/null 2>&1; wait_for 6 '[ -n "$(xdisplay)" ]'; }
 D=$(xdisplay); [ -n "$D" ] || skip "XWayland never announced a display"
 kw kk; sleep 1

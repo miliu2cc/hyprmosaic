@@ -1,7 +1,7 @@
 # xstate: a client that insists on maximized / fullscreen the way Wine does
 
 `wine_state.c` maps an 800x600 X11 window (class `wine_state.exe`, so
-Hyprdrive treats it as a game) and, on every `_NET_WM_STATE` PropertyNotify and
+HyprMosaic treats it as a game) and, on every `_NET_WM_STATE` PropertyNotify and
 every ConfigureNotify, reads `_NET_WM_STATE` back; when the state it wants is
 missing it sends `_NET_WM_STATE ADD` for it to the root (`max`: one message
 naming MAXIMIZED_VERT + MAXIMIZED_HORZ; `fs`: FULLSCREEN). It prints, per
@@ -24,7 +24,7 @@ Four builds, one instance each (`HL_NAME=xs` keeps it apart from other agents):
 | A   | `HL_NAME=xs tests/rig/headless/hl.sh start --no-plugin`        |
 | B   | `--so` a build of `d7771cc` (before the stale-request reset was adapted; has the 1.9.37 hook) |
 | C   | `--so` a build of `8bb258c` (this branch's base)               |
-| D   | `--so` this branch's `hyprdrive.so`                            |
+| D   | `--so` this branch's `hyprmosaic.so`                            |
 
 Build B/C with `git worktree add /tmp/hd-<sha> <sha>` + `source ~/sdk/hyprland-0.56.2/env.sh; make -s -j8`.
 
@@ -46,7 +46,7 @@ Build B/C with `git worktree add /tmp/hd-<sha> <sha>` + `source ~/sdk/hyprland-0
 
 4. X's view, while it is maximized (run D): `DISPLAY=:N xprop -id <window id from the client's first line> _NET_WM_STATE`
    (run as hyprtest, or `hl.sh win env DISPLAY=:N sh -c 'xprop ... > /tmp/hl-xs/xprop.txt'`).
-5. `HL_NAME=xs tests/rig/headless/hl.sh h hyprdrive:debug xgeom` (runs C/D): the
+5. `HL_NAME=xs tests/rig/headless/hl.sh h hyprmosaic:debug xgeom` (runs C/D): the
    `xstate: noop= blocked= storms= flips= told=` counters (D only).
 6. Repeat 2-5 with `fs` instead of `max`.
 7. `HL_NAME=xs tests/rig/headless/hl.sh stop` (must report no core).

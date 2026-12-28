@@ -5,7 +5,7 @@
 // SearchField.hpp by pure code motion, 2026-11-26), the PondFluid constants,
 // and the TYPE-TO-FILTER PILL's step -- the stack fan's filter field
 // (2026-10-08) and the dock menu's (owner, 2026-11-26: "with the same
-// animations as all the other filters in hyprdrive") call the same one.
+// animations as all the other filters in hyprmosaic") call the same one.
 
 #include "MotionClock.hpp"
 

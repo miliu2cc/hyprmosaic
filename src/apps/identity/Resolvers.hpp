@@ -16,7 +16,7 @@
 //   3  LutrisGame      GAME_NAME (+ the exe under the game's folder, or its
 //                      basename, or GAME_DIRECTORY when the exe is unknown)
 //   4  HelperOfSession a helper (table below) joins its session's app
-//   5  WineExe         the program itself: PE name and icon, hyprdrive-wine-<exe>
+//   5  WineExe         the program itself: PE name and icon, hyprmosaic-wine-<exe>
 //   6  X11Props        _NET_WM_ICON; a short title for an .exe class
 //   7  DesktopLoose    AppSearch's `_app` / `-app` pass
 //   8  Fallback        today's class answer exactly

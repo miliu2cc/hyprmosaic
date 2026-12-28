@@ -44,7 +44,7 @@ namespace Hyprdrive::AppIdentity {
         std::string                cls, initialClass, instance, title;
         bool                       x11 = false, overrideRedirect = false, fixedSize = false, contentGame = false;
         bool                       hasParent    = false; // transient for / a child of another window
-        bool                       hyprdriveOwn = false; // one of Hyprdrive's own surfaces (the tray container, next parts)
+        bool                       hyprdriveOwn = false; // one of HyprMosaic's own surfaces (the tray container, next parts)
         uint32_t                   xid = 0;
         int                        w = 0, h = 0;
         pid_t                      pid      = 0;

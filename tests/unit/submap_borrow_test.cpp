@@ -28,8 +28,9 @@ int main() {
     // The search field's keys stay its own.
     expect(!borrows("A", 0, false, false), "a plain letter is query text");
     expect(!borrows("A", MOD_SHIFT, false, false), "a shifted letter is query text");
-    expect(!borrows("TAB", 0, false, false), "plain Tab is the pane cycle");
-    expect(!borrows("TAB", MOD_SHIFT, false, false), "Shift+Tab is the pane cycle");
+    expect(!borrows("TAB", 0, false, false), "plain Tab stays in the overview");
+    expect(!borrows("TAB", MOD_SHIFT, false, false), "Shift+Tab stays in the overview");
+    expect(borrows("TAB", MOD_ALT, false, false), "Alt+Tab is borrowed");
     expect(!borrows("Escape", 0, false, false), "Escape is the overview's");
 
     // Desktop keys, with or without modifiers.

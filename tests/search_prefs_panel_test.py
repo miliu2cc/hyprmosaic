@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The settings' Search section and the plugin agree on the search preferences.
 
-ui/bin/hdpanel reads and edits $XDG_STATE_HOME/hyprdrive/search -- the file the
+ui/bin/hdpanel reads and edits $XDG_STATE_HOME/hyprmosaic/search -- the file the
 plugin writes (src/search/SearchPrefsModel.hpp) -- for the Suggested first and
 Hidden results lists and the Forget button. Checked here, against a throwaway
 XDG_STATE_HOME:
@@ -43,7 +43,7 @@ def check(name, ok, detail=""):
 
 
 FIXTURE = (
-    "hyprdrive-search 1\n"
+    "hyprmosaic-search 1\n"
     "pin\t1800000000\tfire\tapp:org.mozilla.firefox\tFirefox\n"
     "pin\t1800000001\tnotes\tfile:/home/u/a\\tb\\nc\\\\d.md\tnotes\\tfile\n"
     "hide\t1800000002\tagent:opencode\tAsk OpenCode\n"
@@ -58,7 +58,7 @@ FIXTURE = (
 with tempfile.TemporaryDirectory() as tmp:
     state = pathlib.Path(tmp, "state")
     env = dict(os.environ, XDG_STATE_HOME=str(state), HOME=tmp)
-    store = state / "hyprdrive" / "search"
+    store = state / "hyprmosaic" / "search"
     store.parent.mkdir(parents=True)
 
     def run(*args):
@@ -99,7 +99,7 @@ with tempfile.TemporaryDirectory() as tmp:
     rc, _, _ = run("delete-everything")
     check("an unknown op is refused", rc != 0 and store.read_text() == before)
 
-    store.write_text("hyprdrive-search 2\npin\t1\tq\tapp:x\tX\n")
+    store.write_text("hyprmosaic-search 2\npin\t1\tq\tapp:x\tX\n")
     newer = store.read_text()
     rc, out, _ = run("forget")
     check("a newer version's file is refused and left alone", rc != 0 and store.read_text() == newer and json.loads(out).get("ok") is False)

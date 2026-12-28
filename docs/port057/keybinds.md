@@ -90,7 +90,7 @@ Bit values are unchanged (SHIFT=1, CAPS=2, CTRL=4, ALT=8, MOD2=16, MOD3=32, META
 
 | OLD | NEW |
 |---|---|
-| `#include <hyprland/src/managers/input/trackpad/gestures/DispatcherGesture.hpp>` (PluginParts.hpp:47) | Delete the include. Hyprdrive never instantiates `CDispatcherTrackpadGesture`. Config-defined gestures are now `CLuaFunctionGesture` (`gestures/LuaFunctionGesture.hpp`: `explicit CLuaFunctionGesture(Config::Lua::CLuaRef&& fn);` and a 3-ref start/update/end ctor), made by `hl.gesture` in `config/lua/bindings/LuaBindingsConfigRules.cpp:901-903` (cursor zoom gesture: line 927-928). Hyprdrive's own gestures keep subclassing `ITrackpadGesture`. |
+| `#include <hyprland/src/managers/input/trackpad/gestures/DispatcherGesture.hpp>` (PluginParts.hpp:47) | Delete the include. HyprMosaic never instantiates `CDispatcherTrackpadGesture`. Config-defined gestures are now `CLuaFunctionGesture` (`gestures/LuaFunctionGesture.hpp`: `explicit CLuaFunctionGesture(Config::Lua::CLuaRef&& fn);` and a 3-ref start/update/end ctor), made by `hl.gesture` in `config/lua/bindings/LuaBindingsConfigRules.cpp:901-903` (cursor zoom gesture: line 927-928). HyprMosaic's own gestures keep subclassing `ITrackpadGesture`. |
 | `ITrackpadGesture` (`begin/update/end`, `STrackpadGestureBegin/Update/End{swipe,pinch,direction,scale}`, `distance`, `isDirectionSensitive`, `m_lastPinchScale`, `m_scale`) | **Unchanged** (`gestures/ITrackpadGesture.hpp`). No edit needed in `COverviewGesture` etc. |
 | `g_pTrackpadGestures->addGesture(UP<ITrackpadGesture>&&, size_t, eTrackpadGestureDirection, uint32_t modMask, float, bool)` | `std::expected<void, std::string> addGesture(UP<ITrackpadGesture>&& gesture, size_t fingerCount, eTrackpadGestureDirection direction, Input::ModifierMask modMask, float deltaScale, bool disableInhibit);` |
 | `removeGesture(size_t, dir, uint32_t, float, bool)` | `std::expected<void, std::string> removeGesture(size_t fingerCount, eTrackpadGestureDirection direction, Input::ModifierMask modMask, float deltaScale, bool disableInhibit);` |
@@ -100,11 +100,11 @@ Bit values are unchanged (SHIFT=1, CAPS=2, CTRL=4, ALT=8, MOD2=16, MOD3=32, META
 
 ## 5. Calling a dispatcher by name
 
-`HyprlandAPI::addDispatcherV2` / `removeDispatcher` still compile but are stubs in 0.57.2 (`plugins/PluginAPI.cpp:202`: `return false;`): there is no name -> function table. `hyprdrive:*` names registered through it are never findable. Replace each call site:
+`HyprlandAPI::addDispatcherV2` / `removeDispatcher` still compile but are stubs in 0.57.2 (`plugins/PluginAPI.cpp:202`: `return false;`): there is no name -> function table. `hyprmosaic:*` names registered through it are never findable. Replace each call site:
 
 | OLD (`dispatchNamed` / `m_dispatchers.find(name)`) | NEW (`config/shared/actions/ConfigActions.hpp`, namespace `Config::Actions`, all return `ActionResult = std::expected<SActionResult, SActionError>`) |
 |---|---|
-| `"hyprdrive:overview", "toggle all"` (HotCorner.cpp:136, OverviewGesture.cpp:642) | call Hyprdrive's own handler directly (`onOverviewDispatcher("toggle all")` / the `TDispatcher` behind `registerDispatcher`), inside `HoverActions::SOwnCall own;` as the V2 wrapper did |
+| `"hyprmosaic:overview", "toggle all"` (HotCorner.cpp:136, OverviewGesture.cpp:642) | call HyprMosaic's own handler directly (`onOverviewDispatcher("toggle all")` / the `TDispatcher` behind `registerDispatcher`), inside `HoverActions::SOwnCall own;` as the V2 wrapper did |
 | `"killactive", ""` | `Config::Actions::closeWindow();` (`killWindow()` = force kill) |
 | `"fullscreen", "0"` / `"1"` | `Config::Actions::fullscreenWindow(Fullscreen::FSMODE_FULLSCREEN, /*layoutAware*/ false);` / `FSMODE_MAXIMIZED`. Toggles (unsets if already in that mode). Enum in `managers/fullscreen/FullscreenTypes.hpp`. |
 | `"togglefloating", ""` | `Config::Actions::floatWindow(Config::Actions::TOGGLE_ACTION_TOGGLE);` |
@@ -126,14 +126,14 @@ Session-lock guard (`hyprdriveSessionLocked()`) stays in front of every path abo
    - "Was it a mouse button bind?" (`key.starts_with("mouse:")`) -> `state()->m_lastMouseCode != 0 && state()->m_lastCode == 0` (set in `onMouseEvent`, Manager.cpp:352).
    - "Was it a wheel bind?" (`mouse_up/down/left/right`): `onAxisEvent` (Manager.cpp:312) sets none of those fields. Closest:
      hook `Keybinds::CKeybindManager::invokeBind` with `HyprlandAPI::findFunctionsByName(handle, "invokeBind")` +
-     `createFunctionHook`, store the `PBind` in a Hyprdrive-owned `currentBind()` for the call's duration, and read
+     `createFunctionHook`, store the `PBind` in a HyprMosaic-owned `currentBind()` for the call's duration, and read
      `keyNames()` from it. This one hook restores every `m_currentKeybind` use above (also the save/set/restore at
      OverviewLifecycle.cpp:1190, which then becomes unnecessary when `invokeBind` is called directly).
 2. **Writing `keybind->nonConsuming = true`** (OverviewLifecycle.cpp:100) and **`keybind->submapUniversal = true/false`**
    (borrow/return passthrough binds, OverviewLifecycle.cpp:1098-1116). `CBind` flags are private and immutable
    (`BindFlags m_flags`, no setter); Hyprland reads them live (`hasFlag` in Manager.cpp:535/589, `Bind.cpp:226` for
    SUBMAP_UNIVERSAL), so flipping the bit takes effect immediately. Closest: `#define private public` around
-   `keybinds/Bind.hpp` and `K->m_flags |= Keybinds::BIND_FLAG_SUBMAP_UNIVERSAL;` / `&= ~...`; remember the bits Hyprdrive
+   `keybinds/Bind.hpp` and `K->m_flags |= Keybinds::BIND_FLAG_SUBMAP_UNIVERSAL;` / `&= ~...`; remember the bits HyprMosaic
    set in `g_passthroughBinds` (now `std::vector<WP<Keybinds::CBind>>`) and clear only those. Rebuilding the bind is not
    possible: `CBind::make` needs the original `BindCallback`, which is private (`m_callback`).
 3. **Exec command of a bind** (`isScreenshotBind` reads `k->arg`, MosaicGestures.cpp:934). `argument` is now the Lua ref,
@@ -141,7 +141,7 @@ Session-lock guard (`hyprdriveSessionLocked()`) stays in front of every path abo
    only; optionally push the ref (`lua_rawgeti(L, LUA_REGISTRYINDEX, ref)`) and inspect upvalues of the
    `HL.Dispatcher(exec_cmd)` userdata, which Hyprland does not expose.
 4. **Name -> dispatcher table** (`m_dispatchers`, and `addDispatcherV2` being a no-op): see section 5; internal state is
-   Lua tables under `hl.dsp.*` (`registerDispatcherBindings`, LuaBindingsDispatchers.cpp:1320). Hyprdrive's own
+   Lua tables under `hl.dsp.*` (`registerDispatcherBindings`, LuaBindingsDispatchers.cpp:1320). HyprMosaic's own
    dispatchers must be reached by direct C++ call or via `hl.plugin.<ns>.<name>` (already registered with `addLuaFunction`).
 5. **`keybind->shadowed`** (OverviewLifecycle.cpp:1177): only reachable through private `CKeybindManager::m_shadowed`
    (see table 2); no public query.

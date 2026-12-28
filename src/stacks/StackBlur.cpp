@@ -16,10 +16,10 @@ namespace Hyprdrive::StackBlur {
         SP<Render::GL::CGLFramebuffer> g_fb;
         SP<Render::GL::CGLFramebuffer> g_tmp; // one instant, composited, before it is summed
 
-        // HYPRDRIVE_STACKBLUR_LOG=<file>: per-frame cost of the blur pass, GPU
+        // HYPRMOSAIC_STACKBLUR_LOG=<file>: per-frame cost of the blur pass, GPU
         // included (it waits for the GPU with glFinish, so only while measuring).
         const char* logPath() {
-            static const char* const P = std::getenv("HYPRDRIVE_STACKBLUR_LOG");
+            static const char* const P = std::getenv("HYPRMOSAIC_STACKBLUR_LOG");
             return P;
         }
     }
@@ -68,7 +68,7 @@ namespace Hyprdrive::StackBlur {
         if (!g_fb || g_fb->m_size != SIZE) {
             if (g_fb)
                 g_fb->release();
-            g_fb = makeShared<Render::GL::CGLFramebuffer>("hyprdrive-stack-blur");
+            g_fb = makeShared<Render::GL::CGLFramebuffer>("hyprmosaic-stack-blur");
             if (!g_fb->alloc(sc<int>(SIZE.x), sc<int>(SIZE.y))) {
                 g_fb.reset();
                 return {};
@@ -87,7 +87,7 @@ namespace Hyprdrive::StackBlur {
         if (!g_tmp || g_tmp->m_size != SIZE) {
             if (g_tmp)
                 g_tmp->release();
-            g_tmp = makeShared<Render::GL::CGLFramebuffer>("hyprdrive-stack-blur-sample");
+            g_tmp = makeShared<Render::GL::CGLFramebuffer>("hyprmosaic-stack-blur-sample");
             if (!g_tmp->alloc(sc<int>(SIZE.x), sc<int>(SIZE.y))) {
                 g_tmp.reset();
                 PREV->bind();

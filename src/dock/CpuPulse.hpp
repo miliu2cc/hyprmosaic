@@ -2,7 +2,7 @@
 
 // BUSY APPS PULSE (Reddit, r/hyprland: "ability for the icon ellipsis to
 // pulsate if an app uses the CPU over a certain threshold"). Off by default:
-// plugin:hyprdrive:dock:cpu_pulse, threshold dock:cpu_pulse_threshold (% of
+// plugin:hyprmosaic:dock:cpu_pulse, threshold dock:cpu_pulse_threshold (% of
 // one core, so 200 = two cores flat out).
 //
 // Once a second, while the option is on, every process's CPU time is read from

@@ -109,7 +109,7 @@ void captureFrameChromeBlur(PHLMONITOR monitor) {
 
     auto& g_chromeBlurFB = g_chromeBlurFBs[monitor->m_id];
     if (!g_chromeBlurFB)
-        g_chromeBlurFB = g_pHyprRenderer->createFB("hyprdrive_chrome_blur");
+        g_chromeBlurFB = g_pHyprRenderer->createFB("hyprmosaic_chrome_blur");
 
     if (!g_chromeBlurFB || !g_chromeBlurFB->isAllocated() || g_chromeBlurFB->m_size != FBSIZE || g_chromeBlurFB->m_drmFormat != FBFORMAT) {
         if (g_chromeBlurFB)
@@ -320,7 +320,7 @@ SP<Render::ITexture> imageFile(const std::string& path, int px, bool budgeted, b
     return texture;
 }
 
-// Dock stacks C: hyprdrive's own artwork (BuiltinIcons), rasterised from the
+// Dock stacks C: hyprmosaic's own artwork (BuiltinIcons), rasterised from the
 // embedded SVG at `px`. Keyed on the accent as well, which the empty stack is
 // drawn in, so a theme change redraws it.
 static std::unordered_map<std::string, SP<Render::ITexture>> g_builtinIcons;
@@ -463,7 +463,7 @@ namespace {
     // rasterises what the first letter typed will show: each app's row name,
     // the typed letter itself, and the placeholder -- in the sizes the search
     // draws them at on each monitor at rest (search scale = monitor scale x
-    // plugin:hyprdrive:scale). A few per tick; a miss here only means that
+    // plugin:hyprmosaic:scale). A few per tick; a miss here only means that
     // label is drawn cold as before.
     struct SWarmText {
         std::string str;
@@ -946,7 +946,7 @@ static SP<Render::ITexture> textImpl(const std::string& str, const CHyprColor& c
 
 // ---- UI GLYPHS WITHOUT TOFU (Glyphs.hpp, Fonts.hpp; native port A15) -------
 //
-// Whether the icon font chosen for plugin:hyprdrive:glyph_font has `cp`. Every
+// Whether the icon font chosen for plugin:hyprmosaic:glyph_font has `cp`. Every
 // Private Use Area codepoint in a label goes through this before pango sees it.
 static bool glyphFontCovers(char32_t cp) {
     return Hyprdrive::Fonts::iconCovers(Hyprdrive::Config::glyphFontSetting(), cp);
@@ -989,7 +989,7 @@ SP<Render::ITexture> text(const std::string& str, const CHyprColor& color, int f
     return textImpl(str, color, fontSize, italic, FAMILY + "," + ICONFAMILY, maxWidth, weight);
 }
 
-// hyprdrive's own drawing of a glyph (Glyphs::svg), rasterised at px x px in
+// hyprmosaic's own drawing of a glyph (Glyphs::svg), rasterised at px x px in
 // `color` -- the colour's alpha is baked in the way renderText bakes it, so a
 // caller swaps text() for glyph() and nothing else about the draw changes.
 static std::unordered_map<std::string, SP<Render::ITexture>> g_glyphSvgs;
@@ -1058,7 +1058,7 @@ SP<Render::ITexture> glyph(const std::string& str, const CHyprColor& color, int 
         ALLCOVERED([&](char32_t cp) { return Hyprdrive::Fonts::familyCovers(family, cp); }))
         return textImpl(str, color, px, false, family, 0, weight);
 
-    // 2. The icon font chosen for plugin:hyprdrive:glyph_font.
+    // 2. The icon font chosen for plugin:hyprmosaic:glyph_font.
     if (ALLCOVERED(glyphFontCovers))
         return textImpl(str, color, px, false, Hyprdrive::Fonts::iconFamily(Hyprdrive::Config::glyphFontSetting()), 0, weight);
 

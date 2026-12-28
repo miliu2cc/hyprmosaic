@@ -42,7 +42,7 @@ SU python3 -m pywayland.scanner -i /usr/share/wayland/wayland.xml \
     /usr/share/wayland-protocols/staging/ext-session-lock/ext-session-lock-v1.xml \
     -o "$GOUT/py/lcproto" >/dev/null 2>&1 || skip "pywayland scanner failed for hyprtest"
 rig_start
-cfg '{plugin={hyprdrive={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
 
 GL=$EV/game.log; LL=$EV/lock.log
 n() { grep -c "^$2" "$1" 2>/dev/null || true; }
@@ -114,7 +114,7 @@ check "3: unlocked, keys reach the game again" "$(is "$(n "$GL" "key 46 1")" $((
 click_icon
 check "3: ... and the same click on its icon minimizes it" "$(win game .workspace.name | grep -q 'special:minimized' && echo 1)" "game on $(win game .workspace.name); $(geom)"
 
-hq dispatch 'hl.plugin.hyprdrive.minimize("restore")' >/dev/null 2>&1; sleep 0.8
+hq dispatch 'hl.plugin.hyprmosaic.minimize("restore")' >/dev/null 2>&1; sleep 0.8
 # closed here, not by the rig's stop: pywayland segfaults on a connection the
 # compositor drops under it, and that would read as a core of this instance
 [ "$(locked)" = 1 ] && unlock

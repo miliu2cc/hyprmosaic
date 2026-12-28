@@ -3,7 +3,7 @@
 # Protects (owner, 2026-11-28: "add a toggle in 'get info' to never allow the
 # window to go into scratchpad"): a per-app check in the dock menu's Get Info,
 # off by default, stored as the other Get Info lists are
-# ($XDG_STATE_HOME/hyprdrive/scratchpad-never-apps, here 0600). Ticked, a move
+# ($XDG_STATE_HOME/hyprmosaic/scratchpad-never-apps, here 0600). Ticked, a move
 # of the app's windows onto a scratchpad is refused and the window stays where
 # it is; the minimize stash (also a special workspace) is not a scratchpad.
 # Fixtures: kitty (class kitty: has a desktop id, so Get Info offers the row)
@@ -27,7 +27,7 @@ source "$(dirname "$0")/lib.sh"
 gate_begin spn
 control_build "the rel/1.9.70 build before Never Move to Scratchpad (3cca8a0)"
 rig_start
-cfg '{plugin={hyprdrive={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
 ev 'hl.bind("SUPER + ALT + S", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))'
 sp() { ev "hl.dispatch(hl.dsp.window.move({ window = [[address:$1]], workspace = \"special:scratchpad\", follow = ${2:-false} }))"; }
 go 1; kw kitty 700 450; kw appz 600 400; kw s 600 400; sp "$(addr_of s)"; sleep 1.2
@@ -44,8 +44,8 @@ open_info() {
     click_row "Get Info"
 }
 close_menu() { $R tap Escape >/dev/null; sleep 0.3; $R tap Escape >/dev/null; sleep 0.4; }
-store() { SU sh -c "cat \"\${XDG_STATE_HOME:-\$HOME/.local/state}/hyprdrive/$1\" 2>/dev/null; cat /tmp/hl-$HL_NAME/state/hyprdrive/$1 2>/dev/null" | tr '\n' ' '; }
-store_mode() { SU sh -c "stat -c %a \"\${XDG_STATE_HOME:-\$HOME/.local/state}/hyprdrive/$1\" 2>/dev/null || stat -c %a /tmp/hl-$HL_NAME/state/hyprdrive/$1 2>/dev/null"; }
+store() { SU sh -c "cat \"\${XDG_STATE_HOME:-\$HOME/.local/state}/hyprmosaic/$1\" 2>/dev/null; cat /tmp/hl-$HL_NAME/state/hyprmosaic/$1 2>/dev/null" | tr '\n' ' '; }
+store_mode() { SU sh -c "stat -c %a \"\${XDG_STATE_HOME:-\$HOME/.local/state}/hyprmosaic/$1\" 2>/dev/null || stat -c %a /tmp/hl-$HL_NAME/state/hyprmosaic/$1 2>/dev/null"; }
 wsof() { J clients | jq -r ".[] | select(.address == \"$1\") | .workspace.name"; }
 special_shown() { J monitors | jq -r '.[0].specialWorkspace.name'; }
 active() { J activewindow | jq -r .address; }
@@ -78,9 +78,9 @@ check "3: ... a following move: refused, the scratchpad not shown, the view on 1
 focus "$APPZ"; sleep 0.3; $R tap Super+Alt+S >/dev/null; sleep 1
 check "3: appz (not ticked) still moves into the scratchpad" "$(is "$(wsof "$APPZ")" "special:scratchpad")" "appz on $(wsof "$APPZ")"
 back_to_1 "$APPZ"
-focus "$KITTY"; sleep 0.3; hq dispatch 'hl.plugin.hyprdrive.minimize()' >/dev/null 2>&1; sleep 1
+focus "$KITTY"; sleep 0.3; hq dispatch 'hl.plugin.hyprmosaic.minimize()' >/dev/null 2>&1; sleep 1
 M1=$(wsof "$KITTY")
-hq dispatch 'hl.plugin.hyprdrive.minimize("restore")' >/dev/null 2>&1; sleep 1.2
+hq dispatch 'hl.plugin.hyprmosaic.minimize("restore")' >/dev/null 2>&1; sleep 1.2
 check "3: kitty minimized (the stash is no scratchpad) and restored" "$(is "$M1 $(wsof "$KITTY")" "special:minimized 1")" "minimized on $M1, back on $(wsof "$KITTY")"
 
 # 4. un-tick: moves again

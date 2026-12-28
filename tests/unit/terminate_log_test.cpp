@@ -86,9 +86,9 @@ int main() {
     const auto ROOT   = fs::path{::mkdtemp(tmpl)};
 
     // ---- the path ---------------------------------------------------------
-    CHECK(TerminateLog::pathFor("/s", "/h") == "/s/hyprdrive/terminate.log");
-    CHECK(TerminateLog::pathFor(nullptr, "/h") == "/h/.local/state/hyprdrive/terminate.log");
-    CHECK(TerminateLog::pathFor("relative", "/h") == "/h/.local/state/hyprdrive/terminate.log");
+    CHECK(TerminateLog::pathFor("/s", "/h") == "/s/hyprmosaic/terminate.log");
+    CHECK(TerminateLog::pathFor(nullptr, "/h") == "/h/.local/state/hyprmosaic/terminate.log");
+    CHECK(TerminateLog::pathFor("relative", "/h") == "/h/.local/state/hyprmosaic/terminate.log");
     CHECK(TerminateLog::pathFor("", "") .empty());
     CHECK(TerminateLog::pathFor(nullptr, nullptr).empty());
 
@@ -109,7 +109,7 @@ int main() {
             TerminateLog::install();
             throwsThroughNoexcept();
         }));
-        const auto LOG  = STATE / "hyprdrive" / "terminate.log";
+        const auto LOG  = STATE / "hyprmosaic" / "terminate.log";
         const auto TEXT = slurp(LOG);
         CHECK(TEXT.find("---- std::terminate in pid") != std::string::npos);
         CHECK(TEXT.find("exception: std::runtime_error") != std::string::npos);
@@ -118,7 +118,7 @@ int main() {
         CHECK(TEXT.find("[0x") != std::string::npos); // backtrace_symbols_fd's frames
         CHECK(slurp(MARKER) == "previous ran");                      // chained, not swallowed
         CHECK(modeOf(LOG) == 0600);
-        CHECK(modeOf(STATE / "hyprdrive") == 0700);
+        CHECK(modeOf(STATE / "hyprmosaic") == 0700);
     }
 
     // ---- std::terminate with nothing in flight, the default handler -------
@@ -129,14 +129,14 @@ int main() {
             TerminateLog::install();
             std::terminate();
         }));
-        CHECK(slurp(STATE / "hyprdrive" / "terminate.log").find("exception: none in flight") != std::string::npos);
+        CHECK(slurp(STATE / "hyprmosaic" / "terminate.log").find("exception: none in flight") != std::string::npos);
     }
 
     // ---- the cap: a full file starts over -------------------------------
     {
         const auto STATE = ROOT / "c";
-        fs::create_directories(STATE / "hyprdrive");
-        const auto LOG = STATE / "hyprdrive" / "terminate.log";
+        fs::create_directories(STATE / "hyprmosaic");
+        const auto LOG = STATE / "hyprmosaic" / "terminate.log";
         std::ofstream(LOG) << std::string(TerminateLog::CAP + 10, 'x');
         CHECK(abortsIn(STATE, [] {
             ::close(2);
@@ -151,10 +151,10 @@ int main() {
     // ---- never through a symlink ------------------------------------------
     {
         const auto STATE = ROOT / "d";
-        fs::create_directories(STATE / "hyprdrive");
+        fs::create_directories(STATE / "hyprmosaic");
         const auto TARGET = ROOT / "d-target";
         std::ofstream(TARGET) << "keep";
-        fs::create_symlink(TARGET, STATE / "hyprdrive" / "terminate.log");
+        fs::create_symlink(TARGET, STATE / "hyprmosaic" / "terminate.log");
         CHECK(abortsIn(STATE, [] {
             ::close(2);
             TerminateLog::install();

@@ -7,7 +7,7 @@ the prompt is never in any process's argument list (marketplace review,
 agent CLIs take an opening prompt only as an argument).
 
 The overview search writes the prompt to FILE -- a fresh 0600 file in
-$XDG_RUNTIME_DIR/hyprdrive -- and passes only its path. This reads it and
+$XDG_RUNTIME_DIR/hyprmosaic -- and passes only its path. This reads it and
 deletes it at once, starts COMMAND on a pseudo-terminal, passes everything
 through to the real terminal, and once the agent's first screen has gone
 quiet types the prompt (as one bracketed paste when the agent has asked for

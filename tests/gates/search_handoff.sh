@@ -120,13 +120,13 @@ one_layout() {
     # 4. re-typed mid-release: the reflow lengthened for this check only
     #    (1500 ms, so the release runs 1125 ms) so the rig's keystroke latency
     #    lands the re-type inside it; restored after
-    cfg '{plugin={hyprdrive={mission_control_reflow_ms=1500}}}'; sleep 0.3
+    cfg '{plugin={hyprmosaic={mission_control_reflow_ms=1500}}}'; sleep 0.3
     clear_trace; sleep 0.2
     $R type $T >/dev/null; until_s 4 "[ \"\$(sq)\" = $T ]"; sleep 2
     $R tap Escape >/dev/null; sleep 0.35; $R type $T >/dev/null
     until_s 4 "[ \"\$(sq)\" = $T ]"; sleep 2
     $R tap Escape >/dev/null; until_s 2 '[ -z "$(sq)" ]'; sleep 1.5
-    cfg '{plugin={hyprdrive={mission_control_reflow_ms=300}}}'
+    cfg '{plugin={hyprmosaic={mission_control_reflow_ms=300}}}'
     tiles > "$GOUT/$L-turn.tiles"
     local TU
     TU=$(turn | head -1)

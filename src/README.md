@@ -1,6 +1,6 @@
 # The source, by area
 
-One compiled plugin (`hyprdrive.so`). Each folder is one subsystem; every
+One compiled plugin (`hyprmosaic.so`). Each folder is one subsystem; every
 `#include` names a file bare, so a file can move between folders without an edit.
 
 | folder | what lives there |
@@ -16,7 +16,7 @@ One compiled plugin (`hyprdrive.so`). Each folder is one subsystem; every
 | `motion/` | flights between two places, motion blur, the shared curves, border fades |
 | `input/` | trackpad gestures: raw fingers, swipe models, the gesture driver |
 | `platform/` | what differs between a plain Hyprland desktop and Omarchy: detection, theme sources, fonts, the settings app, the tray icon's helper (TrayIcon; the helper itself is `ui/tray/`) |
-| `debug/` | the `hyprdrive:debug` instruments: profiler, synthetic gestures, log paths |
+| `debug/` | the `hyprmosaic:debug` instruments: profiler, synthetic gestures, log paths |
 
 THE SEARCH is one module with one explicit session (`Search::CSession`,
 `SearchSession.hpp`), owned by the overview registry (`OverviewManager.cpp`) and
@@ -43,7 +43,7 @@ A header that ends in `Model`, `Math`, `Layout`, `Plan` or `Decision` is pure
 Every Hyprland function hook is created through `core/FunctionHooks`
 (`required()` for the ones the plugin cannot load without, `firstMatch()` for
 the ones that only disable a feature when missing), which records each one in
-creation order -- `hyprctl dispatch 'hl.plugin.hyprdrive.debug("hooks")'`
+creation order -- `hyprctl dispatch 'hl.plugin.hyprmosaic.debug("hooks")'`
 lists them. It refuses a second hook on an address already hooked. Only the
 find-and-create step is shared: each module still decides when it hooks, calls
 `hook()`, keeps its pointer and trampoline, and unhooks on its own schedule.
@@ -58,7 +58,7 @@ that is kept loaded (Workers.hpp has the whole policy).
 motion and no client commit left to repaint it (a fade, a spring settling, a
 flight) has to say so, or the desktop stops drawing mid-way. A module outside
 `dock/` adds one line to the `SOURCES` table in `core/FramePump.cpp`: the reason
-name `hyprdrive:debug frames` prints, its predicate, and the slot in
+name `hyprmosaic:debug frames` prints, its predicate, and the slot in
 `Dock::needsFramesReason`'s chain it is asked at. The dock's own terms stay in
 that function. Nothing asks for a frame by damaging from inside the render pass:
 `FramePump::request` (the dock's `pumpFrame`) posts it for after the pass and

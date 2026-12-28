@@ -184,6 +184,7 @@ void COverview::renderWorkspaceLive(PHLMONITOR monitor, size_t workspaceIdx, siz
     // The same progress the pill, the strip and the result cards fade on, so the
     // whole overview arrives and leaves as one thing.
     const float CHROMEFADE = overviewGridProgress(renderScale);
+    const bool SPATIALRESULTS = Hyprdrive::Config::getSpatialOverview() && !m_search.query.text.empty();
     const auto  HOVEREDTILE = TileChrome::hovered();
     // THE OTHER DESKTOPS' WINDOWS FADE IN WITH THE REVEAL (user, 2026-11-03,
     // a recording: "the overhang windows end up sliding in to adjacent desktops
@@ -218,16 +219,19 @@ void COverview::renderWorkspaceLive(PHLMONITOR monitor, size_t workspaceIdx, siz
         if (!WORKSPACEVISIBLE && !PROMOTED)
             return;
 
-        auto       windowBox = TileChrome::scaledBox(window, getOverviewWindowBox(m_search, window, monitor, renderScale, viewOffset->value(), WORKSPACEOFFSET, layout));
+        const auto slot = getOverviewWindowBox(m_search, window, monitor, renderScale, viewOffset->value(), WORKSPACEOFFSET, layout);
+        auto       windowBox = TileChrome::scaledBox(window, slot);
+        if (windowBox.w < 1 || windowBox.h < 1)
+            return;
         // With its card, when that is further back (cardDepth); a promoted tile
         // sits on the card in view, not this one.
-        if (!PROMOTED)
+        if (!PROMOTED && !SPATIALRESULTS)
             windowBox = depthScaled(windowBox, WORKSPACEBOX.middle(), DEPTH);
         // A TILE CHANGING DESKTOPS under an insert/remove (a fullscreen app to
         // its own desktop and back): from where it was drawn, on the other
         // card, to its place on this one -- unclipped, it crosses between them.
         bool travelling = false;
-        if (workspaceInsertTransition.active && workspaceInsertProgress->value() < 1.F)
+        if (!SPATIALRESULTS && workspaceInsertTransition.active && workspaceInsertProgress->value() < 1.F)
             if (const auto IT = workspaceInsertTransition.tileFrom.find(window.get()); IT != workspaceInsertTransition.tileFrom.end() && IT->second.box.w >= 2) {
                 const float T    = std::clamp(workspaceInsertProgress->value(), 0.F, 1.F);
                 const CBox& FROM = IT->second.box;
@@ -247,8 +251,18 @@ void COverview::renderWorkspaceLive(PHLMONITOR monitor, size_t workspaceIdx, siz
                     windowBox    = CBox{CARDBOX.x + R.x * CARDBOX.w, CARDBOX.y + R.y * CARDBOX.h, R.w * CARDBOX.w, R.h * CARDBOX.h};
                 }
             }
+        if (closing && spatialSelection.lock() == window && !selectionOrigin.empty()) {
+            windowBox = Hyprdrive::Motion::lerp(windowBox, selectionOrigin, CHROMEFADE);
+            travelling = true;
+        }
         if (!overviewBoxIntersectsMonitor(windowBox, monitor))
             return;
+
+        const CBox* clip = PROMOTED ? &ACTIVECARDBOX : &CARDBOX;
+        if (travelling)
+            clip = nullptr;
+        else if (SPATIALRESULTS)
+            clip = &searchLayoutHere().containerBox;
 
         // The tile trace (GridLayout.hpp gridTraceTile), past the cull: a line
         // is a box really painted this frame.
@@ -332,7 +346,7 @@ void COverview::renderWorkspaceLive(PHLMONITOR monitor, size_t workspaceIdx, siz
                 tileBlurred = Hyprdrive::FlightBlur::drawBlurred(
                     monitor, window, HALF, windowBox,
                     [&] {
-                        renderWindowLive(monitor, window, windowBox, renderScale, now, PROMOTED ? &ACTIVECARDBOX : &CARDBOX, false, NEIGHBOURALPHA(PROMOTED), false);
+                        renderWindowLive(monitor, window, windowBox, renderScale, now, clip, false, NEIGHBOURALPHA(PROMOTED), false);
                         // Its badge (the app icon) moves with it and smears
                         // with it (user, 2026-09-30).
                         TileChrome::render(monitor, window, windowBox, monitor->m_scale, CHROMEFADE);
@@ -342,10 +356,12 @@ void COverview::renderWorkspaceLive(PHLMONITOR monitor, size_t workspaceIdx, siz
                 OverviewRender::flushPass(monitor);
         }
         if (!tileBlurred) {
-            renderWindowLive(monitor, window, windowBox, renderScale, now, travelling ? nullptr : PROMOTED ? &ACTIVECARDBOX : &CARDBOX, false, travelling ? 1.F : NEIGHBOURALPHA(PROMOTED));
+            renderWindowLive(monitor, window, windowBox, renderScale, now, clip, false, travelling ? 1.F : NEIGHBOURALPHA(PROMOTED));
             TileChrome::render(monitor, window, windowBox, monitor->m_scale, CHROMEFADE);
         }
         lastTileBoxes[window.get()] = {windowBox, workspaceIdx, PROMOTED ? ACTIVECARDBOX : CARDBOX};
+        if (!S.query.text.empty() && shouldShowOverviewWindow(S, window) && !overviewGridReleasing(S, window, monitor))
+            searchPreviews.push_back({window, windowBox, slot.pos()});
     };
 
 
@@ -431,7 +447,7 @@ static float closingTilePopin() {
     return std::clamp(pct / 100.F, 0.1F, 1.F);
 }
 
-// BORROWED, not captured (measured 2026-09-23 with /tmp/hyprdrive-close.log):
+// BORROWED, not captured (measured 2026-09-23 with /tmp/hyprmosaic-close.log):
 // the first frame after window.close already finds the window DESTROYED -- foot
 // exits the instant it is asked -- so there is never a frame in which to
 // photograph it ourselves. What does exist on that frame is Hyprland's own
@@ -873,6 +889,58 @@ void COverview::renderWindowLive(PHLMONITOR monitor, PHLWINDOW window, const CBo
     });
 }
 
+void COverview::renderSearchHints(PHLMONITOR monitor, float fade) {
+    if (closing || m_search.query.text.empty()) {
+        searchJumps = {};
+        return;
+    }
+
+    // Use the final boxes of the tiles that were actually painted, after
+    // workspace slides, hover scaling and grid reflow. A search can include a
+    // stashed window whose originating desktop has already been reclaimed.
+    const bool JUMP = Hyprdrive::Config::getSearchQuickJump() && activeScrollOverview().get() == this;
+    const float SCALE = std::max(monitor->m_scale, 0.01F);
+    const CBox OUTPUT{{}, monitor->m_transformedSize};
+    // Rows in GridSolve::place share a top edge. Use that unscaled slot to
+    // assign new letters in reading order even when hover draws a tile last.
+    if (JUMP)
+        std::ranges::sort(searchPreviews, {}, [](const auto& p) { return std::pair{p.slot.y, p.slot.x}; });
+    std::vector<uint64_t> visible;
+    const auto fitsLetter = [SCALE](const CBox& box) { return box.w >= 64 * SCALE && box.h >= 32 * SCALE; };
+    for (auto& preview : searchPreviews) {
+        preview.box = preview.box.intersection(OUTPUT);
+        if (JUMP && fitsLetter(preview.box))
+            if (const auto W = preview.window.lock())
+                visible.push_back(W->metadata().stableID());
+    }
+    if (JUMP)
+        searchJumps.update(visible, searchJumpHeld);
+    else
+        searchJumps = {};
+
+    for (auto& preview : searchPreviews) {
+        const auto W = preview.window.lock();
+        const auto& box = preview.box;
+        if (!W || box.w < 28 * SCALE || box.h < 24 * SCALE)
+            continue;
+        const auto HOME = overviewGridHomeWorkspace(W);
+        std::string badge = HOME > 0 ? std::to_string(HOME) : std::string{};
+        if (fitsLetter(box))
+            preview.letter = searchJumps.letter(W->metadata().stableID());
+        if (preview.letter) {
+            if (!badge.empty())
+                badge += "  ·  ";
+            badge += preview.letter;
+        }
+        if (badge.empty())
+            continue;
+        const float TYPE = 0.80F;
+        const CBox PLATE = OverviewRender::labelPillBox(monitor, badge, 0, 0, SCALE, TYPE);
+        const double INSET = std::clamp((box.w - PLATE.w) / 2, 0.0, 9.0 * SCALE);
+        OverviewRender::labelPill(monitor, badge, box.x + INSET + PLATE.w / 2, box.y + INSET + PLATE.h, fade, SCALE, TYPE);
+    }
+}
+
 void COverview::refreshWindows() {
     redrawAll();
 }
@@ -965,7 +1033,9 @@ void COverview::redrawAll(bool forcelowres) {
 
     const auto addOverviewWindow = [&](const PHLWINDOW& window) {
         const auto overviewWindow = getOverviewWindowToShow(window);
-        if (!shouldShowOverviewWindow(m_search, overviewWindow) || !overviewWindow->m_workspace)
+        const bool BACKDROP = Hyprdrive::Config::getSpatialOverview() && !S.query.text.empty() && overviewWindowEligible(overviewWindow) &&
+            !Hyprdrive::Minimize::isMinimized(overviewWindow);
+        if ((!BACKDROP && !shouldShowOverviewWindow(m_search, overviewWindow)) || !overviewWindow->m_workspace)
             return;
 
         if (std::ranges::find(addedWindows, overviewWindow) != addedWindows.end())

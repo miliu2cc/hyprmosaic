@@ -535,6 +535,8 @@ void COverview::render() {
 
     ++g_overviewFrame;
     ++g_overviewFramesByMonitor[MONITOR->m_id];
+    searchPreviews.clear();
+    updateSpatialScene(MONITOR);
 
     // THIS FRAME OWNS THE GRID (GridLayout.hpp: SGridOwnerScope). Every box
     // asked for while it draws steps the reflow eases; every box asked for
@@ -636,6 +638,10 @@ void COverview::render() {
         }
     }
 
+    // A browse-only menu has the same backdrop and input boundary as a
+    // typed query, but no window results of its own.
+    const bool SPATIALPANE = Hyprdrive::Config::getSpatialOverview() && overviewSearchPaneUp(S);
+    const size_t DEPTHANCHOR = SPATIALPANE ? SIZE_MAX : depthAnchor();
     OpenProf::gpuMark("start");
     {
         Prof::Timer PROFBG{Prof::bgNs, Prof::bgCalls};
@@ -662,7 +668,6 @@ void COverview::render() {
 
         // (In a reorder the desktop in view is drawn last, card and windows
         // together, so the ones passing behind it are behind it whole.)
-        const size_t DEPTHANCHOR = depthAnchor();
         for (const size_t workspaceIdx : cardOrder())
             if (workspaceIdx != DEPTHANCHOR)
                 renderWorkspaceBackground(MONITOR, workspaceIdx, ACTIVEIDX, PITCH, SCALE, WALLPAPERMODE, NOW);
@@ -756,16 +761,20 @@ void COverview::render() {
         }
     };
 
-    if (TOGGLEINFLIGHT) {
+    if (SPATIALPANE) {
+        drawSpatialBackdropWindows(MONITOR, NOW);
+        renderStripLayer();
+        renderSearch(MONITOR, SCALE);
+        OverviewRender::flushPass(MONITOR);
+    } else if (TOGGLEINFLIGHT) {
         renderStripLayer();
         // Committed before any window queues: a tile's prefilter binds a temp
         // FB, and nothing of the strip may still be waiting in the pass then.
         OverviewRender::flushPass(MONITOR);
     }
 
-    {
+    if (!SPATIALPANE || !S.query.text.empty()) {
         Prof::Timer PROFLIVE{Prof::liveNs, Prof::liveCalls};
-        const size_t DEPTHANCHOR = depthAnchor();
         for (const size_t workspaceIdx : cardOrder())
             if (workspaceIdx != DEPTHANCHOR)
                 renderWorkspaceLive(MONITOR, workspaceIdx, ACTIVEIDX, PITCH, SCALE, WALLPAPERMODE, NOW);
@@ -776,20 +785,23 @@ void COverview::render() {
             renderWorkspaceLive(MONITOR, DEPTHANCHOR, ACTIVEIDX, PITCH, SCALE, WALLPAPERMODE, NOW);
         }
     }
+    renderSearchHints(MONITOR, overviewGridProgress(SCALE));
     OpenProf::gpuMark("tiles");
 
 
     OverviewRender::flushPass(MONITOR);
 
-    if (!TOGGLEINFLIGHT)
+    if (!SPATIALPANE && !TOGGLEINFLIGHT)
         renderStripLayer();
     OpenProf::gpuMark("strip");
     // X87: search (and its frost) under the drag proxy. Previously renderSearch
     // ran after renderDraggedWindow, so the pill painted over the window you
     // were dragging -- empty or with results.
-    renderSearch(MONITOR, SCALE);
+    if (!SPATIALPANE)
+        renderSearch(MONITOR, SCALE);
     OpenProf::gpuMark("search");
-    renderPinnedFloatingWindows(MONITOR, SCALE, NOW);
+    if (!SPATIALPANE)
+        renderPinnedFloatingWindows(MONITOR, SCALE, NOW);
 
     if (const auto SUSHI = overviewSushiWindowOn(MONITOR)) {
         // decorate = TRUE, unlike every other renderWindow in the
@@ -826,6 +838,7 @@ void COverview::render() {
 
     updateSwapHold();
     renderSwapTargetDim(MONITOR);
+    drawSpatialTargets(MONITOR);
     renderDraggedWindow(MONITOR, ACTIVEIDX, PITCH, SCALE, NOW);
     renderSwapLabel(MONITOR);
 
@@ -897,7 +910,7 @@ void COverview::render() {
     if (Prof::enabled() && Prof::pending) {
         ++Prof::frames;
         const auto SINCEKEY = std::chrono::duration<double, std::milli>(Prof::clock::now() - Prof::keyAt).count();
-        if (FILE* const F = Hyprdrive::DebugPaths::openLog("hyprdrive-prof.log")) {
+        if (FILE* const F = Hyprdrive::DebugPaths::openLog("hyprmosaic-prof.log")) {
             // The query's LENGTH, never its text: a log of timings has no
             // business holding what was searched for (marketplace review, #11392).
             std::fprintf(F, "qlen=%-3zu f=%llu sinceKey=%7.2fms  FRAME=%6.2fms  bg=%6.2fms  live=%6.2fms  strip=%6.2fms  renderSearch=%6.2fms  match=%5.2fms/%llu  rows=%5.2fms  app=%5.2fms  scan=%5.2fms/%llu  TEXT[cold=%llu %6.2fms]  ICON[cold=%llu resolve=%6.2f decode=%6.2f upload=%6.2f]  LETTERS[n=%zu busy=%d]  RETARGET[%d]  SCALE[%.5f]  FIELDW[%.3f]\n",

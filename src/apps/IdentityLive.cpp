@@ -309,7 +309,7 @@ namespace Hyprdrive::AppIdentity {
         syncInventory();
         Engine::Options o{.src = &liveSources(), .gather = liveGatherer(liveSources())};
         o.record = &GameApps::record;
-        if (const char* D = getenv("HYPRDRIVE_IDENTITY_DELAY_MS"); D && *D)
+        if (const char* D = getenv("HYPRMOSAIC_IDENTITY_DELAY_MS"); D && *D)
             o.jobDelay = std::chrono::milliseconds(std::clamp(atoi(D), 0, 60000));
         if (g_pCompositor && g_pCompositor->m_wlEventLoop) {
             g_wakeFd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
@@ -429,7 +429,7 @@ namespace Hyprdrive::AppIdentity {
     std::string liveReport() {
         const Indexes IX = Indexes::current();
         const auto    ST = g_engine ? g_engine->stats() : Engine::Stats{};
-        std::string   r  = std::format("hyprdrive identity: generation {}; worker {} (queued {}, resolved {}, index builds {}, probes failed {}); {} inventory entries; steam index {}; lutris index {}",
+        std::string   r  = std::format("hyprmosaic identity: generation {}; worker {} (queued {}, resolved {}, index builds {}, probes failed {}); {} inventory entries; steam index {}; lutris index {}",
                                        g_generation, g_engine && g_engine->running() ? "running" : "stopped", ST.queued, ST.resolved, ST.rebuilds, ST.probesFailed, g_inv->size(),
                                        IX.steam ? std::format("{} apps, {} shortcuts{}", IX.steam->apps.size(), IX.steam->shortcuts.size(),
                                                               IX.steam->skipped.empty() ? "" : std::format(", {} libraries skipped", IX.steam->skipped.size()))

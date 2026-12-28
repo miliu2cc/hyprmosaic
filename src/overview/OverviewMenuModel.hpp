@@ -19,7 +19,7 @@
 
 namespace Hyprdrive::OverviewMenu {
 
-    // Nerd Font codepoints, each one hyprdrive also draws itself
+    // Nerd Font codepoints, each one hyprmosaic also draws itself
     // (Glyphs.cpp; glyphs_test scans this file).
     namespace Glyph {
         inline constexpr const char* LEFT    = ""; // chevron-left
@@ -78,7 +78,7 @@ namespace Hyprdrive::OverviewMenu {
         bool        beforeLastPopulated = false; // some desktop after it has windows (an empty one here is a hole)
         size_t      removableEmpties = 0; // what Clean Up would remove (StripCleanup::removable)
         std::vector<SOtherDesk> others;   // every other desktop of the row, in order
-        // Per-desktop layouts (hd-layout-cycle; Super+L): offered when the
+        // Per-desktop layouts (hd-layout-cycle; Super+Shift+R): offered when the
         // script is there. `layout` is the desktop's own; Mosaic only while
         // Mosaic is on (the cycle leaves it out otherwise).
         bool        layouts = false;
@@ -522,7 +522,7 @@ namespace Hyprdrive::OverviewMenu {
             case EResult::App:
                 out.push_back(row(r.running ? "Switch to Window" : "Open", R_OPEN, r.running ? Glyph::WINDOW : Glyph::OPEN, "↵"));
                 if (r.running)
-                    out.push_back(row("New Window", R_NEW_WINDOW, Glyph::NEW, "Shift×2"));
+                    out.push_back(row("New Window", R_NEW_WINDOW, Glyph::NEW, "Shift+Enter"));
                 break;
             case EResult::MenuEntry: out.push_back(row("Open", R_OPEN, Glyph::OPEN, "↵")); break;
             case EResult::Action: out.push_back(row("Run", R_OPEN, Glyph::OPEN, "↵")); break;
@@ -535,7 +535,7 @@ namespace Hyprdrive::OverviewMenu {
             case EResult::Agent:
                 out.push_back(row("Launch Agent", R_OPEN, Glyph::AGENT, "↵"));
                 if (r.canDefault)
-                    out.push_back(row("Make Default Agent", R_DEFAULT, Glyph::CHECK, "Ctrl×2"));
+                    out.push_back(row("Make Default Agent", R_DEFAULT, Glyph::CHECK));
                 break;
             case EResult::Calculator: out.push_back(row("Copy Result", R_OPEN, Glyph::COPY, "↵")); break;
             case EResult::Tool:

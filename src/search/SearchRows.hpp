@@ -29,7 +29,7 @@ inline constexpr size_t OVERVIEW_APP_RESULT_LIMIT      = 6;
 // a provider that never answers simply never appears.
 // An Action whose actionCommand starts with this is not run: the rest becomes
 // the query (the AI & Tools "Define" / "Translate" rows).
-inline constexpr std::string_view OVERVIEW_QUERY_REWRITE = "hyprdrive:query:";
+inline constexpr std::string_view OVERVIEW_QUERY_REWRITE = "hyprmosaic:query:";
 
 struct SSearchRow {
     std::string                  name;

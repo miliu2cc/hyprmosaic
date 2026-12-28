@@ -14,6 +14,8 @@
 // fade back to live (TripFrameRule.hpp, "THE PICTURE STRETCHES").
 namespace Hyprdrive::TripFrame {
     void hold(const PHLWINDOW& w);
+    // The Dock has taken over this window's animation.
+    void cancel(const PHLWINDOW& w);
     bool holding(const PHLWINDOW& w);
     // render.pre, after the trip has placed its windows for this frame: the
     // holds looked at again, and a held window drawn live redrawn each frame.

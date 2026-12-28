@@ -85,7 +85,7 @@ static std::optional<CHyprColor> explicitColor(std::string_view key, CConfigValu
 #define THEME_KEY(NAME)                                                                                                                                                            \
     ([] {                                                                                                                                                                          \
         static CConfigValue<Hyprlang::INT>* slot = nullptr;                                                                                                                       \
-        return explicitColor("plugin:hyprdrive:theme:" NAME, &slot);                                                                                                               \
+        return explicitColor("plugin:hyprmosaic:theme:" NAME, &slot);                                                                                                               \
     }())
 
 // The value of a plugin string key, or `fallback` before registration.
@@ -112,7 +112,7 @@ static std::string expandHome(std::string path) {
 // keeps them), else none. `omarchy` says which rules apply to what is read.
 static std::string paletteFilePath(bool& omarchy) {
     omarchy = false;
-    if (auto file = expandHome(pluginString("plugin:hyprdrive:theme:palette_file")); !file.empty())
+    if (auto file = expandHome(pluginString("plugin:hyprmosaic:theme:palette_file")); !file.empty())
         return file;
     if (!Hyprdrive::Integration::omarchy())
         return {};
@@ -404,7 +404,7 @@ CHyprColor highlightColor() {
     // every strip cell, every selected row. Through getValue<CGradientValueData>
     // each of those was two full copies of a vector-owning gradient; the handles
     // are resolved once and only the ONE colour that is wanted is copied out.
-    static auto& HIGHLIGHT = valueRef<::Config::IComplexConfigValue>("plugin:hyprdrive:col_highlight");
+    static auto& HIGHLIGHT = valueRef<::Config::IComplexConfigValue>("plugin:hyprmosaic:col_highlight");
     if (const auto* G = gradientPtr(HIGHLIGHT); G && !G->m_colors.empty() && G->m_colors[0].a > 0.001F)
         return G->m_colors[0];
 
@@ -468,7 +468,7 @@ float themeRoundingPower() {
 }
 
 // THE FONT (A14, P2-9). First answer wins:
-//   plugin:hyprdrive:font            the plugin's own pin
+//   plugin:hyprmosaic:font            the plugin's own pin
 //   misc:font_family                 when pinned -- Hyprland's unset default is
 //                                    "Sans", which is nobody's choice
 //   Omarchy                          `omarchy font set` writes
@@ -502,7 +502,7 @@ const std::string& themeFontFamily() {
     checkedAt      = NOW;
     seenGeneration = g_themeGeneration;
 
-    if (auto own = pluginString("plugin:hyprdrive:font"); !own.empty()) {
+    if (auto own = pluginString("plugin:hyprmosaic:font"); !own.empty()) {
         resolved = std::move(own);
         return resolved;
     }
@@ -574,7 +574,7 @@ const std::string& glyphFontSetting() {
     static uint64_t    seen = 0;
     if (seen != g_themeGeneration && g_pluginKeysRegistered) {
         seen  = g_themeGeneration;
-        value = pluginString("plugin:hyprdrive:glyph_font", "auto");
+        value = pluginString("plugin:hyprmosaic:glyph_font", "auto");
         if (value.empty())
             value = "auto";
     }
@@ -582,7 +582,7 @@ const std::string& glyphFontSetting() {
 }
 
 CHyprColor cpuPulseColor() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:dock:cpu_pulse_color");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:dock:cpu_pulse_color");
     return colorFromArgb(sc<uint32_t>(*VAL));
 }
 
@@ -602,10 +602,10 @@ float themeTextScale() {
     seenGeneration = g_themeGeneration;
     resolved       = 1.F;
 
-    // default: Hyprdrive's own sizes. custom: the user's. system: Omarchy's, below.
-    const auto MODE = getValue<std::string>("plugin:hyprdrive:general:text_size");
+    // default: HyprMosaic's own sizes. custom: the user's. system: Omarchy's, below.
+    const auto MODE = getValue<std::string>("plugin:hyprmosaic:general:text_size");
     if (MODE == "custom") {
-        static auto& OWN = valueRef<Hyprlang::FLOAT>("plugin:hyprdrive:general:text_scale");
+        static auto& OWN = valueRef<Hyprlang::FLOAT>("plugin:hyprmosaic:general:text_scale");
         resolved         = std::clamp(sc<float>(*OWN), Hyprdrive::TextScale::MIN_SCALE, Hyprdrive::TextScale::MAX_SCALE);
         return resolved;
     }
@@ -639,7 +639,7 @@ float themeTextScale() {
 }
 
 CHyprColor dockIndicatorColor() {
-    static auto&   VAL  = valueRef<Hyprlang::INT>("plugin:hyprdrive:dock:indicator_color");
+    static auto&   VAL  = valueRef<Hyprlang::INT>("plugin:hyprmosaic:dock:indicator_color");
     const uint32_t ARGB = sc<uint32_t>(*VAL);
     if ((ARGB >> 24) == 0)
         return highlightColor();
@@ -800,8 +800,8 @@ static const SGhosttyGlass& ghosttyGlass() {
 }
 
 CHyprColor dockBackgroundColor() {
-    static auto& OPACITYVAL = valueRef<Hyprlang::FLOAT>("plugin:hyprdrive:dock:background_opacity");
-    static auto& COLORVAL   = valueRef<Hyprlang::INT>("plugin:hyprdrive:dock:background_color");
+    static auto& OPACITYVAL = valueRef<Hyprlang::FLOAT>("plugin:hyprmosaic:dock:background_opacity");
+    static auto& COLORVAL   = valueRef<Hyprlang::INT>("plugin:hyprmosaic:dock:background_color");
     static auto& FALLBACK   = valueRef<Hyprlang::INT>("misc:background_color");
 
     const auto& GLASS = ghosttyGlass();
@@ -827,7 +827,7 @@ CHyprColor dockBackgroundColor() {
 }
 
 int dockCornerRadius() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:dock:corner_radius");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:dock:corner_radius");
     return std::max<int>(0, sc<int>(*VAL));
 }
 

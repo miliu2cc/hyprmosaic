@@ -376,9 +376,9 @@ namespace Hyprdrive::Stacks {
 
     void traceEvent(const std::string& what) {
         // Ours only, in the private runtime directory (DebugPaths.hpp).
-        if (!Hyprdrive::DebugPaths::flagOn("hyprdrive-stacklog.on"))
+        if (!Hyprdrive::DebugPaths::flagOn("hyprmosaic-stacklog.on"))
             return;
-        if (FILE* f = Hyprdrive::DebugPaths::openLog("hyprdrive-stack.log")) {
+        if (FILE* f = Hyprdrive::DebugPaths::openLog("hyprmosaic-stack.log")) {
             const auto MS = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count() % 100000000;
             std::fprintf(f, "%08lld %s\n", sc<long long>(MS), what.c_str());
             std::fclose(f);

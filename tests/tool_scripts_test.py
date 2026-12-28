@@ -61,7 +61,7 @@ env = dict(os.environ, PATH="%s:/usr/bin:/bin" % bin_, HD_LOG=str(log), HD_STDIN
 def run(name, args, stdin):
     for f in (log, seen_stdin):
         f.write_text("")
-    p = subprocess.run(["sh", "-c", script(name), "hyprdrive-tool", *args], input=stdin.encode(), capture_output=True, env=env, cwd=tmp, timeout=30)
+    p = subprocess.run(["sh", "-c", script(name), "hyprmosaic-tool", *args], input=stdin.encode(), capture_output=True, env=env, cwd=tmp, timeout=30)
     return p.returncode, p.stdout.decode(), log.read_text(), seen_stdin.read_text()
 
 
@@ -82,7 +82,7 @@ except ValueError:
 expect(body.get("q") == SECRET, "LibreTranslate: curl read the body, with the text exact, from stdin")
 
 # The dictionary: the word reaches curl in a config on stdin.
-rc, out, argv, stdin = run("DEFINE_SCRIPT", [script("DEFINE_JQ"), "hyprdrive-test"], "SECRETWORD\nsecretword\n")
+rc, out, argv, stdin = run("DEFINE_SCRIPT", [script("DEFINE_JQ"), "hyprmosaic-test"], "SECRETWORD\nsecretword\n")
 expect(rc == 0 and out.startswith("Noun\ta word"), "dictionary: parsed the answer (%r)" % out)
 expect("SECRET" not in argv.upper(), "dictionary: the word is in no argument list:\n" + argv)
 expect('url = "https://en.wiktionary.org/api/rest_v1/page/definition/SECRETWORD"' in stdin, "dictionary: curl read its URL from stdin")

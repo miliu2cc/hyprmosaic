@@ -42,7 +42,7 @@ namespace Hyprdrive::Motion {
                 // std::string, as every plugin string key is stored (Config.hpp
                 // getValue): read as a const char* it was garbage, never matched
                 // a preset, and every preset silently fell back to the house one.
-                static auto& VAL = Config::valueRef<std::string>("plugin:hyprdrive:animation:curve");
+                static auto& VAL = Config::valueRef<std::string>("plugin:hyprmosaic:animation:curve");
                 const std::string& S = *VAL;
                 want = g_live.preset && S == g_live.preset->name ? g_live.preset : &presetNamed(S);
             }

@@ -37,9 +37,9 @@ bool interesting(const PHLWINDOW& window, const SInterestCfg& cfg) {
     if (!window || !window->mapped())
         return false;
 
-    // The hyprdrive-nodock tag (a window rule, like hyprdrive-float): never a
+    // The hyprmosaic-nodock tag (a window rule, like hyprmosaic-float): never a
     // dock item, e.g. Sushi's quick-look previews (user, 2026-12-07).
-    if (window->m_ruleApplicator && window->m_ruleApplicator->m_tagKeeper.isTagged("hyprdrive-nodock"))
+    if (window->m_ruleApplicator && window->m_ruleApplicator->m_tagKeeper.isTagged("hyprmosaic-nodock"))
         return false;
 
     // An app hidden from the dock (Get Info, the settings panel): none of
@@ -256,13 +256,13 @@ std::vector<SItem> buildDockItems() {
         for (const auto& LOCATION : Locations::items()) {
             if (LOCATION.mount != MOUNTS)
                 continue;
-            // Dock stacks C: the Trash is hyprdrive's own artwork, or the
+            // Dock stacks C: the Trash is hyprmosaic's own artwork, or the
             // user-trash icon from the Omarchy theme's icons or GTK's
             // (dock:trash_icon, 2026-09-24).
             std::string icon = LOCATION.icon;
             if (LOCATION.uri == "trash:///") {
                 const auto WHICH = Config::getValue<std::string>(KEY_TRASH_ICON);
-                auto       style = Config::getValue<std::string>("plugin:hyprdrive:dock:trash_style");
+                auto       style = Config::getValue<std::string>("plugin:hyprmosaic:dock:trash_style");
                 if (style != "light" && style != "dark" && style != "clear") {
                     // auto: light glass on a dark dock, dark glass on a light one.
                     const auto BG = Config::dockBackgroundColor();
@@ -270,7 +270,7 @@ std::vector<SItem> buildDockItems() {
                 }
                 icon = WHICH == "gtk" || WHICH == "omarchy" ?
                     Stacks::themePrefix(WHICH) + LOCATION.icon :
-                    BuiltinIcons::trashName(LOCATION.empty, style, Config::getValue<std::string>("plugin:hyprdrive:dock:trash_papers"));
+                    BuiltinIcons::trashName(LOCATION.empty, style, Config::getValue<std::string>("plugin:hyprmosaic:dock:trash_papers"));
                 // The settings panel's Icons -> Trash: one picture per state,
                 // empty or full, on a dark dock or a light one (user,
                 // 2026-10-13). The dock's own background decides the mode.
@@ -350,9 +350,9 @@ SItemsKey itemsKey() {
         (Config::getValue<bool>(KEY_FOLDERS_ANYWHERE) ? 32U : 0U);
     // The icon themes and the Trash's look are strings; a change of any of them
     // is a different item list.
-    key.themes = std::hash<std::string>{}(AppSearch::omarchyIconTheme() + "|" + Locations::nautilusIconTheme() + "|" + Config::getValue<std::string>("plugin:hyprdrive:dock:stack_icon_theme") + "|" +
-                                          Config::getValue<std::string>(KEY_TRASH_ICON) + "|" + Config::getValue<std::string>("plugin:hyprdrive:dock:trash_style") + "|" +
-                                          Config::getValue<std::string>("plugin:hyprdrive:dock:trash_papers"));
+    key.themes = std::hash<std::string>{}(AppSearch::omarchyIconTheme() + "|" + Locations::nautilusIconTheme() + "|" + Config::getValue<std::string>("plugin:hyprmosaic:dock:stack_icon_theme") + "|" +
+                                          Config::getValue<std::string>(KEY_TRASH_ICON) + "|" + Config::getValue<std::string>("plugin:hyprmosaic:dock:trash_style") + "|" +
+                                          Config::getValue<std::string>("plugin:hyprmosaic:dock:trash_papers"));
 
     // Only with isolation on does WHICH desktop is focused change the list.
     // Reading it unconditionally would throw the cache away on every workspace
@@ -368,7 +368,7 @@ SItemsKey itemsKey() {
 // The settings panel's Icons section lists the apps ON the dock, under the
 // exact desktop ids the dock keys overrides on -- which only the dock knows
 // (AppSearch::idForClass's rules, Chromium webapps included). So the dock says:
-// ~/.local/state/hyprdrive/dock-apps, `id TAB name TAB own icon` per app, in
+// ~/.local/state/hyprmosaic/dock-apps, `id TAB name TAB own icon` per app, in
 // dock order, rewritten only when that text changes (a rebuild of the item
 // list is usually a window opening, not an app arriving).
 static void publishDockApps(const std::vector<SItem>& items) {
@@ -389,8 +389,8 @@ static void publishDockApps(const std::vector<SItem>& items) {
     {
         const auto        DIR   = favoritesPath().parent_path();
         const auto        WHICH = Config::getValue<std::string>(KEY_TRASH_ICON);
-        const auto        STYLE = Config::getValue<std::string>("plugin:hyprdrive:dock:trash_style");
-        const auto        PAPERS = Config::getValue<std::string>("plugin:hyprdrive:dock:trash_papers");
+        const auto        STYLE = Config::getValue<std::string>("plugin:hyprmosaic:dock:trash_style");
+        const auto        PAPERS = Config::getValue<std::string>("plugin:hyprmosaic:dock:trash_papers");
         const auto        A     = Hyprdrive::Config::highlightColor();
         const auto        HEX   = std::format("#{:02x}{:02x}{:02x}", sc<int>(std::clamp(A.r, 0.0, 1.0) * 255.0), sc<int>(std::clamp(A.g, 0.0, 1.0) * 255.0),
                                               sc<int>(std::clamp(A.b, 0.0, 1.0) * 255.0));

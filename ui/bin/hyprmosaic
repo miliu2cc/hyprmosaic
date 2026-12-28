@@ -1,61 +1,22 @@
 #!/usr/bin/env python3
-"""hyprdrive -- the user's command for Hyprdrive itself.
+"""hyprmosaic -- the user's command for HyprMosaic itself.
 
-  hyprdrive update                  look for a newer release; offer to install it
-  hyprdrive update --check [--json] only report (the settings' "Update available!")
-  hyprdrive update --refresh        ...asking GitHub again instead of the 6-hour cache
-  hyprdrive update --github         install the newest GitHub release
-  hyprdrive update --approved       install the newest marketplace-approved version (Omarchy)
-  hyprdrive update --rebuild        build and reload the plugin from the version you have
-                                    (the settings are newer than the plugin running)
-  hyprdrive update --yes            do not ask before installing
-  hyprdrive update --discard-local  discard local edits to tracked files before updating
-  hyprdrive update --terminal [...] run `hyprdrive update [...]` in your terminal
-                                    (the settings' button; exit 3: no terminal found)
-  hyprdrive update --never-check    the settings stop looking for updates on their own
-  hyprdrive update --allow-check    ...and start again
-  <checkout>/ui/bin/hyprdrive install [--yes]
+  hyprmosaic update --check [--json] report that this fork uses local builds
+  hyprmosaic update --rebuild        rebuild from the installed checkout
+  <checkout>/ui/bin/hyprmosaic install [--yes]
                                     build and install the commit checked out in that
                                     checkout, from a fresh export (the README's install)
-  hyprdrive version                 the installed version
-  hyprdrive unload | disable        stop Hyprdrive in this session (Hyprland keeps running)
-  hyprdrive load | enable           start it again (and re-apply your plugin settings)
-  hyprdrive reload                  unload, then load: picks up a freshly installed build
-  hyprdrive status                  whether it is loaded
+  hyprmosaic version                 the installed version
+  hyprmosaic unload | disable        stop HyprMosaic in this session (Hyprland keeps running)
+  hyprmosaic load | enable           start it again (and re-apply your plugin settings)
+  hyprmosaic reload                  unload, then load: picks up a freshly installed build
+  hyprmosaic status                  whether it is loaded
 
-  unload/load last for this session only: the next login starts Hyprdrive
+  unload/load last for this session only: the next login starts HyprMosaic
   as usual. Keep your hands off the trackpad for the second it takes.
 
-ON OMARCHY (the build from dragosol/hyprdrive-omarchy) a release is out on GitHub
-before the Omarchy plugin marketplace approves it. `update` says which version
-the marketplace has approved and whether the newest one is still waiting, and
-installs either: --approved, the version the marketplace reviewed, or --github,
-the newest release without waiting. NATIVE (dragosol/Hyprdrive, plain Hyprland)
-has no marketplace: `update` installs the newest GitHub release.
-
-ONE RELEASE LINE PER HYPRLAND VERSION. A build is made for one Hyprland minor
-(HYPRLAND_VERSION in the checkout, recorded by make install): 0.56 is the
-branch and the vX.Y.Z releases it always was, 0.57 the hyprland-0.57 branch and
-its vX.Y.Z-hl57 releases. `update` installs from the line of the Hyprland on
-PATH (`Hyprland --version-json`), and moves to the other line when Hyprland was
-upgraded; a Hyprland with no line yet gets nothing.
-
-Installing = the README's own steps in your checkout (the one `make install` ran
-from; a fresh clone in ~/.local/share/hyprdrive/src when there is none): fetch,
-check out the release, build it from scratch, install, reload the plugin. A checkout with local
-changes is left alone. The build is of the commit checked out and nothing else: its
-files are exported to a fresh directory and built there, so a file in the checkout
-that is not part of that commit is never compiled. The commit is read once, as the
-release is checked out, and that object is what is exported: a checkout moved by
-something else meanwhile changes nothing in the build, and is reported after it.
-`install` is the same build for the first install, of the checkout it is run from.
-
-NETWORK. Only HTTPS to api.github.com and raw.githubusercontent.com (no
-redirects followed, 6 s timeout, every response capped in size), and git
-fetching the repository. The approved version is the marketplace's published
-snapshot, read from its registry.json (asked with the last ETag), never from
-issue text. The settings ask at most once every 6 hours, only while
-they are open; `hyprdrive update --never-check` stops that.
+HyprMosaic is a modified version of Hyprdrive by dragosol.
+Use the local Nix package or this fork's checkout for updates.
 """
 import fcntl
 import json
@@ -72,7 +33,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-# ---- which Hyprdrive this is ------------------------------------------------
+# ---- which HyprMosaic this is ------------------------------------------------
 FLAVOR = "native"  # "native" (dragosol/Hyprdrive) or "omarchy" (dragosol/hyprdrive-omarchy)
 
 if FLAVOR == "omarchy":
@@ -81,7 +42,7 @@ if FLAVOR == "omarchy":
 else:
     REPO = "dragosol/Hyprdrive"
     INSTALL_URL = "https://github.com/dragosol/Hyprdrive#install"
-PLUGIN_ID = "dragos.hyprdrive"
+PLUGIN_ID = "local.hyprmosaic"
 # The release lines, one per Hyprland minor: the branch each flavor builds it
 # from, and the suffix of its release tags (vX.Y.Z<suffix>). Only the "" line
 # is GitHub's "Latest" release; the others are found in the release list.
@@ -93,8 +54,8 @@ OLDEST_LINE = "0.56"  # an install from before the lines, with no record of its 
 MARKET = "omacom/omarchy-plugin-marketplace"
 
 HOME = pathlib.Path(os.environ.get("HOME") or pathlib.Path.home())
-STATE = pathlib.Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "hyprdrive"
-CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "hyprdrive"
+STATE = pathlib.Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "hyprmosaic"
+CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "hyprmosaic"
 INSTALL_JSON = STATE / "install.json"  # written by make install (install-fragments.sh)
 NEVER_CHECK = STATE / "no-update-check"
 CHECK_CACHE = CACHE / "update-check.json"
@@ -104,7 +65,7 @@ SNAPSHOT_CACHE = CACHE / "marketplace-snapshot.json"
 # (marketplace review, #11392).
 CACHE_SCHEMA = 2
 CHECK_TTL = 6 * 3600
-CLONE_DIR = HOME / ".local/share/hyprdrive/src"
+CLONE_DIR = HOME / ".local/share/hyprmosaic/src"
 
 VERSION_RE = re.compile(r"^\d{1,4}(?:\.\d{1,6}){1,4}$")
 SHA_RE = re.compile(r"\b[0-9a-f]{40}\b")
@@ -163,7 +124,7 @@ def fetch(url, limit=MAX_BODY, etag=None):
     if not url.startswith(ALLOWED):
         raise ValueError("refusing to fetch %s" % url)
     opener = urllib.request.build_opener(_NoRedirect)
-    headers = {"User-Agent": "hyprdrive-update", "Accept": "application/vnd.github+json"}
+    headers = {"User-Agent": "hyprmosaic-update", "Accept": "application/vnd.github+json"}
     if etag:
         headers["If-None-Match"] = etag
     req = urllib.request.Request(url, headers=headers)
@@ -229,9 +190,9 @@ def checkout_line(src):
 
 def running_hyprland():
     """The minor of the Hyprland on PATH ('0.57'), from its --version-json, or
-    None. HYPRDRIVE_HYPRLAND_VERSION stands in for it (the tests)."""
-    if os.environ.get("HYPRDRIVE_HYPRLAND_VERSION"):
-        return minor_of(os.environ["HYPRDRIVE_HYPRLAND_VERSION"])
+    None. HYPRMOSAIC_HYPRLAND_VERSION stands in for it (the tests)."""
+    if os.environ.get("HYPRMOSAIC_HYPRLAND_VERSION"):
+        return minor_of(os.environ["HYPRMOSAIC_HYPRLAND_VERSION"])
     exe = shutil.which("Hyprland")
     if not exe:
         return None
@@ -250,7 +211,7 @@ def running_hyprland():
 
 def lines_of(info):
     """(wanted, installed): the line of the Hyprland on PATH and the line of the
-    Hyprdrive installed. Hyprland unknown: wanted is the installed line, so
+    HyprMosaic installed. Hyprland unknown: wanted is the installed line, so
     nothing changes."""
     have = minor_of(info.get("hyprland")) or OLDEST_LINE
     return running_hyprland() or have, have
@@ -435,7 +396,7 @@ def check(refresh=False):
     if isinstance(cached, dict) and (cached.get("repo") != REPO or cached.get("schema") != CACHE_SCHEMA
                                      or cached.get("line", OLDEST_LINE) != line
                                      or (isinstance(cached_app, dict) and not isinstance(cached_app.get("line"), str))):
-        # another Hyprdrive's answer (the two share the file), an older format,
+        # another HyprMosaic's answer (the two share the file), an older format,
         # another line's, or a pre-#24 cache without the approved commit's line
         cached = None
     fresh = (isinstance(cached, dict) and not refresh and time.time() - cached.get("checkedAt", 0) < CHECK_TTL)
@@ -494,8 +455,8 @@ def shell_stale():
     env = dict(os.environ)
     panel = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "omarchy/plugins" / PLUGIN_ID
     for d in (panel, panel / "ui"):
-        if (d / "HyprdrivePanel.qml").is_file():
-            env["HYPRDRIVE_UI_DIR"] = str(d)
+        if (d / "HyprMosaicPanel.qml").is_file():
+            env["HYPRMOSAIC_UI_DIR"] = str(d)
             break
     try:
         return subprocess.run([str(hd), "shell-stale"], capture_output=True, timeout=10, env=env).returncode == 0
@@ -614,7 +575,7 @@ def install(target_ref, label, yes, info, rebuild=False, src=None, discard=False
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            print("A Hyprdrive update is already running (look for its terminal window). Nothing changed.")
+            print("A HyprMosaic update is already running (look for its terminal window). Nothing changed.")
             return 1
         return install_locked(target_ref, label, yes, info, rebuild, src, discard)
 
@@ -625,11 +586,11 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
     checkout to build as it is (`install`, the first install), else the one
     install.json names."""
     first = src is not None  # `install`: the README's, from this checkout
-    again = "%s install" % shlex.quote(str(src / "ui/bin/hyprdrive")) if first else "hyprdrive update"
+    again = "%s install" % shlex.quote(str(src / "ui/bin/hyprmosaic")) if first else "hyprmosaic update"
     if src is None:
         src = checkout_dir(info)
     if rebuild and src is None:
-        print("No Hyprdrive checkout found to rebuild from. `hyprdrive update --github` clones and builds the newest release.")
+        print("No HyprMosaic checkout found to rebuild from. `hyprmosaic update --github` clones and builds the newest release.")
         return 1
     # THE COMMIT TO BUILD, READ ONCE (marketplace review, 2026-12-04): what is
     # built is this object, exported as it is, never HEAD read again later.
@@ -655,14 +616,14 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
             if not discard or first:
                 print("%s has local changes, so it is left alone:\n%s" % (src, dirty))
                 if not first:
-                    print("Commit or stash them, or run `hyprdrive update --discard-local` to discard them and update.")
+                    print("Commit or stash them, or run `hyprmosaic update --discard-local` to discard them and update.")
                 else:
                     print("Commit or stash them, then run `%s` again." % again)
                 return 1
             print("%s has local changes to tracked files:\n%s" % (src, dirty))
         print("Checkout: %s" % src)
     else:
-        print("No Hyprdrive checkout found: one will be cloned into %s." % CLONE_DIR)
+        print("No HyprMosaic checkout found: one will be cloned into %s." % CLONE_DIR)
     print(("Rebuilding %s." if rebuild and not first else "Installing %s.") % label)
     # Nothing is fetched, cloned or changed before this answer.
     prompt = "Discard these local changes and go ahead?" if (dirty and discard and not first) else "Go ahead?"
@@ -710,7 +671,7 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
         return 1
 
     prefix = info.get("prefix") or str(HOME / ".local")
-    so = pathlib.Path(prefix) / "lib/hyprdrive/hyprdrive.so"
+    so = pathlib.Path(prefix) / "lib/hyprmosaic/hyprmosaic.so"
 
     def so_stamp():
         try:
@@ -728,7 +689,7 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
         # mismatch failed() exists to prevent -- so say what happened instead.
         if so_stamp() != before:
             print("The new plugin was installed, but a later install step failed (see above).")
-            print("Fix that, then run `%s` again." % ("%s install" % shlex.quote(str(src / "ui/bin/hyprdrive")) if first else "hyprdrive update --rebuild"))
+            print("Fix that, then run `%s` again." % ("%s install" % shlex.quote(str(src / "ui/bin/hyprmosaic")) if first else "hyprmosaic update --rebuild"))
             return 1
         return failed(what)
 
@@ -743,7 +704,7 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
     # checkout, whose untracked and ignored files -- a stray source, an older
     # build's .build/ and its .d files, which make reads -- are never used.
     # make runs only there; install.json still names the checkout as the
-    # source (HYPRDRIVE_CHECKOUT, scripts/install-fragments.sh), and on Omarchy
+    # source (HYPRMOSAIC_CHECKOUT, scripts/install-fragments.sh), and on Omarchy
     # a marketplace checkout is still recognised as the panel. make install
     # builds and runs the checks itself: a `make all` before it ran every check
     # twice (Clement, 2026-11-09).
@@ -752,7 +713,7 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
         return failed("Could not export %s from %s to build it." % (sha[:12], src))
     # The build's version stamp, which make would read from git (there is
     # none in the export): the commit, never -dirty.
-    benv = {"SCROLLOVERVIEW_BUILD_VERSION": sha[:12], "HYPRDRIVE_CHECKOUT": str(src)}
+    benv = {"SCROLLOVERVIEW_BUILD_VERSION": sha[:12], "HYPRMOSAIC_CHECKOUT": str(src)}
     try:
         # MOVED BEFORE THE INSTALL (marketplace review, 2026-12-04): the
         # checkout still has the commit selected, or nothing is installed --
@@ -763,13 +724,13 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
         if now != sha:
             print("%s has %s checked out now, not %s, the commit selected to build:" % (src, now[:12] if now else "no commit", sha[:12]))
             print("something else changed it before the install. Nothing was installed, and the checkout is left as it is.")
-            print("To build what is checked out now, run `%s`." % (again if first else "hyprdrive update --rebuild"))
+            print("To build what is checked out now, run `%s`." % (again if first else "hyprmosaic update --rebuild"))
             return 1
         if FLAVOR == "omarchy":
             # make install restarts the Omarchy shell when the panel changed; here
             # that waits for the plugin reload below, so the new panel and the new
             # plugin start together (and a reload not done keeps the old pair).
-            if run(["make", "install"], cwd=build, env=dict(benv, HYPRDRIVE_SHELL_RESTART="0")) != 0:
+            if run(["make", "install"], cwd=build, env=dict(benv, HYPRMOSAIC_SHELL_RESTART="0")) != 0:
                 return build_failed("The build failed. If it says what is missing, install that and run `%s` again." % again)
         else:
             # The build installs what it is missing first (scripts/prereqs.sh:
@@ -777,7 +738,7 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
             # private SDK made from Hyprland's source). --yes answers its question too.
             env = dict(os.environ)
             if yes:
-                env["HYPRDRIVE_YES"] = "1"
+                env["HYPRMOSAIC_YES"] = "1"
             # First on its own: it installs `make` itself when that is missing.
             if (build / "scripts/prereqs.sh").exists() and run(["bash", "scripts/prereqs.sh"], cwd=build, env=env) != 0:
                 return failed("The build's prerequisites are not there yet. Install what it lists, then run `%s` again." % again)
@@ -800,14 +761,14 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
         print("something else changed it while this built. Nothing was reloaded, and the checkout is left as it is.")
         if FLAVOR == "omarchy":
             print("The settings panel is that checkout, so it may not match this plugin.")
-        print("To make them match again, either build what is checked out now: `hyprdrive update --rebuild`,")
+        print("To make them match again, either build what is checked out now: `hyprmosaic update --rebuild`,")
         print("or go back to what was built: `git -C %s checkout --detach %s`." % (shlex.quote(str(src)), sha))
         return 1
     if shutil.which("hyprctl") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         # NO RELOAD INTO A REPLACED HYPRLAND (review, 2026-11-09): after a
         # Hyprland upgrade under this session no plugin can load until the next
-        # login, so the unload below would leave the session without Hyprdrive.
-        # `hyprdrive reload` already refused this; the update did not ask.
+        # login, so the unload below would leave the session without HyprMosaic.
+        # `hyprmosaic reload` already refused this; the update did not ask.
         if hyprland_replaced():
             print("Installed. Hyprland was updated since you logged in, so the new version starts")
             print("at your next login; the running one stays until then.")
@@ -823,7 +784,7 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
             if henv is not None and not loaded(henv):
                 print("The new plugin did not load (see above). Log out and back in to start it.")
                 return 1
-            print("Done: Hyprdrive %s is running." % label)
+            print("Done: HyprMosaic %s is running." % label)
             return 0
     print("Installed. Log out and back in to start the new version.")
     return 0
@@ -858,12 +819,12 @@ def hyprctl(env, *args):
 
 
 def plugin_so():
-    return pathlib.Path(install_info().get("prefix") or str(HOME / ".local")) / "lib/hyprdrive/hyprdrive.so"
+    return pathlib.Path(install_info().get("prefix") or str(HOME / ".local")) / "lib/hyprmosaic/hyprmosaic.so"
 
 
 def loaded(env):
     code, out = hyprctl(env, "plugin", "list")
-    return code == 0 and re.search(r"^Plugin hyprdrive\b", out, re.M) is not None
+    return code == 0 and re.search(r"^Plugin hyprmosaic\b", out, re.M) is not None
 
 
 def hyprland_replaced():
@@ -888,16 +849,16 @@ def cmd_power(verb):
     so = plugin_so()
     on = loaded(env)
     if verb == "status":
-        print("Hyprdrive is %s (%s)." % ("loaded" if on else "not loaded", so))
+        print("HyprMosaic is %s (%s)." % ("loaded" if on else "not loaded", so))
         return 0 if on else 3
     if verb in ("load", "reload") and not so.exists():
-        print("%s is not there: install Hyprdrive first (`ui/bin/hyprdrive install` in your checkout)." % so)
+        print("%s is not there: install HyprMosaic first (`ui/bin/hyprmosaic install` in your checkout)." % so)
         return 1
     if hyprland_replaced():
         print("Hyprland was updated since you logged in, and a plugin cannot be loaded into it until you log out and back in.")
         if verb == "load":
             return 1
-        print("Leaving Hyprdrive as it is: unloading it now could not be undone this session.")
+        print("Leaving HyprMosaic as it is: unloading it now could not be undone this session.")
         return 1
     if verb in ("unload", "reload") and on:
         time.sleep(0.3)
@@ -906,13 +867,13 @@ def cmd_power(verb):
             print("Unloading failed: %s" % out)
             return 1
         if verb == "unload":
-            print("Hyprdrive is unloaded. `hyprdrive load` brings it back.")
+            print("HyprMosaic is unloaded. `hyprmosaic load` brings it back.")
             return 0
     elif verb == "unload":
-        print("Hyprdrive is not loaded.")
+        print("HyprMosaic is not loaded.")
         return 0
     if verb == "load" and on:
-        print("Hyprdrive is already loaded.")
+        print("HyprMosaic is already loaded.")
         return 0
     code, out = hyprctl(env, "plugin", "load", str(so))
     if code != 0 or not loaded(env):
@@ -921,7 +882,7 @@ def cmd_power(verb):
     # Its settings are config keys the plugin registers as it loads: a
     # config reload hands it the user's values.
     hyprctl(env, "reload")
-    print("Hyprdrive is loaded.")
+    print("HyprMosaic is loaded.")
     return 0
 
 
@@ -959,18 +920,18 @@ def open_in_terminal(args):
 
 # ---- update -------------------------------------------------------------------
 def describe(r):
-    lines = ["Hyprdrive (%s): installed %s" % (r["flavor"], ("v" + r["installed"]) if r["installed"] else "version unknown")]
+    lines = ["HyprMosaic (%s): installed %s" % (r["flavor"], ("v" + r["installed"]) if r["installed"] else "version unknown")]
     if r.get("unsupported"):
-        lines.append("Hyprdrive has no release for Hyprland %s yet; nothing to install." % r["unsupported"])
+        lines.append("HyprMosaic has no release for Hyprland %s yet; nothing to install." % r["unsupported"])
         return "\n".join(lines)
     if r.get("switch"):
-        lines.append("Your Hyprland is %s; the Hyprdrive you have is built for %s." % (r["line"], r["installedLine"]))
+        lines.append("Your Hyprland is %s; the HyprMosaic you have is built for %s." % (r["line"], r["installedLine"]))
     if r["latest"]:
         lines.append("Newest release on GitHub: %s  %s" % (r["latest"]["tag"], r["latest"]["url"]))
     elif not r["error"] and not r.get("disabled"):
         # Said on the same line too: a line with no release yet (a new
         # Hyprland's) otherwise reports nothing but the installed version.
-        lines.append("Hyprdrive has no release for Hyprland %s on GitHub yet." % r["line"])
+        lines.append("HyprMosaic has no release for Hyprland %s on GitHub yet." % r["line"])
     mk = r.get("marketplace")
     if FLAVOR == "omarchy" and mk is not None:
         a, p = mk.get("approved"), mk.get("pending")
@@ -1009,7 +970,7 @@ def cmd_update(args):
 
 
 def own_checkout():
-    """The checkout this copy of the CLI is in (<checkout>/ui/bin/hyprdrive,
+    """The checkout this copy of the CLI is in (<checkout>/ui/bin/hyprmosaic,
     or a link to it), or None: a copy installed elsewhere is in none."""
     top = pathlib.Path(__file__).resolve().parents[2]
     return top if (top / ".git").exists() and (top / "Makefile").is_file() else None
@@ -1020,12 +981,12 @@ def line_mismatch(src, first=False):
     `install`, which names the branch to check out instead of the update."""
     line = running_hyprland()
     if line and line not in LINES:
-        return "Hyprdrive has no release for Hyprland %s yet; nothing to build." % line
+        return "HyprMosaic has no release for Hyprland %s yet; nothing to build." % line
     if src is not None and line and checkout_line(src) != line:
         if first:
-            return ("%s is the Hyprdrive for Hyprland %s, and yours is %s: check out its branch"
+            return ("%s is the HyprMosaic for Hyprland %s, and yours is %s: check out its branch"
                     " (git fetch origin && git checkout %s) and run this again." % (src, checkout_line(src), line, branch_of(line)))
-        return ("%s is the Hyprdrive for Hyprland %s, and yours is %s: `hyprdrive update` switches to the one for %s."
+        return ("%s is the HyprMosaic for Hyprland %s, and yours is %s: `hyprmosaic update` switches to the one for %s."
                 % (src, checkout_line(src), line, line))
     return None
 
@@ -1040,7 +1001,7 @@ def cmd_install(args):
         return 2
     src = own_checkout()
     if src is None:
-        print("`install` builds the checkout it is in: run it there, as <checkout>/ui/bin/hyprdrive install.")
+        print("`install` builds the checkout it is in: run it there, as <checkout>/ui/bin/hyprmosaic install.")
         return 1
     why = line_mismatch(src, first=True)
     if why:
@@ -1052,8 +1013,8 @@ def cmd_install(args):
 def update(flags):
     if "--never-check" in flags:
         STATE.mkdir(parents=True, exist_ok=True)
-        NEVER_CHECK.write_text("The Hyprdrive settings do not look for updates. `hyprdrive update --allow-check` undoes this.\n")
-        print("The settings will no longer look for updates. `hyprdrive update` still does when you run it.")
+        NEVER_CHECK.write_text("The HyprMosaic settings do not look for updates. `hyprmosaic update --allow-check` undoes this.\n")
+        print("The settings will no longer look for updates. `hyprmosaic update` still does when you run it.")
         return 0
     if "--allow-check" in flags:
         try:
@@ -1091,7 +1052,7 @@ def update(flags):
     switch = r.get("switch")
     info = install_info()
     yes = "--yes" in flags
-    # ANOTHER LINE: the Hyprdrive installed is built for another Hyprland, so
+    # ANOTHER LINE: the HyprMosaic installed is built for another Hyprland, so
     # any release of the wanted line replaces it, whatever its number -- as
     # though nothing were installed.
     installed = None if switch else parse_version(r["installed"])
@@ -1116,7 +1077,7 @@ def update(flags):
     if not switch and not latest and not approved and not ("--approved" in flags and approved_wrong_line):
         return 0
     if switch and not latest and not approved:
-        print("Nothing installed: Hyprdrive has no release for Hyprland %s yet." % r["line"])
+        print("Nothing installed: HyprMosaic has no release for Hyprland %s yet." % r["line"])
         return 1
 
     def from_github():
@@ -1163,7 +1124,7 @@ def update(flags):
         if newer(latest_v, installed):
             return from_github()
         if switch:
-            print("Hyprdrive has no release for Hyprland %s on GitHub yet: nothing installed." % r["line"])
+            print("HyprMosaic has no release for Hyprland %s on GitHub yet: nothing installed." % r["line"])
             return 1
         print("You have the newest release.")
         return 0
@@ -1181,7 +1142,7 @@ def update(flags):
     print("Two choices:\n  a) v%s, the version the marketplace approved\n  g) v%s from GitHub now, without waiting for its approval"
           % (approved["version"], latest["tag"][1:]))
     if yes or not sys.stdin.isatty():
-        print("Pick one: `hyprdrive update --approved` or `hyprdrive update --github`.")
+        print("Pick one: `hyprmosaic update --approved` or `hyprmosaic update --github`.")
         return 0
     try:
         pick = input("Install which? [a/g/N] ").strip().lower()
@@ -1203,6 +1164,14 @@ def main(argv):
         print(install_info().get("version") or "unknown")
         return 0
     if argv[0] == "update":
+        # The local fork has no release feed. Updating from the upstream
+        # repository would install a different plugin into this checkout.
+        if "--check" in argv:
+            print(json.dumps({"available": False}) if "--json" in argv else "HyprMosaic uses local builds.")
+            return 0
+        if "--rebuild" not in argv:
+            print("Build HyprMosaic from your local checkout or Nix package.")
+            return 1
         return cmd_update(argv[1:])
     if argv[0] == "install":
         return cmd_install(argv[1:])

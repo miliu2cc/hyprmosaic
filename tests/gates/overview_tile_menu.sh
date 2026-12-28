@@ -47,8 +47,8 @@ gate_begin otm
 SU rm -rf "$GOUT/state" 2>/dev/null; rm -rf "$GOUT/state" 2>/dev/null   # a kept log dir of an earlier run holds its state
 mkdir -p "$GOUT/state"; chmod 777 "$GOUT/state"
 rig_start --env "XDG_STATE_HOME=$GOUT/state"
-cfg '{plugin={hyprdrive={dock={autohide=false}}}}'
-[ "$CONTROL" = 1 ] && cfg '{plugin={hyprdrive={overview={tile_menu=false}}}}'
+cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
+[ "$CONTROL" = 1 ] && cfg '{plugin={hyprmosaic={overview={tile_menu=false}}}}'
 source "$GATES_DIR/search.lib"; SN=
 
 menu() { dbg dockmenu | sed 's/^.*debug: //'; }
@@ -124,7 +124,7 @@ $R overview >/dev/null; sleep 0.8; open_ov
 rclick ta; click_row "Minimize"; sleep 1.2
 check "7: Minimize: ta minimized" "$(is "$(wsname ta)" special:minimized)" "$(geom)"
 check "7: ... the overview stays" "$(is "$(ovs)" 1)" "$(line)"
-hq dispatch 'hl.plugin.hyprdrive.minimize("restore")' >/dev/null 2>&1; sleep 1.2
+hq dispatch 'hl.plugin.hyprmosaic.minimize("restore")' >/dev/null 2>&1; sleep 1.2
 $R overview >/dev/null; sleep 0.8; open_ov
 
 # 8
@@ -138,7 +138,7 @@ go 1; sleep 0.5; open_ov
 rclick kitty; click_row "Get Info"; sleep 0.5
 check "9: Get Info: the dock's Get Info in the menu's place" "$(menu | grep -q '^ menu app ' && [ -n "$(row_of 'Never Move to Scratchpad')" ] && echo 1)" "$(menu | head -12)"
 click_row "Never Move to Scratchpad"; $R tap Escape >/dev/null; sleep 0.5
-check "9: ... ticked, the overview still up" "$(SU cat "$GOUT/state/hyprdrive/scratchpad-never-apps" 2>/dev/null | grep -q kitty && [ "$(ovs)" = 1 ] && echo 1)" "store [$(SU cat "$GOUT/state/hyprdrive/scratchpad-never-apps" 2>/dev/null)] overviews $(ovs)"
+check "9: ... ticked, the overview still up" "$(SU cat "$GOUT/state/hyprmosaic/scratchpad-never-apps" 2>/dev/null | grep -q kitty && [ "$(ovs)" = 1 ] && echo 1)" "store [$(SU cat "$GOUT/state/hyprmosaic/scratchpad-never-apps" 2>/dev/null)] overviews $(ovs)"
 rclick kitty
 check "9: kitty's tile menu: Move to Scratchpad greyed" "$(row_of 'Move to Scratchpad' | grep -q disabled && echo 1)" "$(menu)"
 click_row "Move to Scratchpad"
@@ -173,13 +173,13 @@ check "13: Close Window: tb gone, the overview stays" "$([ -z "$(win tb)" ] && [
 shot "$GOUT/after.png"
 
 # 14
-cfg '{plugin={hyprdrive={overview={tile_menu=false}}}}'; sleep 0.4
+cfg '{plugin={hyprmosaic={overview={tile_menu=false}}}}'; sleep 0.4
 rclick kitty
 check "14: tile_menu off: a right click on a tile opens nothing" "$(menu_up || echo 1)" "$(menu | sed -n 2p)"
 $R tap Escape >/dev/null 2>&1; sleep 0.2; open_ov
 $R tap Right >/dev/null; sleep 0.3; $R tap Menu >/dev/null; sleep 0.5
 check "14: ... nor the Menu key on a tile" "$(menu_up || echo 1)" "$(menu | sed -n 2p)"
-[ "$CONTROL" = 1 ] || cfg '{plugin={hyprdrive={overview={tile_menu=true}}}}'
+[ "$CONTROL" = 1 ] || cfg '{plugin={hyprmosaic={overview={tile_menu=true}}}}'
 $R tap Escape >/dev/null; $R tap Escape >/dev/null; sleep 0.6
 
 # 15

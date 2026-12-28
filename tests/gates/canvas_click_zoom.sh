@@ -24,7 +24,7 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin czm
 rig_start
-cfg '{general={layout="mosaic"}, plugin={hyprdrive={mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
+cfg '{general={layout="mosaic"}, plugin={hyprmosaic={mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
 go 1
 
 sp() { J monitors | jq -r '.[0].specialWorkspace.name'; }
@@ -84,7 +84,7 @@ check "7: a scratchpad that fits the screen: a click on empty space closes it" "
 
 # ---- 8. the setting off
 ev "hl.dispatch(hl.dsp.window.move({ window = [[address:$(addr_of cza)]], workspace = \"1\", follow = false }))"; sleep 0.8; settle 4 geom
-cfg '{plugin={hyprdrive={mosaic={click_zoom=false}}}}'; sleep 0.3
+cfg '{plugin={hyprmosaic={mosaic={click_zoom=false}}}}'; sleep 0.3
 click 20 540; alldrawn "$W4"
 check "8: click_zoom off: a click on empty desktop does not zoom" "$(is $zin 0)" "$Z"
 

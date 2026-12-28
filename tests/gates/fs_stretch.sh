@@ -81,11 +81,11 @@ trips 2 2.2
 H1=$(holds $((n0 + 1)))
 check "1: two round trips: 4 holds traced" "$(is "$(echo "$H1" | grep -c .)" 4)" "$(echo "$H1" | tr '\n' ';')"
 check "1: every hold lets go at or after its box lands, the box at its goal (released/landed ms, box, goal)" "$(is "$(late "$H1")" "")" "$(echo "$H1" | tr '\n' ';')"
-cfg '{plugin={hyprdrive={anim_scale=2}}}'
+cfg '{plugin={hyprmosaic={anim_scale=2}}}'
 n1=$(trace | wc -l)
 trips 1 3.6
 H2=$(holds $((n1 + 1)))
-cfg '{plugin={hyprdrive={anim_scale=1}}}'
+cfg '{plugin={hyprmosaic={anim_scale=1}}}'
 check "2: anim_scale 2, a round trip: 2 holds traced" "$(is "$(echo "$H2" | grep -c .)" 2)" "$(echo "$H2" | tr '\n' ';')"
 check "2: ... each lets go at or after its box lands (past the 2 s cap), the box at its goal" "$(is "$(late "$H2")" "")" "$(echo "$H2" | tr '\n' ';')"
 sleep 1; settle 4 geom

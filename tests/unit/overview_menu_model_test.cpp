@@ -290,7 +290,7 @@ int main() {
         app.pinned    = true;
         CHECK(shape(resultItems(app)) ==
               "Switch to Window | New Window | - | Move Window to This Desktop | Close Window | Remove from Dock | - | Stop Suggesting First | Never Show This | - | Copy Name");
-        CHECK(resultItems(app)[1].hint == "Shift×2");
+        CHECK(resultItems(app)[1].hint == "Shift+Enter");
         app.elsewhere = false;
         CHECK(shape(resultItems(app)).find("Move Window to This Desktop") == std::string::npos);
         // Browsing (nothing typed): nothing to pin it for.
@@ -309,6 +309,7 @@ int main() {
         SResultFacts agent{.kind = EResult::Agent, .name = "Ask OpenCode", .id = "agent:opencode", .query = "fix the build", .groupLabel = "AI Agent Results", .canDefault = true};
         CHECK(shape(resultItems(agent)) ==
               "Launch Agent | Make Default Agent | - | Suggest First for “fix the build” | Never Show This | Never Show AI Agent Results | - | Copy Name");
+        CHECK(resultItems(agent)[1].hint.empty());
         SResultFacts calc{.kind = EResult::Calculator, .name = "4", .query = "2+2", .groupLabel = "Calculator Results"};
         CHECK(shape(resultItems(calc)) == "Copy Result | - | Never Show Calculator Results");
         SResultFacts web{.kind = EResult::Web, .name = "Search Google", .id = "web:google", .query = "weather", .groupLabel = "Web Search"};

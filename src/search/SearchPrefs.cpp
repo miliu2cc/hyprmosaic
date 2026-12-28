@@ -79,7 +79,7 @@ namespace Hyprdrive::SearchPrefs {
             }
             if (R != Hyprdrive::StoreFile::ERead::Ok) {
                 if (!s.refused)
-                    std::fprintf(stderr, "[hyprdrive] search prefs: %s not read (%s%s%s); search uses the defaults and leaves the file alone\n", p.c_str(),
+                    std::fprintf(stderr, "[hyprmosaic] search prefs: %s not read (%s%s%s); search uses the defaults and leaves the file alone\n", p.c_str(),
                                  Hyprdrive::StoreFile::readName(R), err ? ": " : "", err ? std::strerror(err) : "");
                 s.refused = Hyprdrive::StoreFile::readName(R);
                 SStore none;
@@ -138,7 +138,7 @@ namespace Hyprdrive::SearchPrefs {
             std::error_code ec;
             std::filesystem::create_directories(P.parent_path(), ec);
             if (const int ERR = Hyprdrive::StoreFile::replace(P.string(), serialize(next), 0600); ERR != 0) {
-                std::fprintf(stderr, "[hyprdrive] search prefs: could not save %s (%s); the file on disk is unchanged\n", P.c_str(), std::strerror(ERR));
+                std::fprintf(stderr, "[hyprmosaic] search prefs: could not save %s (%s); the file on disk is unchanged\n", P.c_str(), std::strerror(ERR));
                 return; // owed stays: the next edit tries again
             }
             s.owed.clear();

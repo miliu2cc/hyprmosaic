@@ -35,7 +35,7 @@
 # fails 4 (white frames) and 5 (the launcher swapped with kb).
 source "$(dirname "$0")/lib.sh"
 gate_begin fsx
-control_build "a4d6892, e.g. a copy of the hyprdrive-native tree's build"
+control_build "a4d6892, e.g. a copy of the hyprmosaic-native tree's build"
 cc -O2 -o "$GOUT/slow_redraw" "$ROOT/tests/rig/xstate/slow_redraw.c" $(pkg-config --cflags --libs xcb) || skip "cannot build slow_redraw (xcb headers?)"
 chmod 755 "$GOUT" "$GOUT/slow_redraw"
 xdisplay() { hlog 4000 | grep -o 'DISPLAY: :[0-9]*' | tail -1 | grep -o ':[0-9]*$'; }

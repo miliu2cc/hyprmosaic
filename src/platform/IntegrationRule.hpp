@@ -9,11 +9,11 @@
 // THE RULE, in precedence order -- the first line that has something to say
 // decides, and the reason string says which one did:
 //
-//   1. HYPRDRIVE_NO_OMARCHY=1                    -> none     (a force-off, for
+//   1. HYPRMOSAIC_NO_OMARCHY=1                    -> none     (a force-off, for
 //      testing on a machine that has Omarchy files it cannot remove: fedora's
 //      root-owned /usr/share/omarchy is why this exists)
-//   2. HYPRDRIVE_INTEGRATION=auto|omarchy|none   -> that     (auto falls through)
-//   3. plugin:hyprdrive:integration = auto|omarchy|none -> that (auto falls through)
+//   2. HYPRMOSAIC_INTEGRATION=auto|omarchy|none   -> that     (auto falls through)
+//   3. plugin:hyprmosaic:integration = auto|omarchy|none -> that (auto falls through)
 //   4. auto: an Omarchy INSTALL is there -- the first of
 //        a. `omarchy` is an executable on PATH,
 //        b. ~/.local/share/omarchy/bin/omarchy is an executable (Omarchy's own
@@ -35,7 +35,7 @@
 // as auto and the reason says so, because the cost of guessing wrong here is a
 // label and a menu column, not a broken session.
 //
-// scripts/hyprdrive-integration is the same rule in shell for code that runs
+// scripts/hyprmosaic-integration is the same rule in shell for code that runs
 // without the plugin (make install, hdpanel). Change one, change both:
 // integration_test.cpp checks this file, and the shell's header points here.
 
@@ -53,9 +53,9 @@ namespace Hyprdrive::Integration {
     // Everything decide() looks at, gathered by probe() (Integration.cpp) or
     // written by hand in the host test.
     struct SProbe {
-        bool        noOmarchyEnv = false; // HYPRDRIVE_NO_OMARCHY is "1" (exactly; "0" and "" are not a force-off)
-        std::string envValue;             // HYPRDRIVE_INTEGRATION, "" when unset
-        std::string configValue;          // plugin:hyprdrive:integration, "" before the key exists
+        bool        noOmarchyEnv = false; // HYPRMOSAIC_NO_OMARCHY is "1" (exactly; "0" and "" are not a force-off)
+        std::string envValue;             // HYPRMOSAIC_INTEGRATION, "" when unset
+        std::string configValue;          // plugin:hyprmosaic:integration, "" before the key exists
         bool        omarchyOnPath    = false; // an executable `omarchy` in a PATH entry
         bool        omarchyInstalled = false; // ~/.local/share/omarchy/bin/omarchy is executable
         bool        omarchyPathEnv   = false; // OMARCHY_PATH is set and non-empty
@@ -74,8 +74,8 @@ namespace Hyprdrive::Integration {
 
     constexpr std::string_view name(ESource s) {
         switch (s) {
-            case ESource::ForceOff: return "env:HYPRDRIVE_NO_OMARCHY";
-            case ESource::Env: return "env:HYPRDRIVE_INTEGRATION";
+            case ESource::ForceOff: return "env:HYPRMOSAIC_NO_OMARCHY";
+            case ESource::Env: return "env:HYPRMOSAIC_INTEGRATION";
             case ESource::Config: return "config";
             case ESource::Auto: return "auto";
         }
@@ -97,7 +97,7 @@ namespace Hyprdrive::Integration {
 
     inline SDecision decide(const SProbe& p) {
         if (p.noOmarchyEnv)
-            return {EDesktop::None, ESource::ForceOff, "HYPRDRIVE_NO_OMARCHY=1"};
+            return {EDesktop::None, ESource::ForceOff, "HYPRMOSAIC_NO_OMARCHY=1"};
 
         std::string note; // an ignored bad value, carried into whichever line decides
         const auto  FORCED = [&](int v, ESource src, std::string_view what, const std::string& raw) -> std::optional<SDecision> {
@@ -110,9 +110,9 @@ namespace Hyprdrive::Integration {
             return std::nullopt;
         };
 
-        if (auto d = FORCED(parseValue(p.envValue), ESource::Env, "HYPRDRIVE_INTEGRATION", p.envValue))
+        if (auto d = FORCED(parseValue(p.envValue), ESource::Env, "HYPRMOSAIC_INTEGRATION", p.envValue))
             return *d;
-        if (auto d = FORCED(parseValue(p.configValue), ESource::Config, "plugin:hyprdrive:integration", p.configValue))
+        if (auto d = FORCED(parseValue(p.configValue), ESource::Config, "plugin:hyprmosaic:integration", p.configValue))
             return *d;
 
         // The install half: which signal found it (the first, in rule order),

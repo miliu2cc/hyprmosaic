@@ -82,7 +82,7 @@ int main() {
     const fs::path    DIR  = made;
     const fs::path    PATH = DIR / "stacks";
     const fs::path    TMP  = DIR / "stacks.tmp";
-    const std::string OLD  = "# hyprdrive stacks v2\nseeded\nfan\tname\tauto\t\t/home/u/Downloads\nfan\tname\tauto\t\t/home/u/Projects\n";
+    const std::string OLD  = "# hyprmosaic stacks v2\nseeded\nfan\tname\tauto\t\t/home/u/Downloads\nfan\tname\tauto\t\t/home/u/Projects\n";
     const std::string NEW  = OLD + "fan\tname\tauto\t\t/home/u/Pictures\n";
 
     // The ordinary save.
@@ -132,7 +132,7 @@ int main() {
     // waited on, and nothing of them is returned.
     {
         const fs::path    PREFS = DIR / "search";
-        const std::string REAL  = "hyprdrive-search 1\npin\t1\tfi\tapp:firefox\tFirefox\n";
+        const std::string REAL  = "hyprmosaic-search 1\npin\t1\tfi\tapp:firefox\tFirefox\n";
         std::ofstream(PREFS, std::ios::binary) << REAL;
         std::string text = "stale";
         expect(readBounded(PREFS.string(), 1 << 20, text) == ERead::Ok && text == REAL, "a real prefs file is read whole");

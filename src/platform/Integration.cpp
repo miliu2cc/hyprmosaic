@@ -22,7 +22,7 @@ extern "C" {
 
 namespace Hyprdrive::Integration {
     namespace {
-        constexpr const char* KEY = "plugin:hyprdrive:integration";
+        constexpr const char* KEY = "plugin:hyprmosaic:integration";
 
         // The cached answer. desktop and generation are atomics because
         // omarchy() is documented as callable from worker threads (the search
@@ -112,8 +112,8 @@ namespace Hyprdrive::Integration {
 
     SProbe probe(std::string_view cfg) {
         SProbe p;
-        const char* const NO  = std::getenv("HYPRDRIVE_NO_OMARCHY");
-        const char* const ENV = std::getenv("HYPRDRIVE_INTEGRATION");
+        const char* const NO  = std::getenv("HYPRMOSAIC_NO_OMARCHY");
+        const char* const ENV = std::getenv("HYPRMOSAIC_INTEGRATION");
         p.noOmarchyEnv        = NO && std::string_view{NO} == "1";
         p.envValue            = ENV ? ENV : "";
         p.configValue         = std::string{cfg};
@@ -133,7 +133,7 @@ namespace Hyprdrive::Integration {
         // Logged on the first answer and on every change, never on a reload
         // that changed nothing: one line per session in the normal case.
         if (FIRST || CHANGED || next.reason != g_decision.reason)
-            std::fprintf(stderr, "[hyprdrive] integration: %s (%s: %s)\n", std::string{name(next.desktop)}.c_str(), std::string{name(next.source)}.c_str(),
+            std::fprintf(stderr, "[hyprmosaic] integration: %s (%s: %s)\n", std::string{name(next.desktop)}.c_str(), std::string{name(next.source)}.c_str(),
                          next.reason.c_str());
         g_decision = std::move(next);
         g_desktop.store(sc<int>(g_decision.desktop), std::memory_order_release);
@@ -162,7 +162,7 @@ namespace Hyprdrive::Integration {
 
     int luaIntegration(lua_State* L) {
         // Fresh, not cached: mid-parse the cache is the PREVIOUS parse's answer,
-        // and a fragment asking right after `plugin = { hyprdrive = {
+        // and a fragment asking right after `plugin = { hyprmosaic = {
         // integration = "none" } }` means this parse's value.
         const auto D = decide(probe(configValue()));
         lua_pushstring(L, std::string{name(D.desktop)}.c_str());
@@ -174,7 +174,7 @@ namespace Hyprdrive::Integration {
         reevaluate();
         g_hyprctl = HyprlandAPI::registerHyprCtlCommand(HYPRDRIVE_HANDLE,
                                                         IPC::Socket1::SCommand{
-                                                            .name    = "hyprdrive-integration",
+                                                            .name    = "hyprmosaic-integration",
                                                             .match   = IPC::Socket1::COMMAND_MATCH_EXACT,
                                                             .handler =
                                                                 [](const IPC::Socket1::SRequest& r) {

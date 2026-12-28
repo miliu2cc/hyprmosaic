@@ -1,10 +1,10 @@
 #pragma once
 
 // ONE MOTION LANGUAGE (user, 2026-09-30: "drop-downs for animation curves ...
-// serpantinum curves, or hyprdrive's defaults ... globally, affecting
+// serpantinum curves, or hyprmosaic's defaults ... globally, affecting
 // EVERYTHING EXCEPT DOCK STACKS").
 //
-// plugin:hyprdrive:animation:curve picks a preset. Every preset is three
+// plugin:hyprmosaic:animation:curve picks a preset. Every preset is three
 // curves, each with one job:
 //   DECEL -- an entrance or a travel: most of the distance early, then settle
 //            (the overview opening, a flight, a tile gliding to its new slot).
@@ -13,7 +13,7 @@
 //   POP   -- something appearing in place: a small overshoot (a dock icon
 //            spawning).
 //
-// "hyprdrive" is the default and is EXACTLY what shipped before this existed:
+// "hyprmosaic" is the default and is EXACTLY what shipped before this existed:
 // the house curves for houseEase and the overview, and each hand-rolled ease
 // (the flight's expo, the autohide's quad, ...) left as it was -- a site asks
 // Motion::curve(ESite, t) (MotionSites.hpp), which is its own function under

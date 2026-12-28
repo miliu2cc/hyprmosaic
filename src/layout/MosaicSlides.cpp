@@ -22,7 +22,7 @@ namespace Hyprdrive::Mosaic {
 
     namespace MosaicDetail {
     void armSlideWatch() {
-        if (!g_pCompositor || !g_pCompositor->m_wlEventLoop)
+        if (g_stopping || !g_pCompositor || !g_pCompositor->m_wlEventLoop)
             return;
         if (!g_slideTimer)
             g_slideTimer = wl_event_loop_add_timer(g_pCompositor->m_wlEventLoop, slideWatch, nullptr);
@@ -178,7 +178,7 @@ namespace Hyprdrive::Mosaic {
     // that was in view is past the edge (extendSlide), leaving at the speed
     // it started. general:scratchpad_slide_clears, on.
     static bool specialSlide(const PHLWINDOW& w, const PHLWORKSPACE& ws, const PHLMONITOR& monitor) {
-        static auto& ON = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:general:scratchpad_slide_clears");
+        static auto& ON = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:general:scratchpad_slide_clears");
         if (!*ON || !Hyprdrive::Scratchpad::isScratchpad(ws) || !ws->m_alpha)
             return false;
         auto* A = canvasOf(ws);
@@ -408,6 +408,7 @@ namespace Hyprdrive::Mosaic {
     void preRender(PHLMONITOR monitor) {
         if (!monitor)
             return;
+        prepareMiniatures(monitor);
         for (auto* A : g_instances) {
             const auto WS = A->workspace();
             if (WS && !Hyprdrive::Compat::isSpecial(WS) && WS->m_renderOffset && WS->m_monitor.lock() == monitor)

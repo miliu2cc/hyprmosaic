@@ -50,7 +50,9 @@ OM::STileFacts COverview::tileFacts(const PHLWINDOW& window) const {
     if (!MON || !window || !window->m_isMapped)
         return t;
     t.valid      = true;
-    t.title      = window->metadata().title().empty() ? window->metadata().appID() : window->metadata().title();
+    t.title      = OverviewWindow::previewTitle(window);
+    if (t.title.empty())
+        t.title = window->metadata().appID();
     t.minimized  = Hyprdrive::Minimize::isMinimized(window);
     const auto SCRATCH = Hyprdrive::Scratchpad::workspaceFor(window);
     t.scratchpad = SCRATCH != nullptr;
@@ -111,8 +113,8 @@ struct COverview::STileOps final : OM::ITileOps {
                     dst = I->pWorkspace;
             if (!dst)
                 return false;
-            if (Hyprdrive::Minimize::isMinimized(w))
-                Hyprdrive::Minimize::restore(w);
+            if (Hyprdrive::Minimize::isMinimized(w) && !Hyprdrive::Minimize::restore(w))
+                return false;
             if (w->m_workspace != dst)
                 (void)::Config::Actions::moveToWorkspace(dst, true, w);
             ov.onWorkspaceChange();
@@ -124,8 +126,8 @@ struct COverview::STileOps final : OM::ITileOps {
             const auto SHOWN = mon->m_activeWorkspace;
             if (!SHOWN || Hyprdrive::Compat::isSpecial(SHOWN))
                 return false;
-            if (Hyprdrive::Minimize::isMinimized(w))
-                Hyprdrive::Minimize::restore(w);
+            if (Hyprdrive::Minimize::isMinimized(w) && !Hyprdrive::Minimize::restore(w))
+                return false;
             if (w->m_workspace != SHOWN)
                 (void)::Config::Actions::moveToWorkspace(SHOWN, true, w);
             ov.onWorkspaceChange();
@@ -196,7 +198,7 @@ bool COverview::openTileMenu(const PHLWINDOW& window, const CBox& anchor, bool b
             OV->requestInputFrame();
             return REPLY;
         },
-        byKey);
+        byKey, window);
     tileMenuHold = OPENED ? STileMenuHold{.serial = Hyprdrive::Dock::overlayMenuSerial(), .window = window} : STileMenuHold{};
     if (OPENED)
         TileChrome::setHovered(window);

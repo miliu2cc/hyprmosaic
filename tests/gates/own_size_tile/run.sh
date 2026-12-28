@@ -14,11 +14,11 @@
 # canvas's windows up (user, 2026-11-10: "you broke it"); the canvas check runs
 # it once more as the control that must fail. Exit status = failures.
 #
-#   tests/gates/own_size_tile/run.sh [path/to/hyprdrive.so]
+#   tests/gates/own_size_tile/run.sh [path/to/hyprmosaic.so]
 set -u
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 H=$ROOT/tests/rig/headless/hl.sh
-SO=${1:-$ROOT/hyprdrive.so}
+SO=${1:-$ROOT/hyprmosaic.so}
 export HL_NAME=${HL_NAME:-ownsize}  # the gate runner passes gown
 SHARE=$(mktemp -d /tmp/hd-ownsize.XXXX); chmod 755 "$SHARE"
 cp "$(dirname "$0")/insist.py" "$SHARE/insist.py"; chmod 644 "$SHARE/insist.py"
@@ -92,7 +92,7 @@ for L in dwindle mosaic; do
     check "$L, crowded: no configure storm" "$([ "$(storm 3 7)" -le 5 ] && echo 1)" "$(storm 3 7)/s"
 done
 start mosaic
-$H eval 'hl.config({plugin={hyprdrive={mosaic={infinite_canvas=true}}}})' >/dev/null
+$H eval 'hl.config({plugin={hyprmosaic={mosaic={infinite_canvas=true}}}})' >/dev/null
 others 8; insist 9; float_first mosaic # 8: seven windows still fit on the rig's screen
 $H tap Super+T; sleep 0.8; S1=$(state); sleep 4.5; C1=$(canvas)
 check "infinite canvas: Super+T tiles it at its own size" "$([ "$S1" = '362x677 TILED' ] && echo 1)" "$S1"

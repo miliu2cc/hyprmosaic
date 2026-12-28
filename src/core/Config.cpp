@@ -14,7 +14,7 @@ Hyprdrive::Config::TGestureRegistrar g_gestureRegistrar   = nullptr;
 
 namespace {
 
-// ONE registration body, laid down TWICE: once under plugin:hyprdrive: and once
+// ONE registration body, laid down TWICE: once under plugin:hyprmosaic: and once
 // under the deprecated plugin:scrolloverview: prefix. Registering the alias from
 // the same expression is the point -- a hand-copied twin drifts, and a default
 // or a range that drifts between the two names is a compat layer that lies.
@@ -57,7 +57,7 @@ void addKey(SP<::Config::Values::IValue> value) {
 
 namespace ConfigDetail {
 
-// WHICH BINDS ARE OURS (the settings' Keybinds pane, `hyprctl hyprdrive-binds`).
+// WHICH BINDS ARE OURS (the settings' Keybinds pane, `hyprctl hyprmosaic-binds`).
 // Under Lua every bind is `__lua` with a registry ref, so `hyprctl binds` cannot
 // say what a bind does. Each action built here is a fresh Lua function; its
 // identity is remembered with the dispatcher and argument it calls, and a bind's
@@ -77,9 +77,9 @@ static void registerConfigValuesFor() {
 
     // NATIVE PORT P0-1 (Integration.hpp). The standing answer to "is this
     // Omarchy?": auto detects (an omarchy install and its state dir), omarchy and
-    // none force it. HYPRDRIVE_NO_OMARCHY=1 / HYPRDRIVE_INTEGRATION beat it for a
+    // none force it. HYPRMOSAIC_NO_OMARCHY=1 / HYPRMOSAIC_INTEGRATION beat it for a
     // session. Read on every reload by Integration::reevaluate(); a value that is
-    // not one of the three is auto, and `hyprctl hyprdrive-integration` says so.
+    // not one of the three is auto, and `hyprctl hyprmosaic-integration` says so.
     addKey(makeShared<CStringValue>(KEY("integration"),
                                     "Omarchy integration: auto, omarchy or none (omarchy = use Omarchy's menu, theme files, agents and panel; auto = omarchy on PATH, in ~/.local/share/omarchy/bin or OMARCHY_PATH set, and ~/.local/state/omarchy/current exists)",
                                     Hyprlang::STRING{"auto"}));
@@ -155,7 +155,7 @@ static void registerConfigValuesFor() {
                                     Hyprlang::STRING{""}));
     // THE GLYPH FONT (A15, P1-6; Glyphs.hpp, Fonts.hpp).
     addKey(makeShared<CStringValue>(KEY("glyph_font"),
-                                    "font for menu/search glyphs: auto (an installed Nerd/Symbols font that covers them), builtin (hyprdrive's own drawn icons), or a family name",
+                                    "font for menu/search glyphs: auto (an installed Nerd/Symbols font that covers them), builtin (hyprmosaic's own drawn icons), or a family name",
                                     Hyprlang::STRING{"auto"}));
     addKey(makeShared<CFloatValue>(KEY("scale"), "overview scale", 0.82F, luaRange(0.1F, 0.9F)));
     // GLOBAL ANIMATION SPEED. 1 = shipped timings, higher = slower, and it
@@ -177,20 +177,20 @@ static void registerConfigValuesFor() {
     addKey(makeShared<CFloatValue>(KEY("close_speed"), "overview close duration, tenths of a second", 1.9F,
                                    luaRange(0.1F, 20.F)));
     addKey(makeShared<CIntValue>(KEY("workspace_gap"), "gap between overview workspaces", 40, SIntValueOptions{.min = 0}));
-    addKey(makeShared<CStringValue>(KEY("layout"), "overview layout", Hyprlang::STRING{"vertical"}));
+    addKey(makeShared<CStringValue>(KEY("layout"), "workspace direction when spatial_overview is off (vertical or horizontal)", Hyprlang::STRING{"vertical"}));
     // The overview search's dictionary and translator (user, 2026-09-22). OFF by
     // default: they send what is typed to a third-party service, and a
     // compositor plugin must not start doing that on its own.
     addKey(makeShared<CBoolValue>(KEY("search:dictionary"), "`define <word>` in the overview search looks the word up on Wiktionary (sends the word to en.wiktionary.org)", false));
     // MOSAIC (Mosaic.hpp). The layout itself is always registered; these two are
-    // the panel's: enabled puts it on Super+L's cycle, default makes it the
+    // the panel's: enabled includes Mosaic in the layout cycle, default makes it the
     // layout of desktops with none of their own.
     // GENERAL (user, 2026-11-04): the file manager the dock's folders, stacks
     // and "Show in Files" open in (Locations::activate / reveal).
     // A FULLSCREEN APP GETS ITS OWN DESKTOP (FullscreenDesktop.hpp, user 2026-11-05).
     addKey(makeShared<CStringValue>(KEY("general:fullscreen_desktop"),
-                                    "where an app going fullscreen goes: next (a desktop of its own right after yours; the ones after move along), free (the next free "
-                                    "desktop) or stay (where it is). An app alone on its desktop stays in any case",
+                                    "where a maximized or fullscreen window goes: next (insert a desktop to the right), free (use the next free desktop) "
+                                    "or stay (keep this desktop). A window alone on its desktop stays there",
                                     Hyprlang::STRING{"next"}));
     addKey(makeShared<CStringValue>(KEY("general:file_manager"),
                                     "the file manager folders open in: a desktop entry such as org.kde.dolphin.desktop, or empty for the system's default for folders",
@@ -221,9 +221,8 @@ static void registerConfigValuesFor() {
     // BACK BESIDE, NOT BEHIND (FullscreenDesktop.cpp returnBeside; owner,
     // 2026-12-17). On by default.
     addKey(makeShared<CBoolValue>(KEY("general:returns_beside_fullscreen"),
-                                  "a window restored from the dock (minimized) or dragged out of a scratchpad onto a desktop where an app is fullscreen goes "
-                                  "to the desktop beside it instead, and the app stays fullscreen (floating windows and hyprdrive-over-fullscreen excepted). "
-                                  "Off: it lands behind the fullscreen app, as before",
+                                  "place tiled windows restored from the dock or a scratchpad beside a maximized or fullscreen app, preserving its mode "
+                                  "(floating windows and hyprmosaic-over-fullscreen excepted)",
                                   true));
     // A GAME DOES NOT PULL YOU BACK (DesktopSwitch.cpp; owner, 2026-12-17).
     // On by default.
@@ -251,8 +250,8 @@ static void registerConfigValuesFor() {
     // it goes back into the nearest empty desktop, or it makes one next to the
     // desktop the user is in, outside of scratchpad"). On by default.
     addKey(makeShared<CBoolValue>(KEY("general:scratchpad_fullscreen_desktop"),
-                                  "a window made fullscreen in a scratchpad that holds other windows leaves it for a desktop of its own: the empty desktop nearest "
-                                  "yours, else a new one right after yours. Off: it goes fullscreen in the scratchpad",
+                                  "a window maximized or made fullscreen in a shared scratchpad moves to the nearest empty desktop or a new one right after yours. "
+                                  "When disabled, the window keeps its mode in the scratchpad",
                                   true));
     // SUPER CLOSES THE SCRATCHPAD (OverviewOpen.cpp
     // hideScratchpadsForOverviewToggle; owner, 2026-12-11). On by default.
@@ -260,31 +259,31 @@ static void registerConfigValuesFor() {
                                   "the overview's toggle (Super) hides a shown scratchpad, with its close animation, as it opens or closes the overview. Off: "
                                   "the scratchpad stays up over the overview and after it",
                                   true));
-    // INPUT METHODS IN HYPRDRIVE'S FIELDS (Ime.hpp; hyprdrive-omarchy#20). On
+    // INPUT METHODS IN HYPRMOSAIC'S FIELDS (Ime.hpp; hyprdrive-omarchy#20). On
     // by default: with no input method running it changes nothing. Off: the
     // fields read the keys themselves, as before.
     addKey(makeShared<CBoolValue>(KEY("general:input_method"),
-                                  "type into Hyprdrive's own text fields (the overview's search, the dock menu's filter and Rename, the stack pane) through "
+                                  "type into HyprMosaic's own text fields (the overview's search, the dock menu's filter and Rename, the stack pane) through "
                                   "your input method (fcitx5, ibus) when one is running: its composition and candidate window, as in any app",
                                   true));
     // THE TRAY ICON (TrayIcon.hpp; owner, 2026-11-26: "a tray icon for
-    // hyprdrive so users can easily access their settings"). On by default.
+    // hyprmosaic so users can easily access their settings"). On by default.
     // Off Omarchy a StatusNotifierItem helper; on Omarchy the bar button
     // (ui/Panel.qml) shows or hides. hdpanel reloads when it changes.
     addKey(makeShared<CBoolValue>(KEY("general:tray_icon"),
-                                  "show Hyprdrive's icon in the bar's tray (on Omarchy: its bar button): click it for the settings, right-click for the "
+                                  "show HyprMosaic's icon in the bar's tray (on Omarchy: its bar button): click it for the settings, right-click for the "
                                   "overview, updates and About",
                                   true));
-    // TEXT SIZE (TextScale.hpp; #8). Hyprdrive's own sizes unless the user
+    // TEXT SIZE (TextScale.hpp; #8). HyprMosaic's own sizes unless the user
     // asks for another (owner, 2026-11-14: following Omarchy's size by default
     // made his text "too small ... keep the text size the way it was before
     // and offer an option for users to change it").
     // One choice, so going back to the default is one click.
     addKey(makeShared<CStringValue>(KEY("general:text_size"),
-                                    "Hyprdrive's text size: default (its own sizes), system (Omarchy's [font] base-size in shell.toml; 12 = the default) or custom "
+                                    "HyprMosaic's text size: default (its own sizes), system (Omarchy's [font] base-size in shell.toml; 12 = the default) or custom "
                                     "(general:text_scale)",
                                     Hyprlang::STRING{"default"}));
-    addKey(makeShared<CFloatValue>(KEY("general:text_scale"), "the text size used when general:text_size is custom; 1 = Hyprdrive's own sizes", 1.F,
+    addKey(makeShared<CFloatValue>(KEY("general:text_scale"), "the text size used when general:text_size is custom; 1 = HyprMosaic's own sizes", 1.F,
                                    luaRange(0.7F, 1.15F)));
     // THE SEARCH RESULTS' TEXT SIZE (TextScale::resultsScale; #19, owner
     // 2026-11-24). The results card only, never the pill; it multiplies with
@@ -297,11 +296,14 @@ static void registerConfigValuesFor() {
                                    1.F, luaRange(0.8F, 1.5F)));
     addKey(makeShared<CBoolValue>(KEY("general:open_tiled"),
                                   "windows float only when you float them: a window the app opens floating (a dialog, a fixed-size window, Wine and Proton's too) is "
-                                  "tiled, on every desktop -- Mosaic desktops always do this; float rules, the hyprdrive-float tag, splash screens and tool palettes "
+                                  "tiled, on every desktop -- Mosaic desktops always do this; float rules, the hyprmosaic-float tag, splash screens and tool palettes "
                                   "still float",
                                   false));
-    addKey(makeShared<CBoolValue>(KEY("mosaic:enabled"), "mosaic: Super+L cycles Dwindle -> Scrolling -> Mosaic (on by default; the panel asks before turning it back on)", true));
+    addKey(makeShared<CBoolValue>(KEY("mosaic:enabled"), "mosaic: include Mosaic in the Super+Shift+R layout cycle (Dwindle -> Scrolling -> Mosaic)", true));
     addKey(makeShared<CBoolValue>(KEY("mosaic:default"), "mosaic: new desktops use the Mosaic layout (needs mosaic:enabled)", false));
+    addKey(makeShared<CBoolValue>(KEY("mosaic:adaptive"), "shrink less recently used windows and turn them into live miniatures when space runs out", true));
+    addKey(makeShared<CIntValue>(KEY("mosaic:miniature_size"), "longest edge of a live miniature in logical px", 256, SIntValueOptions{.min = 64, .max = 1024}));
+    addKey(makeShared<CIntValue>(KEY("mosaic:restore_margin"), "extra room in logical px before a miniature automatically returns to normal size", 24, SIntValueOptions{.min = 0, .max = 256}));
     // THE INFINITE CANVAS (MosaicCanvas.hpp, user 2026-10-26). Opt-in; once on, all
     // directions and the Super zoom-out by default (user, 2026-10-27).
     addKey(makeShared<CBoolValue>(KEY("mosaic:infinite_canvas"),
@@ -364,21 +366,15 @@ static void registerConfigValuesFor() {
                                     "window titles while Super is held and the pointer moves, on any desktop (the zoomed-out canvas too): none, hover (the window "
                                     "under the pointer) or all",
                                     Hyprlang::STRING{"hover"}));
-    // The chords Mosaic takes while it is on (audit A20). hdpanel reads these
-    // when it writes 40-panel.lua; the plugin only holds them, so they can be
-    // set from hyprland.lua or the settings like any other key. The cycle's
-    // "auto" is Super+L on every desktop (on Omarchy in place of its two-way
-    // layout toggle; on plain Hyprland the same chord, J4/A18 -- "none" keeps a
-    // Super+L of the user's own). The focus binds' "auto" is Super+arrows on
-    // Omarchy and NOTHING elsewhere: on plain Hyprland the arrows are the
-    // user's, and silently unbinding them was the bug. An explicit chord /
-    // modifier takes it on any desktop.
+    // hdpanel writes these bindings to 40-panel.lua. Auto uses Super+Shift+R
+    // for cycling everywhere and Super+arrows for focus on Omarchy only.
     addKey(makeShared<CStringValue>(KEY("mosaic:cycle_bind"),
-                                    "mosaic: the chord that cycles Dwindle -> Scrolling -> Mosaic -- auto (SUPER + L), none, or a chord like SUPER + M",
+                                    "mosaic: the chord that cycles Dwindle -> Scrolling -> Mosaic -- auto (SUPER + SHIFT + R), none, or a chord like SUPER + M",
                                     Hyprlang::STRING{"auto"}));
     addKey(makeShared<CStringValue>(KEY("mosaic:focus_binds"),
                                     "mosaic: modifier for mosaic-aware focus on the arrow keys -- auto (SUPER on Omarchy, none elsewhere), none, or a modifier like SUPER or SUPER + ALT",
                                     Hyprlang::STRING{"auto"}));
+    addKey(makeShared<CBoolValue>(KEY("search:quick_jump"), "show letter hints on matching windows and select them with Super plus the letter", true));
     addKey(makeShared<CBoolValue>(KEY("search:browse_on_click"),
                                   "clicking the overview's search pill with nothing typed opens the results: the menu, folder shortcuts and AI & Tools rows", false));
     // Typed "lock", "log out", "restart", "shut down", "hibernate" (and their
@@ -387,7 +383,7 @@ static void registerConfigValuesFor() {
                                   "typing lock, log out, restart, shut down or hibernate in the overview search offers that action, with this system's command; all but Lock ask for a second Enter",
                                   true));
     // WHAT SEARCH LEARNS AND SHOWS (owner, 2026-11-26). The pins, the hidden
-    // results and what was learned live in $XDG_STATE_HOME/hyprdrive/search
+    // results and what was learned live in $XDG_STATE_HOME/hyprmosaic/search
     // (SearchPrefs.hpp); these are the switches. Learning is OFF by default
     // (marketplace review, 2026-12-05): what is typed is also offered to the
     // AI agents as a prompt, so keeping it is the user's choice.
@@ -405,7 +401,7 @@ static void registerConfigValuesFor() {
     addKey(makeShared<CBoolValue>(KEY("search:show_tools"), "overview search lists AI & Tools: the calculator, AI agents, Define and Translate, web search", true));
     addKey(makeShared<CBoolValue>(KEY("search:easter_egg"), "overview search: type a letter and backspace five times in four seconds and the pill plays search:easter_egg_video (off unless you turn it on)", false));
     addKey(makeShared<CStringValue>(KEY("search:easter_egg_video"), "the video the overview's easter egg plays, with its sound (needs ffmpeg); a missing file turns the egg off",
-                                    Hyprlang::STRING{"~/.local/share/hyprdrive/easter-egg.mp4"}));
+                                    Hyprlang::STRING{"~/.local/share/hyprmosaic/easter-egg.mp4"}));
     addKey(makeShared<CBoolValue>(KEY("search:translate"), "`tr <lang> <text>` in the overview search translates it (sends the text to the translate endpoint)", false));
     addKey(makeShared<CStringValue>(KEY("search:translate_endpoint"), "LibreTranslate-compatible base URL for `tr`; empty uses the free MyMemory API",
                                     Hyprlang::STRING{""}));
@@ -417,11 +413,11 @@ static void registerConfigValuesFor() {
     // Omarchy (on Omarchy agents go through omarchy-launch-tui, unchanged).
     // A command the agent's argv is appended to ("kitty", "foot --app-id ai"),
     // or a line with {cmd} where it goes ("wezterm start --cwd ~ -- {cmd}").
-    // Empty detects: plugin:hyprdrive:terminal, $TERMINAL, xdg-terminal-exec,
+    // Empty detects: plugin:hyprmosaic:terminal, $TERMINAL, xdg-terminal-exec,
     // then kitty, foot, alacritty, ghostty, wezterm, konsole, gnome-terminal,
     // ptyxis -- each told to run a program its own way (NativeSearch.hpp).
     addKey(makeShared<CStringValue>(KEY("search:terminal"),
-                                    "terminal AI agent rows open in off Omarchy: a command the agent is appended to, or one with {cmd}; empty = plugin:hyprdrive:terminal, $TERMINAL, xdg-terminal-exec, kitty, foot, alacritty...",
+                                    "terminal AI agent rows open in off Omarchy: a command the agent is appended to, or one with {cmd}; empty = plugin:hyprmosaic:terminal, $TERMINAL, xdg-terminal-exec, kitty, foot, alacritty...",
                                     Hyprlang::STRING{""}));
     addKey(makeShared<CIntValue>(KEY("input:scroll_event_delay"), "minimum delay (ms) between discrete scroll steps (wheel workspace nav and trackpad focus stepping)", 200, SIntValueOptions{.min = 0}));
     addKey(makeShared<CFloatValue>(KEY("input:touchpad_scroll_factor"), "overview touchpad scroll factor", 1.F,
@@ -449,8 +445,8 @@ static void registerConfigValuesFor() {
     addKey(makeShared<CIntValue>(KEY("wallpaper"), "wallpaper behind the cards: 0 blurred and dimmed, 1 black, 2 same as 0; the cards always show it", 0,
                                  SIntValueOptions{.min = 0, .max = 2}));
     // Kept so an old `blur = ...` line still parses; nothing reads it (the frost
-    // was always on). plugin:hyprdrive:backdrop picks what it shows.
-    addKey(makeShared<CBoolValue>(KEY("blur"), "unused: see plugin:hyprdrive:backdrop", false));
+    // was always on). plugin:hyprmosaic:backdrop picks what it shows.
+    addKey(makeShared<CBoolValue>(KEY("blur"), "unused: see plugin:hyprmosaic:backdrop", false));
     addKey(makeShared<CStringValue>(KEY("backdrop"),
                                     "what the overview blurs behind the desktop cards: off (the wallpaper darkened, no blur), wallpaper (the static "
                                     "wallpaper), snapshot (a live wallpaper, frozen as the overview opens), live (re-blurred as it moves), auto (live "
@@ -625,16 +621,8 @@ static void registerConfigValuesFor() {
                                   "(D2D workspace-agnostic-urgent-windows)",
                                   true));
 
-    // X34. The accelerators are NOT keys -- Hyprland's own `bind` lines are the
-    // store GNOME uses gsettings for. These four are the behaviour around them.
-    addKey(makeShared<CBoolValue>(KEY("dock:hot_keys"), "hyprgnomedock: Super+number activates dock apps (D2D hot-keys)", false));
-    addKey(makeShared<CBoolValue>(KEY("dock:hotkeys_overlay"),
-                                  "hyprgnomedock: a hotkey press draws the slot numbers on the icons (D2D hotkeys-overlay)", true));
-    addKey(makeShared<CBoolValue>(KEY("dock:hotkeys_show_dock"),
-                                  "hyprgnomedock: a hotkey press reveals a hidden dock while the overlay is up (D2D hotkeys-show-dock)", true));
-    addKey(makeShared<CFloatValue>(KEY("dock:shortcut_timeout"),
-                                   "hyprgnomedock: seconds the number overlay stays up (D2D shortcut-timeout)", 2.F,
-                                   luaRange(0.F, 10.F)));
+    // Older 40-panel.lua files can still set this key alongside active options.
+    addKey(makeShared<CBoolValue>(KEY("dock:hot_keys"), "deprecated, accepted for compatibility with older settings and ignored", false));
 
     // X35. The dock's non-app items. `show_mounts` is the MASTER switch in the
     // reference -- `_ensureLocations` never constructs `Removables` while it is
@@ -668,13 +656,13 @@ static void registerConfigValuesFor() {
                                  SIntValueOptions{.min = 0, .max = 32}));
     // Motion.hpp. The dock stacks keep dock:stack_motion.
     addKey(makeShared<CStringValue>(KEY("animation:curve"),
-                                    "the curve family for everything hyprdrive animates except the dock stacks: hyprdrive (the house curves), serpantinum (its window curve), serpantinum_glide, serpantinum_soft, serpantinum_intro, serpantinum_pop, swift, springy, linear",
-                                    Hyprlang::STRING{"hyprdrive"}));
+                                    "the curve family for everything hyprmosaic animates except the dock stacks: hyprmosaic (the house curves), serpantinum (its window curve), serpantinum_glide, serpantinum_soft, serpantinum_intro, serpantinum_pop, swift, springy, linear",
+                                    Hyprlang::STRING{"hyprmosaic"}));
     // THE INFINITE CANVAS'S MOTION (Mosaic.cpp canvasEase, user 2026-10-26):
     // focus panning a window into view, the Super zoom.
     addKey(makeShared<CStringValue>(KEY("animation:canvas_curve"),
-                                    "the infinite canvas's pans and zoom: a curve family as animation:curve names them (its travel curve); hyprdrive (the house curve, no overshoot) by default",
-                                    Hyprlang::STRING{"hyprdrive"}));
+                                    "the infinite canvas's pans and zoom: a curve family as animation:curve names them (its travel curve); hyprmosaic (the house curve, no overshoot) by default",
+                                    Hyprlang::STRING{"hyprmosaic"}));
     addKey(makeShared<CIntValue>(KEY("animation:canvas_pan_ms"), "the infinite canvas's pans and zoom, in ms (scaled by anim_scale; 0 = instant)", 420,
                                  SIntValueOptions{.min = 0, .max = 2000}));
     // DESKTOP SWITCHES (DesktopSwitch.hpp, user 2026-10-15). Super+scroll walks
@@ -721,7 +709,7 @@ static void registerConfigValuesFor() {
     // have no progress to fade over). The defaults are the values these sites
     // shipped with. Sample counts stay in layout_motion_blur,
     // dock:minimize_motion_blur and dock:stack_motion_blur.
-    addKey(makeShared<CBoolValue>(KEY("motion_blur:enabled"), "motion blur on hyprdrive's animations (false = every site off; samples keys untouched)", true));
+    addKey(makeShared<CBoolValue>(KEY("motion_blur:enabled"), "motion blur on hyprmosaic's animations (false = every site off; samples keys untouched)", true));
     for (const auto& SITE : FlightBlur::SITES) {
         addKey(makeShared<CFloatValue>(KEY(std::format("motion_blur:{}:strength", SITE.name)), stableText(std::format("motion blur: {} -- share of the motion smeared (0 = off)", SITE.label)),
                                        SITE.strength, luaRange(0.F, 1.F)));
@@ -745,14 +733,14 @@ static void registerConfigValuesFor() {
     addKey(makeShared<CBoolValue>(KEY("dock:stack_fan_straight"),
                                   "dock stacks: fan the files out in a straight column instead of the arc (no sideways drift, no tilt)", false));
     addKey(makeShared<CBoolValue>(KEY("dock:builtin_icons"),
-                                  "dock stacks: hyprdrive's own empty-stack artwork (false = the folder icon)", true));
+                                  "dock stacks: hyprmosaic's own empty-stack artwork (false = the folder icon)", true));
     addKey(makeShared<CStringValue>(KEY("dock:stack_icon_theme"),
                                     "dock stacks: icon theme for stacks and their files -- auto (the Omarchy theme's icons on Omarchy, else GTK's), omarchy (alias of auto) or gtk",
                                     Hyprlang::STRING{"auto"}));
-    addKey(makeShared<CStringValue>(KEY("dock:trash_icon"), "dock: the Trash's icon -- hyprdrive (its own artwork), gtk, or omarchy (the Omarchy theme's; gtk elsewhere)", Hyprlang::STRING{"hyprdrive"}));
-    addKey(makeShared<CStringValue>(KEY("dock:trash_style"), "dock: hyprdrive Trash glass -- auto (follows the theme), light, dark or clear",
+    addKey(makeShared<CStringValue>(KEY("dock:trash_icon"), "dock: the Trash's icon -- hyprmosaic (its own artwork), gtk, or omarchy (the Omarchy theme's; gtk elsewhere)", Hyprlang::STRING{"hyprmosaic"}));
+    addKey(makeShared<CStringValue>(KEY("dock:trash_style"), "dock: hyprmosaic Trash glass -- auto (follows the theme), light, dark or clear",
                                     Hyprlang::STRING{"auto"}));
-    addKey(makeShared<CStringValue>(KEY("dock:trash_papers"), "dock: what fills hyprdrive's full Trash -- white or color", Hyprlang::STRING{"white"}));
+    addKey(makeShared<CStringValue>(KEY("dock:trash_papers"), "dock: what fills hyprmosaic's full Trash -- white or color", Hyprlang::STRING{"white"}));
 
     addKey(makeShared<CColorValue>(KEY("dock:background_color"),
                                    "hyprgnomedock: pill hue (alpha 0 = theme:background, else the palette file's background, else misc:background_color -- on Omarchy its theme's; opacity is background_opacity)",
@@ -807,7 +795,8 @@ static void registerConfigValuesFor() {
     addKey(makeShared<CFloatValue>(KEY("prefilter_below"),
                                    "mipmap-prefilter a tile's texture when it is minified below this fraction (0 = never)", 0.55F,
                                    luaRange(0.F, 1.F)));
-    addKey(makeShared<CBoolValue>(KEY("mission_control"), "lay the focused workspace out as a mission-control grid", true));
+    addKey(makeShared<CBoolValue>(KEY("spatial_overview"), "preserve window positions and zoom out to a horizontal row of workspaces during a drag", true));
+    addKey(makeShared<CBoolValue>(KEY("mission_control"), "arrange the focused workspace as a grid when spatial_overview is off", true));
     addKey(makeShared<CIntValue>(KEY("mission_control_gap"), "gap between mission-control grid tiles, px at full size (ui_scale scales it)", 40, SIntValueOptions{.min = 0}));
     addKey(makeShared<CIntValue>(KEY("mission_control_reflow_ms"), "ms for a grid tile to travel to a new slot", 300, SIntValueOptions{.min = 0}));
     // The default: Config.hpp OVERVIEW_TILE_ORDER_DEFAULT, spelled here as the
@@ -882,7 +871,7 @@ void registerConfig() {
 }
 
 int getGestureDistance() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:gesture_distance");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:gesture_distance");
     return std::max<int>(1, sc<int>(*VAL));
 }
 
@@ -890,17 +879,17 @@ float getGestureDetent() {
     // Clamped again here rather than trusted from the key: |K| >= 1 makes the
     // warp non-monotonic, and a non-monotonic warp means the cards run backwards
     // mid-drag. Cheap insurance against a hand-edited hyprland.conf.
-    static auto& VAL = valueRef<Hyprlang::FLOAT>("plugin:hyprdrive:gesture_detent");
+    static auto& VAL = valueRef<Hyprlang::FLOAT>("plugin:hyprmosaic:gesture_detent");
     return std::clamp(sc<float>(*VAL), 0.F, 0.9F);
 }
 
 bool getGestureDetentLabel() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:gesture_detent_label");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:gesture_detent_label");
     return *VAL != 0;
 }
 
 std::string getGestureDetentSound() {
-    auto path = getValue<std::string>("plugin:hyprdrive:gesture_detent_sound");
+    auto path = getValue<std::string>("plugin:hyprmosaic:gesture_detent_sound");
 
     // Expanded here rather than at the call site: CProcess exec's the path
     // directly, so there is no shell downstream to expand a ~ later, and the
@@ -925,65 +914,65 @@ uint64_t g_themeGeneration = 1;
 } // namespace ConfigPart
 
 float getScale() {
-    static auto& VAL = valueRef<Hyprlang::FLOAT>("plugin:hyprdrive:scale");
+    static auto& VAL = valueRef<Hyprlang::FLOAT>("plugin:hyprmosaic:scale");
     return std::clamp(sc<float>(*VAL), 0.1F, 0.9F);
 }
 
 float getOpenSpeed() {
-    static auto& VAL = valueRef<Hyprlang::FLOAT>("plugin:hyprdrive:open_speed");
+    static auto& VAL = valueRef<Hyprlang::FLOAT>("plugin:hyprmosaic:open_speed");
     return std::max(0.1F, sc<float>(*VAL));
 }
 
 float getCloseSpeed() {
-    static auto& VAL = valueRef<Hyprlang::FLOAT>("plugin:hyprdrive:close_speed");
+    static auto& VAL = valueRef<Hyprlang::FLOAT>("plugin:hyprmosaic:close_speed");
     return std::max(0.1F, sc<float>(*VAL));
 }
 
 int getWorkspaceGap() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:workspace_gap");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:workspace_gap");
     return std::max<int>(0, sc<int>(*VAL));
 }
 
 bool getSearchDictionary() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:search:dictionary");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:search:dictionary");
     return *VAL != 0;
 }
 
 bool getSearchBrowseOnClick() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:search:browse_on_click");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:search:browse_on_click");
     return *VAL != 0;
 }
 
 bool getSearchPowerActions() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:search:power_actions");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:search:power_actions");
     return *VAL != 0;
 }
 
 bool getSearchTranslate() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:search:translate");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:search:translate");
     return *VAL != 0;
 }
 
 bool getOverviewTileMenu() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:overview:tile_menu");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:overview:tile_menu");
     return *VAL != 0;
 }
 
 bool getSearchTags() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:search:tags");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:search:tags");
     return *VAL != 0;
 }
 
 bool getSearchLearn() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:search:learn");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:search:learn");
     return *VAL != 0;
 }
 
 bool getSearchShows(std::string_view group) {
-    static auto& APPS  = valueRef<Hyprlang::INT>("plugin:hyprdrive:search:show_apps");
-    static auto& MENU  = valueRef<Hyprlang::INT>("plugin:hyprdrive:search:show_menu");
-    static auto& FILES = valueRef<Hyprlang::INT>("plugin:hyprdrive:search:show_files");
-    static auto& TOOLS = valueRef<Hyprlang::INT>("plugin:hyprdrive:search:show_tools");
+    static auto& APPS  = valueRef<Hyprlang::INT>("plugin:hyprmosaic:search:show_apps");
+    static auto& MENU  = valueRef<Hyprlang::INT>("plugin:hyprmosaic:search:show_menu");
+    static auto& FILES = valueRef<Hyprlang::INT>("plugin:hyprmosaic:search:show_files");
+    static auto& TOOLS = valueRef<Hyprlang::INT>("plugin:hyprmosaic:search:show_tools");
     if (group == "apps")
         return *APPS != 0;
     if (group == "menu")
@@ -996,29 +985,29 @@ bool getSearchShows(std::string_view group) {
 }
 
 std::string getSearchTranslateEndpoint() {
-    return getValue<std::string>("plugin:hyprdrive:search:translate_endpoint");
+    return getValue<std::string>("plugin:hyprmosaic:search:translate_endpoint");
 }
 
 std::string getSearchTranslateTarget() {
-    return getValue<std::string>("plugin:hyprdrive:search:translate_target");
+    return getValue<std::string>("plugin:hyprmosaic:search:translate_target");
 }
 
 std::string getTerminal() {
-    return getValue<std::string>("plugin:hyprdrive:terminal");
+    return getValue<std::string>("plugin:hyprmosaic:terminal");
 }
 
 std::string getSearchTerminal() {
-    return getValue<std::string>("plugin:hyprdrive:search:terminal");
+    return getValue<std::string>("plugin:hyprmosaic:search:terminal");
 }
 
 ELayout getLayout() {
-    static auto& VAL    = valueRef<std::string>("plugin:hyprdrive:layout");
+    static auto& VAL    = valueRef<std::string>("plugin:hyprmosaic:layout");
     const auto   LAYOUT = *VAL;
     return LAYOUT == "horizontal" ? ELayout::HORIZONTAL : ELayout::VERTICAL;
 }
 
 bool getLeftHanded() {
-    static auto& VAL         = valueRef<Hyprlang::INT>("plugin:hyprdrive:input:left_handed");
+    static auto& VAL         = valueRef<Hyprlang::INT>("plugin:hyprmosaic:input:left_handed");
     const auto   LEFT_HANDED = sc<int>(*VAL);
     if (LEFT_HANDED <= 1)
         return LEFT_HANDED != 0;
@@ -1028,12 +1017,12 @@ bool getLeftHanded() {
 }
 
 int getDragMode() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:input:drag_mode");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:input:drag_mode");
     return std::clamp<int>(sc<int>(*VAL), 0, 1);
 }
 
 int getDragThreshold() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:input:drag_threshold");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:input:drag_threshold");
     return std::max<int>(0, sc<int>(*VAL));
 }
 
@@ -1058,7 +1047,7 @@ float getTouchpadScrollFactor() {
     static constexpr float OVERVIEWTOUCHPADSCROLLFACTOR = 1.5F;
 
     static auto& HOST = valueRef<Hyprlang::FLOAT>("input:touchpad:scroll_factor");
-    static auto& OURS = valueRef<Hyprlang::FLOAT>("plugin:hyprdrive:input:touchpad_scroll_factor");
+    static auto& OURS = valueRef<Hyprlang::FLOAT>("plugin:hyprmosaic:input:touchpad_scroll_factor");
 
     return OVERVIEWTOUCHPADSCROLLFACTOR * std::max<float>(0.F, sc<float>(*HOST)) * std::max<float>(0.F, sc<float>(*OURS));
 }
@@ -1068,7 +1057,7 @@ static EScrollAction defaultVerticalScrollAction(ELayout layout) {
 }
 
 EScrollAction getVerticalScrollAction(ELayout layout) {
-    static auto& VAL  = valueRef<Hyprlang::INT>("plugin:hyprdrive:input:scrolling_mode");
+    static auto& VAL  = valueRef<Hyprlang::INT>("plugin:hyprmosaic:input:scrolling_mode");
     const auto   MODE = std::clamp<int>(sc<int>(*VAL), 0, 3);
 
     switch (MODE) {
@@ -1088,17 +1077,17 @@ EScrollAction getHorizontalScrollAction(ELayout layout) {
 }
 
 int getScrollEventDelay() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:input:scroll_event_delay");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:input:scroll_event_delay");
     return std::max<int>(0, sc<int>(*VAL));
 }
 
 int getWallpaperMode() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:wallpaper");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:wallpaper");
     return std::clamp<int>(sc<int>(*VAL), 0, 2);
 }
 
 EBackdrop getBackdrop() {
-    static auto& VAL = valueRef<std::string>("plugin:hyprdrive:backdrop");
+    static auto& VAL = valueRef<std::string>("plugin:hyprmosaic:backdrop");
     const auto&  V   = *VAL;
     if (V == "off")
         return EBackdrop::OFF;
@@ -1111,23 +1100,48 @@ EBackdrop getBackdrop() {
     return EBackdrop::SNAPSHOT;
 }
 
+bool getSpatialOverview() {
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:spatial_overview");
+    return *VAL != 0;
+}
+
+bool getSearchQuickJump() {
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:search:quick_jump");
+    return *VAL != 0;
+}
+
+bool getMosaicAdaptive() {
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:mosaic:adaptive");
+    return *VAL != 0;
+}
+
+int getMosaicMiniatureSize() {
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:mosaic:miniature_size");
+    return std::clamp<int>(sc<int>(*VAL), 64, 1024);
+}
+
+int getMosaicRestoreMargin() {
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:mosaic:restore_margin");
+    return std::clamp<int>(sc<int>(*VAL), 0, 256);
+}
+
 bool getMissionControl() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:mission_control");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:mission_control");
     return *VAL != 0;
 }
 
 int getMissionControlGap() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:mission_control_gap");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:mission_control_gap");
     return std::max<int>(0, sc<int>(*VAL));
 }
 
 int getMissionControlReflowMs() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:mission_control_reflow_ms");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:mission_control_reflow_ms");
     return std::max<int>(0, sc<int>(*VAL));
 }
 
 ETileOrder getOverviewTileOrder() {
-    static auto& VAL = valueRef<std::string>("plugin:hyprdrive:overview_tile_order");
+    static auto& VAL = valueRef<std::string>("plugin:hyprmosaic:overview_tile_order");
     const auto&  V   = *VAL;
     if (V == "recent")
         return ETileOrder::RECENT;
@@ -1139,78 +1153,78 @@ ETileOrder getOverviewTileOrder() {
 }
 
 bool getStrip() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:strip");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:strip");
     return *VAL != 0;
 }
 
 int getStripHeight() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:strip_height");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:strip_height");
     return std::max<int>(0, sc<int>(*VAL));
 }
 
 int getStripMaxScreenPct() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:strip_max_screen_pct");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:strip_max_screen_pct");
     return std::clamp<int>(sc<int>(*VAL), 1, 100);
 }
 
 int getStripGap() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:strip_gap");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:strip_gap");
     return std::max<int>(0, sc<int>(*VAL));
 }
 
 float getUiScale() {
-    static auto& VAL = valueRef<std::string>("plugin:hyprdrive:ui_scale");
+    static auto& VAL = valueRef<std::string>("plugin:hyprmosaic:ui_scale");
     return Hyprdrive::UiScale::parse(*VAL);
 }
 
 float getSearchResultsTextScale() {
-    static auto& MODE = valueRef<std::string>("plugin:hyprdrive:search:results_text_size");
-    static auto& OWN  = valueRef<Hyprlang::FLOAT>("plugin:hyprdrive:search:results_text_scale");
+    static auto& MODE = valueRef<std::string>("plugin:hyprmosaic:search:results_text_size");
+    static auto& OWN  = valueRef<Hyprlang::FLOAT>("plugin:hyprmosaic:search:results_text_scale");
     return Hyprdrive::TextScale::resultsScale(*MODE, sc<float>(*OWN));
 }
 
 float getDragMiniScale() {
-    static auto& VAL = valueRef<Hyprlang::FLOAT>("plugin:hyprdrive:drag_mini_scale");
+    static auto& VAL = valueRef<Hyprlang::FLOAT>("plugin:hyprmosaic:drag_mini_scale");
     return std::clamp(sc<float>(*VAL), 0.05F, 1.F);
 }
 
 int getDragMiniMs() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:drag_mini_ms");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:drag_mini_ms");
     return std::max<int>(0, sc<int>(*VAL));
 }
 
 int getDragRecentreMs() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:drag_recentre_ms");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:drag_recentre_ms");
     return std::max<int>(0, sc<int>(*VAL));
 }
 
 bool getScrollDesktops() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:binds:scroll_desktops");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:binds:scroll_desktops");
     return *VAL != 0;
 }
 
 std::string getScrollDesktopsMods() {
-    auto mods = getValue<std::string>("plugin:hyprdrive:binds:scroll_desktops_mods");
+    auto mods = getValue<std::string>("plugin:hyprmosaic:binds:scroll_desktops_mods");
     return mods.empty() || mods == "[[EMPTY]]" ? std::string{"SUPER"} : mods;
 }
 
 bool getAnimateDesktopKeyboard() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:animation:desktop_keyboard");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:animation:desktop_keyboard");
     return *VAL != 0;
 }
 
 bool getAnimateDesktopFocus() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:animation:desktop_focus");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:animation:desktop_focus");
     return *VAL != 0;
 }
 
 bool getTapSuper() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:tap_super");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:tap_super");
     return *VAL != 0;
 }
 
 int getTapSuperTimeoutMs() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:tap_super_timeout_ms");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:tap_super_timeout_ms");
     return std::max<int>(0, sc<int>(*VAL));
 }
 
@@ -1269,17 +1283,17 @@ uint64_t dockKeyFingerprint() {
 }
 
 int getShadowEnabled() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:shadow:enabled");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:shadow:enabled");
     return *VAL != 0 ? 1 : 0;
 }
 
 int getShadowRange() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:shadow:range");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:shadow:range");
     return sc<int>(*VAL);
 }
 
 int getShadowRenderPower() {
-    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprdrive:shadow:render_power");
+    static auto& VAL = valueRef<Hyprlang::INT>("plugin:hyprmosaic:shadow:render_power");
     return sc<int>(*VAL);
 }
 
@@ -1287,7 +1301,7 @@ int getShadowRenderPower() {
 // card and once per strip cell, and a CGradientValueData copy is a heap
 // allocation. nullptr means "not pinned" exactly as std::nullopt did.
 const ::Config::CGradientValueData* getShadowColor() {
-    constexpr auto NAME = "plugin:hyprdrive:shadow:color";
+    constexpr auto NAME = "plugin:hyprmosaic:shadow:color";
 
     // 0.57: setByUser is a `const bool*`; the pointer alone is always true.
     if (const auto* SET = ::Config::mgr()->getConfigValue(NAME).setByUser; !SET || !*SET)

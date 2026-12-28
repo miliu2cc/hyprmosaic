@@ -29,7 +29,8 @@ struct SOverviewNavTarget {
 // Everything on screen an arrow can land on, in one list of boxes. Reads
 // state; changes none.
 void COverview::collectNavTargets(PHLMONITOR MONITOR, std::vector<SOverviewNavTarget>& targets) const {
-    for (size_t i = 0; i < images.size(); ++i) {
+    const bool SHEET = Hyprdrive::Config::getSpatialOverview() && overviewSearchPaneUp(m_search);
+    for (size_t i = 0; !SHEET && i < images.size(); ++i) {
         if (!images[i] || !images[i]->pWorkspace)
             continue;
 
@@ -61,6 +62,8 @@ void COverview::collectNavTargets(PHLMONITOR MONITOR, std::vector<SOverviewNavTa
     //
     // ONCE PER WINDOW: a window must not come back twice from the grid list.
     std::unordered_set<const Desktop::View::CWindow*> seen;
+    if (SHEET && m_search.query.text.empty())
+        return;
     if (viewportCurrentWorkspace < images.size() && images[viewportCurrentWorkspace] && images[viewportCurrentWorkspace]->pWorkspace) {
         for (const auto& WINDOW : overviewMainGridWindows(m_search, images[viewportCurrentWorkspace]->pWorkspace, MONITOR)) {
             if (!WINDOW || !seen.insert(WINDOW.get()).second)
@@ -185,9 +188,8 @@ bool COverview::stepTileDesktop(int delta) {
     return true;
 }
 
-// TAB ACROSS MONITORS (user, 2026-09-27): "search -> window grid on monitor 1 ->
-// window grid on monitor 2 -> search". Only with more than one overview up;
-// false leaves the single-monitor cycle (results -> windows -> desktops) alone.
+// The explicit overview("tab") dispatcher steps from the search to each
+// monitor's grid and back. It only applies with multiple overviews open.
 // Monitors run left to right (then top to bottom); a monitor with no tiles is
 // passed over, and the search is the first monitor's.
 bool COverview::tabAcrossMonitors() {
@@ -439,8 +441,7 @@ bool COverview::moveSelection(const std::string& direction) {
     // spatial but restricted to grid when I'm navigating windows"). The pick is
     // still geometric -- it is what makes a two-row grid walk the way it looks
     // -- but the strip and the results are no longer things an arrow can fall
-    // onto by being nearer than the next tile. Tab is the way between the
-    // three panes now, which is the whole point of the cycle.
+    // onto by being nearer than the next tile.
     //
     // ...and in the windows of THIS desktop's card only (user, 2026-09-23: "if my
     // right arrow selects a window in the next workspace then we should be moved

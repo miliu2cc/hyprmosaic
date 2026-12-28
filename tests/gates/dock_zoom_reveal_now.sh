@@ -15,7 +15,7 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin dzrn
 rig_start
-cfg '{general={layout="mosaic"}, plugin={hyprdrive={dock={autohide=true, show_delay_ms=600, hide_delay_ms=600}, mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
+cfg '{general={layout="mosaic"}, plugin={hyprmosaic={dock={autohide=true, show_delay_ms=600, hide_delay_ms=600}, mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
 go 1
 W4="dza dzb dzc dzd"
 docked() { dbg dockmenu | grep -c ' icon '; }

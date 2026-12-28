@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The Omarchy-or-not rule's two OTHER fallbacks, against the shell CLI.
 
-integration_test.cpp holds IntegrationRule.hpp and scripts/hyprdrive-integration
+integration_test.cpp holds IntegrationRule.hpp and scripts/hyprmosaic-integration
 to each other. Two more copies of the auto half exist for code that runs with
-neither the plugin nor the CLI: 00-plugin.lua's hyprdrive_integration() (a
+neither the plugin nor the CLI: 00-plugin.lua's hyprmosaic_integration() (a
 config parse before the .so is loaded) and hdpanel's integration() (the
 marketplace panel, which ships without the CLI). This runs all three over every
 combination of the auto signals -- `omarchy` on PATH, ~/.local/share/omarchy/
@@ -55,13 +55,13 @@ try:
             env["OMARCHY_PATH"] = str(tmp / "home/.local/share/omarchy")
         label = "path=%d installed=%d OMARCHY_PATH=%d state=%d" % (path, installed, openv, state)
 
-        want = subprocess.run(["/bin/sh", str(ROOT / "scripts/hyprdrive-integration"), "--offline"],
+        want = subprocess.run(["/bin/sh", str(ROOT / "scripts/hyprmosaic-integration"), "--offline"],
                               env=env, capture_output=True, text=True).stdout.strip()
         got = {}
         if LUA:
             got["lua"] = subprocess.run(
-                [LUA, "-e", "hl = {}", "-e", "dofile(%r)" % str(ROOT / "config/hyprdrive/00-plugin.lua"),
-                 "-e", "io.write(hyprdrive_integration())"],
+                [LUA, "-e", "hl = {}", "-e", "dofile(%r)" % str(ROOT / "config/hyprmosaic/00-plugin.lua"),
+                 "-e", "io.write(hyprmosaic_integration())"],
                 env=env, capture_output=True, text=True).stdout.strip()
         got["hdpanel"] = subprocess.run(
             [sys.executable, "-c",

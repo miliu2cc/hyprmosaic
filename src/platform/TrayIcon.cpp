@@ -3,6 +3,7 @@
 
 #include "Config.hpp"
 #include "Integration.hpp"
+#include "PluginPaths.hpp"
 #include "globals.hpp"
 
 #include <hyprland/src/Compositor.hpp>
@@ -13,46 +14,24 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
-#include <dlfcn.h>
 #include <fcntl.h>
 #include <format>
 #include <signal.h>
 #include <spawn.h>
 #include <string>
-#include <sys/stat.h>
 #include <unistd.h>
 
 extern char** environ;
 
 namespace Hyprdrive::TrayIcon {
     namespace {
-        constexpr const char* KEY = "plugin:hyprdrive:general:tray_icon";
+        constexpr const char* KEY = "plugin:hyprmosaic:general:tray_icon";
 
         CHyprSignalListener g_reloaded;
         wl_event_source*    g_firstLook = nullptr;
         int                 g_lifeline  = -1; // write end; the helper runs while it is open
         pid_t               g_pid       = -1;
         std::string         g_color;          // the colour it was started with
-
-        bool executable(const std::string& path) {
-            struct stat st {};
-            return stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode) && access(path.c_str(), X_OK) == 0;
-        }
-
-        // Beside this .so ($PREFIX/lib/hyprdrive/), where make install puts it.
-        std::string helperPath() {
-            Dl_info info{};
-            if (dladdr(reinterpret_cast<void*>(&helperPath), &info) != 0 && info.dli_fname) {
-                std::string so  = info.dli_fname;
-                const auto  CUT = so.rfind('/');
-                if (CUT != std::string::npos) {
-                    const std::string CAND = so.substr(0, CUT) + "/hyprdrive-tray";
-                    if (executable(CAND))
-                        return CAND;
-                }
-            }
-            return {};
-        }
 
         std::string colorArg() {
             const auto FG   = Config::themeForeground();
@@ -61,7 +40,7 @@ namespace Hyprdrive::TrayIcon {
         }
 
         bool wanted() {
-            if (const char* E = std::getenv("HYPRDRIVE_TRAY"); E && std::strcmp(E, "0") == 0)
+            if (const char* E = std::getenv("HYPRMOSAIC_TRAY"); E && std::strcmp(E, "0") == 0)
                 return false;
             static auto& ON = Config::valueRef<Hyprlang::INT>(KEY);
             return *ON != 0 && !Integration::omarchy();
@@ -72,19 +51,19 @@ namespace Hyprdrive::TrayIcon {
                 return;
             close(g_lifeline); // EOF on its stdin: it unregisters and exits
             g_lifeline = -1;
-            Log::logger->log(Log::INFO, Log::logFnName(), "[hyprdrive] tray: stopped the tray icon (pid {})", g_pid);
+            Log::logger->log(Log::INFO, Log::logFnName(), "[hyprmosaic] tray: stopped the tray icon (pid {})", g_pid);
             g_pid = -1;
         }
 
         void start(const std::string& color) {
-            const std::string HELPER = helperPath();
+            const std::string HELPER = PluginPaths::executable("hyprmosaic-tray");
             if (HELPER.empty()) {
-                Log::logger->log(Log::WARN, "[hyprdrive] tray: hyprdrive-tray is not installed beside the plugin (make install puts it there)");
+                Log::logger->log(Log::WARN, "[hyprmosaic] tray: hyprmosaic-tray is not installed beside the plugin (make install puts it there)");
                 return;
             }
             int fds[2];
             if (pipe2(fds, O_CLOEXEC) != 0) {
-                Log::logger->log(Log::ERR, Log::logFnName(), "[hyprdrive] tray: pipe2: {}", std::strerror(errno));
+                Log::logger->log(Log::ERR, Log::logFnName(), "[hyprmosaic] tray: pipe2: {}", std::strerror(errno));
                 return;
             }
             // Keep the read end off fds 0-2 so the dup2 below always makes a
@@ -126,14 +105,14 @@ namespace Hyprdrive::TrayIcon {
             close(fds[0]);
             if (RC != 0) {
                 close(fds[1]);
-                Log::logger->log(Log::ERR, Log::logFnName(), "[hyprdrive] tray: could not start {}: {}", HELPER, std::strerror(RC));
+                Log::logger->log(Log::ERR, Log::logFnName(), "[hyprmosaic] tray: could not start {}: {}", HELPER, std::strerror(RC));
                 return;
             }
             // Hyprland reaps its children itself (SA_NOCLDWAIT), so no zombie.
             g_lifeline = fds[1];
             g_pid      = pid;
             g_color    = color;
-            Log::logger->log(Log::INFO, Log::logFnName(), "[hyprdrive] tray: started the tray icon (pid {}, colour {})", pid, color);
+            Log::logger->log(Log::INFO, Log::logFnName(), "[hyprmosaic] tray: started the tray icon (pid {}, colour {})", pid, color);
         }
 
         void reconcile() {
@@ -158,7 +137,7 @@ namespace Hyprdrive::TrayIcon {
     void init() {
         g_reloaded = Event::bus()->m_events.config.reloaded.listen([] { reconcile(); });
         // A reload follows a load from the config (Hyprland reloads when its
-        // plugin set changes) and `hyprdrive load`; a bare `hyprctl plugin
+        // plugin set changes) and `hyprmosaic load`; a bare `hyprctl plugin
         // load` has none, so look once on our own. The same answer twice
         // changes nothing.
         if (g_pCompositor && g_pCompositor->m_wlEventLoop) {

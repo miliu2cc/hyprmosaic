@@ -20,7 +20,7 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin spsc
 rig_start
-cfg '{general={layout="mosaic"}, plugin={hyprdrive={mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
+cfg '{general={layout="mosaic"}, plugin={hyprmosaic={mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
 ev 'hl.curve("easeOutQuint", { type = "bezier", points = { { 0.23, 1 }, { 0.32, 1 } } })'
 ev 'hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 20, bezier = "easeOutQuint", style = "slidevert" })'
 go 1
@@ -51,7 +51,7 @@ shot "$F/after.png"
 D=$(pixdiff "$F/desk.png" "$F/after.png" 2>/dev/null | tail -1)
 check "2: the slide over: the scratchpad hidden, the screen as before it was shown" "$([ "$(sp)" = "" ] || [ "$(sp)" = null ]; [ $? = 0 ] && echo 1)" "sp=$(sp) diff=$D"
 
-cfg '{plugin={hyprdrive={general={scratchpad_slide_clears=false}}}}'; sleep 0.3
+cfg '{plugin={hyprmosaic={general={scratchpad_slide_clears=false}}}}'; sleep 0.3
 toggle; settle 4 geom
 N0=$(trace | grep -c "slide extended")
 toggle; sleep 3

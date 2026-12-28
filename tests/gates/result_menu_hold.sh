@@ -31,12 +31,12 @@
 #       settings do: Gsalpha, a row above A, hidden): A is still the
 #       selection, at its new index, and the menu still up
 # Control (--control --control-so <a build before the fix>, e.g.
-#   ~/Projects/hd-170-native/hyprdrive.so): 2 fails (B becomes the selection
+#   ~/Projects/hd-170-native/hyprmosaic.so): 2 fails (B becomes the selection
 #   when the pointer reaches it), and with it 4-6. Recorded 2026-12-01 on
 #   1.9.70 (hd-170-native) and on 1.9.71 feat/ime 97afab3: FAIL 2.
 source "$(dirname "$0")/lib.sh"
 gate_begin rmh
-control_build "a build before the fix (1.9.70: ~/Projects/hd-170-native/hyprdrive.so)"
+control_build "a build before the fix (1.9.70: ~/Projects/hd-170-native/hyprmosaic.so)"
 source "$GATES_DIR/search.lib"
 SN=
 search_start
@@ -135,7 +135,7 @@ $R type gs >/dev/null; until_s 4 '[ "$(sq)" = gs ]'; sleep 1.5; snap
 GA=$(echo "$SN" | sed -n 's/^  row \([0-9]*\) c0 [a-z-]* "Gsalpha Fixture".*/\1/p' | head -1)
 A8=$(( ${GA:-0} + 1 )); A8N=$(rowname "$A8")
 $R ptr move $(hitbox "$A8" | centre) >/dev/null; sleep 0.3; $R ptr click right >/dev/null; sleep 0.6
-SU sh -c "mkdir -p '$GOUT/state/hyprdrive' && printf 'hyprdrive-search 1\nhide\t1796000000\tapp:gsalpha\tGsalpha Fixture\n' > '$GOUT/state/hyprdrive/search'"
+SU sh -c "mkdir -p '$GOUT/state/hyprmosaic' && printf 'hyprmosaic-search 1\nhide\t1796000000\tapp:gsalpha\tGsalpha Fixture\n' > '$GOUT/state/hyprmosaic/search'"
 sleep 1.5; snap
 check "8: Gsalpha hidden under the open menu: \"$A8N\" still selected, now row $(sk sel), the menu up" \
     "$([ "$(selrow)" = "$A8N" ] && [ "$(sk sel)" = "$GA" ] && [ "$(hasrow 'Gsalpha Fixture' 0)" = 0 ] && menu_up && echo 1)" "$(now)"

@@ -4,9 +4,9 @@
 # Runs one headless rig instance per side (tests/rig/headless/hl.sh), one after
 # the other so they never compete for the GPU:
 #   0.56: the system Hyprland + P56_SO (default: a hyprland-native checkout beside this one, its
-#         hyprdrive.so), HL_NAME=gpar56
+#         hyprmosaic.so), HL_NAME=gpar56
 #   0.57: HL_PREFIX=P57_PREFIX (default /tmp/hl057) + P57_SO (default: this
-#         tree's hyprdrive.so), HL_NAME=gpar57
+#         tree's hyprmosaic.so), HL_NAME=gpar57
 # Each scene is screenshotted on both, and per scene this prints the number of
 # pixels that differ by more than PAR_TOL (default 2) on any channel, and the
 # bounding box of the largest 8-connected blob of them (after a 1 px dilation,
@@ -30,8 +30,8 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 R=$ROOT/tests/rig/headless/hl.sh
 OUT=${1:-/tmp/hdpar}
-P56_SO=${P56_SO:-$ROOT/../hyprdrive-native/hyprdrive.so}
-P57_SO=${P57_SO:-$ROOT/hyprdrive.so}
+P56_SO=${P56_SO:-$ROOT/../hyprmosaic-native/hyprmosaic.so}
+P57_SO=${P57_SO:-$ROOT/hyprmosaic.so}
 P57_PREFIX=${P57_PREFIX:-/tmp/hl057}
 TOL=${PAR_TOL:-2}
 SETTLE=${PAR_SETTLE:-1.5}
@@ -52,7 +52,7 @@ run_side() {
     SIG=$(SU cat "$ST/sig")
     hq() { SU env XDG_RUNTIME_DIR="$RT" HYPRLAND_INSTANCE_SIGNATURE="$SIG" PATH=${HL_PREFIX:+$HL_PREFIX/bin:}/usr/bin LD_LIBRARY_PATH=${HL_PREFIX:+$HL_PREFIX/lib64} hyprctl "$@"; }
     ev() { hq eval "$*" >/dev/null; }
-    dbg() { hq dispatch "hl.plugin.hyprdrive.debug(\"$*\")" 2>&1; }
+    dbg() { hq dispatch "hl.plugin.hyprmosaic.debug(\"$*\")" 2>&1; }
     go() { ev "hl.dispatch(hl.dsp.focus({ workspace = \"$1\" }))"; }
     kw() {
         $R win kitty -o cursor_blink_interval=0 -o remember_window_size=no -o initial_window_width="$2" -o initial_window_height="$3" --class "$1" >/dev/null
@@ -63,7 +63,7 @@ run_side() {
     shot() { sleep "$SETTLE"; $R shot "$OUT/$side/$1.png" >/dev/null || echo "parity: $side: no shot $1"; }
     centre() { set -- $(echo "$*" | tr ',x' '  '); echo "$(( $1 + $3 / 2 )) $(( $2 + $4 / 2 ))"; }
     sleep 2                                   # the load's desktop compaction (lib.sh rig_start)
-    ev 'hl.config({plugin={hyprdrive={dock={autohide=false}}}})'
+    ev 'hl.config({plugin={hyprmosaic={dock={autohide=false}}}})'
     go 1; kw pa 900 600; kw pb 700 450
     go 2; kw pc 800 500
     go 1; sleep 1.5

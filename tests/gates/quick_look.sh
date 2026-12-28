@@ -7,7 +7,7 @@
 # moves to sushi. make sure the new omarchy previewer comes out of the item as
 # well on preview ... and it's floating, and it doesn't move cursor to the
 # previewer"; "as long as folio is made to behave exactly like sushi is".
-# Driven by `hyprdrive:debug quicklook ...`: exactly the calls the stack fan's
+# Driven by `hyprmosaic:debug quicklook ...`: exactly the calls the stack fan's
 # Space makes, with the item's box (the rig's dock is out of a pointer's reach).
 # Folio comes from FOLIO_BIN (default /tmp/hdg-folio/prefix/bin/folio; built from
 # omacom/folio), Sushi from a session bus started inside the rig.
@@ -58,16 +58,16 @@ cat > "$QL/bus.conf" <<XML
 </busconfig>
 XML
 chmod -R a+rX "$QL"
-rig_start --no-bus --env HOME="$QL/home" --env DBUS_SESSION_BUS_ADDRESS="unix:path=$BUS" --env HYPRDRIVE_QUICKLOOK_TRACE=1
-QLOG=$RT/hyprdrive-quicklook.log
-if [ "$CONTROL" = 1 ]; then cfg "{ plugin = { hyprdrive = { quick_look_keeps_pointer = false, quick_look_from_item = false } } }"; fi
+rig_start --no-bus --env HOME="$QL/home" --env DBUS_SESSION_BUS_ADDRESS="unix:path=$BUS" --env HYPRMOSAIC_QUICKLOOK_TRACE=1
+QLOG=$RT/hyprmosaic-quicklook.log
+if [ "$CONTROL" = 1 ]; then cfg "{ plugin = { hyprmosaic = { quick_look_keeps_pointer = false, quick_look_from_item = false } } }"; fi
 
 # Omarchy focuses apps that ask to be (Sushi presents itself on every file):
 # that is what moved the pointer.
 cfg "{ misc = { focus_on_activate = true } }"
-# The previewers' rules as Hyprdrive ships them (config/hyprdrive/25-rules.lua):
+# The previewers' rules as HyprMosaic ships them (config/hyprmosaic/25-rules.lua):
 # floating, centred, out of the dock, allowed over fullscreen.
-RULES=$(awk '/^hl.window_rule\(\{/{b=""; on=1} on{b=b $0 "\n"} on && /^\}\)/{if (b ~ /folio-preview/) printf "%s", b; on=0}' "$ROOT/config/hyprdrive/25-rules.lua")
+RULES=$(awk '/^hl.window_rule\(\{/{b=""; on=1} on{b=b $0 "\n"} on && /^\}\)/{if (b ~ /folio-preview/) printf "%s", b; on=0}' "$ROOT/config/hyprmosaic/25-rules.lua")
 [ -n "$RULES" ] || echo "warn: no previewer rules in 25-rules.lua"
 hq eval "$RULES" >/dev/null
 kw app 900 600; sleep 0.5
@@ -83,7 +83,7 @@ qlog_has() { SU cat "$QLOG" 2>/dev/null | grep -c "$1"; }
 
 # ---------------------------------------------------------------- Folio --
 if [ $HAVE_FOLIO = 1 ]; then
-    cfg "{ plugin = { hyprdrive = { quick_look_app = \"folio\" } } }"
+    cfg "{ plugin = { hyprmosaic = { quick_look_app = \"folio\" } } }"
     G0=$(qlog_has "^grow folio-preview")
     ql show "$QL/files/a.txt" $ITEM >/dev/null
     wait_for 10 "[ \$(npv folio-preview) -ge 1 ]"; sleep 1
@@ -128,7 +128,7 @@ fi
 # ---------------------------------------------------------------- Sushi --
 $R win dbus-daemon --config-file="$QL/bus.conf" --nofork --nopidfile >/dev/null 2>&1
 if [ -S "$BUS" ] && [ -f "$QL/services/org.gnome.NautilusPreviewer.service" ]; then
-    cfg "{ plugin = { hyprdrive = { quick_look_app = \"sushi\" } } }"
+    cfg "{ plugin = { hyprmosaic = { quick_look_app = \"sushi\" } } }"
     focus "$(addr_of app)"; $R ptr move 400 300 >/dev/null; sleep 0.3; P0=$(hq cursorpos)
     G0=$(qlog_has "^grow org.gnome.NautilusPreviewer")
     ql show "$QL/files/a.txt" $ITEM >/dev/null

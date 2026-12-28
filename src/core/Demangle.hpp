@@ -30,7 +30,7 @@ namespace Hyprdrive {
         return result;
     }
 
-    // The signature `hyprdrive:debug hooks` shows for a hooked function.
+    // The signature `hyprmosaic:debug hooks` shows for a hooked function.
     // Hyprland's findFunctionsByName hands back the raw symbol and nm's
     // demangled line for it, and reads that line from a second listing by its
     // line number, so it can come back empty or still mangled. The symbol

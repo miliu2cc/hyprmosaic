@@ -14,8 +14,7 @@
 // So by default the dock keeps away from games and the screensaver and
 // reveals over every other fullscreen app (owner, 2026-11-13).
 // Maximized is not fullscreen; the overview's dock is its own (updateAutohide
-// returns before asking). Hotkey numbers and a flight still bring it out: both
-// are something the user just did.
+// returns before asking). A minimize or restore flight still brings it out.
 //
 // WHAT a monitor shows is settled on events -- a window going fullscreen or
 // leaving it, opening, closing, moving, taking the focus, a desktop switch, a

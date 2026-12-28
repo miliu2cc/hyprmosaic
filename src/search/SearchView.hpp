@@ -17,6 +17,7 @@ struct SSearchLayoutInputs {
     float                          renderScale = 1.F;
     Hyprdrive::Config::ELayout layout{};
     float                          fade = 0.F;  // the overview's open progress
+    float                          topL = 0.F;  // output-local origin of the field row
     float                          dock = 0.F;  // X50: searchDock->value()
     float                          nudge = 0.F; // pillNudge->value(): rendered px the pill is lifted for a strip label
     float                          band = 0.F;  // X21/X23: resultsBand->value()

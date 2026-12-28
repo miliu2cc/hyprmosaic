@@ -192,6 +192,33 @@ static PHLWORKSPACE workspaceWithID(WORKSPACEID id) {
     return nullptr;
 }
 
+PHLWORKSPACE COverview::insertSpatialDesktop(size_t before) {
+    const auto MONITOR = pMonitor.lock();
+    if (!MONITOR || !before || before >= images.size() || !images[before])
+        return nullptr;
+    const auto NEXT = images[before]->pWorkspace;
+    if (!Hyprdrive::DesktopOrder::ordinary(NEXT))
+        return nullptr;
+
+    // A spare is already a free slot. Avoid renumbering it and creating a
+    // second consecutive empty desktop when dropping just left of the plus.
+    if (!NEXT->getWindowCount())
+        return NEXT;
+    const auto ROW = Hyprdrive::Rows::of(MONITOR);
+    const auto ID = Hyprdrive::Compat::id(NEXT);
+    if (!ROW.contains(ID) || !Hyprdrive::DesktopOrder::shift(ROW, ID, 1))
+        return nullptr;
+
+    const auto INSERTED = createWorkspaceIfFree(ID, MONITOR);
+    if (!INSERTED) {
+        Hyprdrive::DesktopOrder::shift(ROW, ROW.idOf(ROW.slot(ID) + 1), -1);
+        return nullptr;
+    }
+    stripSettle = true;
+    onWorkspaceChange();
+    return INSERTED;
+}
+
 // ponytail: E2 keeps the GNOME invariant "the highest occupied workspace is
 // followed by one empty" by creating the real workspace, not a phantom strip
 // card. The strong ref below is the only thing keeping it alive -- Hyprland
@@ -378,6 +405,9 @@ void COverview::updateWorkspaceOverflow() {
         img->overflowTop    = 0.F;
         img->overflowBottom = 0.F;
     }
+
+    if (Hyprdrive::Config::getSpatialOverview())
+        return;
 
     for (const auto& img : images) {
         if (!img || !img->pWorkspace)

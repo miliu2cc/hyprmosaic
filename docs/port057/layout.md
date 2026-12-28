@@ -105,7 +105,7 @@ void createAnimation(const VarType& v, PHLANIMVAR<VarType>& pav, SP<SAnimationPr
 // + overloads taking PHLWINDOW / PHLWORKSPACE / PHLLS before policy, and NEW: (…, PHLWINDOW, SP<IHyprWindowDecoration>, policy)
 void requestTick();   // NEW: schedule a tick without a variable change
 ```
-All Hyprdrive calls use `AVARDAMAGE_NONE` -> no change. Enum change (only matters if used):
+All HyprMosaic calls use `AVARDAMAGE_NONE` -> no change. Enum change (only matters if used):
 `AVARDAMAGE_BORDER / AVARDAMAGE_SHADOW / AVARDAMAGE_GLOW` -> single `AVARDAMAGE_DECORATION` (+ `SAnimationContext::pDecoration`).
 `Config::animationTree()->getAnimationPropertyConfig(name) / getAnimationConfig() / setConfigForNode(name, enabled, speed, bezier, style="")`
 in `<hyprland/src/config/shared/animation/AnimationTree.hpp>`: unchanged.
@@ -124,7 +124,7 @@ bool                       isFloating() const;   // = m_target->floating()
 | `w->m_target` (now private, type `SP<Layout::CWindowTarget>`) | `w->windowTarget()` | Mosaic.cpp:462-566. Hyprland itself passes `window->windowTarget()` to `IFullscreenHandler::setTargetFullscreenMode*` (FullscreenController.cpp:518). |
 | passing it where `SP<Layout::ITarget>` is expected (Mosaic.cpp:465-466 `setTargetFullscreenModeInternal(const SP<Layout::ITarget>, mode)`; Mosaic.cpp includes only `layout/target/Target.hpp`, so it needs the WindowTarget.hpp include below) -> "cannot convert CSharedPointer<CWindowTarget>" | add `#include <hyprland/src/layout/target/WindowTarget.hpp>` (upcast needs the complete type), or use `w->layoutTarget()` | Window.hpp no longer includes WindowTarget.hpp. For a grouped window `layoutTarget()` is the *group* target; keep `windowTarget()` where the 0.56 code meant the window itself. |
 | `w->m_isFloating = b;` (pre-map, WindowPlacement.cpp:198,240) | `w->windowTarget()->setFloatingInitial(b);` | `void setFloatingInitial(bool x);` = raw store, what Hyprland's mapWindow uses. `setFloating(bool)` instead also unpins, schedules state update and re-applies rules: use it only for a live toggle. |
-| `CWindowTarget::create(w)` returned `SP<ITarget>` | `static SP<CWindowTarget> create(PHLWINDOW w);` | not called by Hyprdrive |
+| `CWindowTarget::create(w)` returned `SP<ITarget>` | `static SP<CWindowTarget> create(PHLWINDOW w);` | not called by HyprMosaic |
 | `ITarget`, `warpPositionSize()`, `setPositionGlobal`, `position()`, `floating()` | unchanged (`layout/target/Target.hpp`, only include path inside changed) | |
 | `Layout::ITiledAlgorithm`, `IModeAlgorithm::getFSHandler`, `CAlgorithm`, `CSpace`, `SColumnData`, `CScrollingAlgorithm`, `eRectCorner`, `RECALCULATE_REASON_*` | unchanged headers -> Mosaic's ITiledAlgorithm overrides compile as-is | `ScrollTapeController::getOffset()` now in the public section (was already reachable). |
 
@@ -151,10 +151,10 @@ Headers `<hyprland/src/managers/fullscreen/FullscreenController.hpp>` (now inclu
 | OLD | NEW | Note |
 |---|---|---|
 | `controller()->setFullscreenMode(w, mode, …, std::optional<bool> layoutAware)` | `…, std::optional<bool> layoutAware = std::nullopt, eFullscreenMutationContext context = FULLSCREEN_MUTATION_NORMAL)` | defaulted; `FULLSCREEN_MUTATION_TRANSFER` = move compositor-internal state without touching client state. |
-| `IFullscreenHandler::setNoMembersAboveFullscreen()` | `virtual void setNoMembersAboveFullscreen(const std::optional<SP<Layout::ITarget>> coveringFsTarget = std::nullopt);` | only matters if Hyprdrive overrides it (it does not). |
+| `IFullscreenHandler::setNoMembersAboveFullscreen()` | `virtual void setNoMembersAboveFullscreen(const std::optional<SP<Layout::ITarget>> coveringFsTarget = std::nullopt);` | only matters if HyprMosaic overrides it (it does not). |
 | `isFullscreen/hasFullscreen/getFullscreenWindow/getFullscreenModes`, handler `setTargetFullscreenModeInternal/Client(SP<ITarget>, eFullscreenMode)` | unchanged | |
 | `w->m_allowedOverFullscreen = true` | `w->fullscreenPolicy().setAllowedOverFullscreen(true);` (`desktop/view/window/WindowFullscreenPolicy.hpp`) | read: `w->isAllowedOverFullscreen()`. Hyprland's focus/state code also writes it (FocusState.cpp:43, WindowState.cpp:55), as before. |
-| `w->m_suppressedEvents` + `SUPPRESS_FULLSCREEN` / `SUPPRESS_MAXIMIZE` bitmask | `const SFullscreenRequestSuppression& requestSuppression() const; void setRequestSuppression(const SFullscreenRequestSuppression&);` struct `{bool fullscreen, maximize, fullscreenOutput;}` | Rewritten from window rules only in `CWindow::mapWindow()`; Hyprdrive's hold survives until a remap (same as 0.56). Activate/x11 suppressions moved to a separate private struct (not used here). Snippet below. |
+| `w->m_suppressedEvents` + `SUPPRESS_FULLSCREEN` / `SUPPRESS_MAXIMIZE` bitmask | `const SFullscreenRequestSuppression& requestSuppression() const; void setRequestSuppression(const SFullscreenRequestSuppression&);` struct `{bool fullscreen, maximize, fullscreenOutput;}` | Rewritten from window rules only in `CWindow::mapWindow()`; HyprMosaic's hold survives until a remap (same as 0.56). Activate/x11 suppressions moved to a separate private struct (not used here). Snippet below. |
 | `w->m_noInitialFocus = true` | `w->m_state \|= Desktop::View::WINDOW_STATE_NO_INITIAL_FOCUS;` | `m_state` is public `WindowState` mask; Hyprland's map reads it (Window.cpp:1303). |
 | `ls->m_aboveFullscreen` (bool) | `ls->m_flags & Desktop::View::LAYER_FLAG_ABOVE_FULLSCREEN` (set: `ls->m_flags \|= …`, clear: `ls->m_flags &= ~…`) | `LayerFlags m_flags` public in `desktop/view/LayerSurface.hpp`. Overview.cpp:167-252 stores/restores the bool: store `bool(ls->m_flags & LAYER_FLAG_ABOVE_FULLSCREEN)`. |
 

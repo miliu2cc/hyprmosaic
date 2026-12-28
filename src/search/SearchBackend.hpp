@@ -51,17 +51,17 @@ void shutdown();
 //
 //   omarchy           Integration::omarchy(). Null = true: the behaviour this
 //                     file had before the port, for any caller that never set it.
-//   terminalTemplate  plugin:hyprdrive:search:terminal -- the terminal an agent
+//   terminalTemplate  plugin:hyprmosaic:search:terminal -- the terminal an agent
 //                     opens in off Omarchy ("" = detect, NativeSearch.hpp).
-//   appTerminal       plugin:hyprdrive:terminal, the Terminal=true one; the
+//   appTerminal       plugin:hyprmosaic:terminal, the Terminal=true one; the
 //                     detection's second choice.
 //
 // With omarchy() true NOTHING below changes: the menu is Omarchy's, agents run
 // through omarchy-launch-tui, readiness is the agents plugins' usage files and
-// the default agent is Omarchy's file (now also mirrored to Hyprdrive's own).
+// the default agent is Omarchy's file (now also mirrored to HyprMosaic's own).
 // With it false: a "System" column with native commands plus the user's
-// ~/.config/hyprdrive/menu.jsonc, agents in a real terminal when their binary
-// is on PATH, embedded agent icons, and ~/.config/hyprdrive/default-agent.
+// ~/.config/hyprmosaic/menu.jsonc, agents in a real terminal when their binary
+// is on PATH, embedded agent icons, and ~/.config/hyprmosaic/default-agent.
 struct SHost {
     bool (*omarchy)()                 = nullptr;
     std::string (*terminalTemplate)() = nullptr;
@@ -91,13 +91,13 @@ std::vector<SSearchItem> promptAllAgents(const std::string& prompt);
 bool                     isGlyphIcon(const std::string& icon);
 std::vector<SSearchItem> agentHelpItems();
 
-// THE DEFAULT CODING AGENT. Its rows lead the AI & Tools column; Ctrl x2 over
-// an agent row sets it (overviewHandleCtrlTap).
+// The default coding agent leads the AI & Tools column. Its context menu
+// sets the default (OverviewResultMenu.cpp).
 //   On Omarchy it is OMARCHY'S -- the one `omarchy agent` launches, in
 //   ~/.config/omarchy/defaults/agent. Search reads that file, so the overview,
-//   the Omarchy menu's checkmark and `omarchy agent` can never disagree; a
-//   Ctrl x2 writes it AND mirrors the choice into Hyprdrive's own file.
-//   Off Omarchy it is Hyprdrive's own: ${XDG_CONFIG_HOME:-~/.config}/hyprdrive/
+//   the Omarchy menu's checkmark and `omarchy agent` agree. The menu also
+//   mirrors the choice into HyprMosaic's own file.
+//   Off Omarchy it is HyprMosaic's own: ${XDG_CONFIG_HOME:-~/.config}/hyprmosaic/
 //   default-agent, one line, the agent's prefix ("claude", "agy"...). Omarchy's
 //   directory is never created there.
 bool canBeDefaultAgent(const SSearchItem& item);
@@ -138,9 +138,9 @@ bool fileSearchBusy();
 //
 // The filesystem half is re-read at most every 250ms, which is also the ceiling
 // on how long a `omarchy default agent ...` run in a terminal takes to show up.
-// A Ctrl x2 in the search field writes the file from THIS process and moves the
-// generation at once (setDefaultAgent), so the selection can follow the agent. The file-search worker's own generation
-// is folded in unpolled, so an async result lands on the next frame.
+// setDefaultAgent moves the generation immediately after writing the file.
+// The file-search worker's generation is folded in unpolled, so an async
+// result lands on the next frame.
 uint64_t searchInputsGeneration();
 void setResultsCallback(std::function<void()> cb);
 

@@ -1,7 +1,5 @@
-// What a click, a hotkey, a menu row or a drop on the pill DOES: window
-// queries, the seat, focus history, activation, launching, cycling and
-// workspace moves. activateRow/hotkey/dragRelease live here because they
-// call launchApp/activateItem with default arguments.
+// Dock clicks, menu actions and drops: window queries, focus history,
+// activation, launching, cycling and workspace moves.
 #include "DockParts.hpp"
 #include "IdentityLive.hpp"
 #include <hyprland/src/state/workspace/Resolver.hpp>
@@ -236,14 +234,11 @@ void activateWindow(const PHLWINDOW& window) {
     if (!window)
         return;
 
-    // A desktop switch from here is focus moving to a window on another
-    // desktop (animation:desktop_focus), not a key -- even when a hotkey bind
-    // got us here, which DesktopSwitch's classify() still calls a key.
+    // Dock activation follows the window to its desktop (animation:desktop_focus).
     Hyprdrive::DesktopSwitch::CFocusScope focusing;
 
     if (Minimize::isMinimized(window)) {
-        Minimize::showOriginalWorkspace(window);
-        Minimize::restore(window);
+        Flight::restore(Desktop::focusState()->monitor(), window);
         return;
     }
 
@@ -348,10 +343,7 @@ void cycleOrActivate(const SItem& item, bool reversed) {
 //                  windows already never reaches it (FIRSTINSTANCE), so this
 //                  only differs for the app that is still coming up.
 void launchApp(PHLMONITOR monitor, const SItem& item, PHLWORKSPACE onWorkspace = nullptr, bool deliberate = false, const std::string& execRule = "") {
-    // Y6. Armed here rather than in activateItem so every path that actually
-    // starts something gets the blow-up -- a click on a closed app, a hotkey,
-    // and `middle-click-action=launch` alike. GNOME calls animateLaunch() from
-    // the same place, on activation rather than on the branch that chose it.
+    // Keep the launch animation common to clicks, menu actions and drops.
     if (!item.icon.empty() && item.iconBox.width >= 1 && item.iconBox.height >= 1)
         g_flight.launchZooms.emplace_back(SLaunchZoom{.icon = item.icon, .monitor = monitor ? monitor->m_id : MONITOR_INVALID, .from = item.iconBox, .startedAt = Time::steadyNow()});
 
@@ -494,8 +486,8 @@ void moveToThisWorkspace(PHLMONITOR monitor, const PHLWINDOW& WINDOW) {
     if (!TARGET || Hyprdrive::Compat::isSpecial(TARGET) || WINDOW->m_workspace == TARGET)
         return;
     // Off the minimize stash first, for moveToEmptyWorkspace's reason.
-    if (Minimize::isMinimized(WINDOW))
-        Minimize::restore(WINDOW);
+    if (Minimize::isMinimized(WINDOW) && !Minimize::restore(WINDOW))
+        return;
     if (const auto OVERVIEW = scrollOverviewForMonitor(monitor); OVERVIEW)
         OVERVIEW->close();
     (void)::Config::Actions::moveToWorkspace(TARGET, true, WINDOW);
@@ -512,8 +504,8 @@ void moveToEmptyWorkspace(PHLMONITOR monitor, const PHLWINDOW& WINDOW) {
     // reason: otherwise Minimize goes on owning it, and a later restore pulls it
     // back off the desktop it was just given. Restoring also puts it back on its
     // own desktop, which is then where "nearest" is measured from.
-    if (Minimize::isMinimized(WINDOW))
-        Minimize::restore(WINDOW);
+    if (Minimize::isMinimized(WINDOW) && !Minimize::restore(WINDOW))
+        return;
 
     // Measured from the window's desktop, on the monitor that desktop is on. A
     // window with no ordinary desktop (one parked on a scratchpad, or on a named
@@ -963,10 +955,6 @@ void activateRow(PHLMONITOR monitor, const SItem& item, const SRow& row) {
             const auto WINDOW = row.window.lock();
             if (!WINDOW)
                 return;
-            // Off the minimize stash first, for the reason moveToEmptyWorkspace
-            // gives: otherwise a later restore pulls it back out.
-            if (Minimize::isMinimized(WINDOW))
-                Minimize::restore(WINDOW);
             if (const auto SCRATCH = Scratchpad::ensureDefault(monitor))
                 Scratchpad::moveWindowTo(WINDOW, SCRATCH);
             return;
@@ -1011,44 +999,6 @@ void activateRow(PHLMONITOR monitor, const SItem& item, const SRow& row) {
         }
     }
 }
-}
-
-void hotkey(int number, bool shift, bool ctrl) {
-    if (!Config::getValue<bool>(KEY_HOT_KEYS))
-        return;
-
-    // `_showOverlay()` runs beside `_activateApp`, not after a successful one,
-    // and `_activateApp` no-ops past the end of the dash. An empty slot
-    // therefore still draws the numbers -- which is how you see it is empty.
-    showOverlay();
-
-    const auto MONITOR = Desktop::focusState()->monitor();
-    if (!MONITOR)
-        return;
-
-    // The RESTING arrangement, not layout(): that is the slid one, and a dock
-    // that is fully away has no layout at all (no pill, no hit area -- see
-    // layout()). Autohide is the default, so every first press of a hotkey on
-    // a hidden dock found zero slots and did nothing; only a second press,
-    // after the first had revealed the dock, reached the app. A slot is an app
-    // whether or not the pill is on screen.
-    const auto LAYOUT = arranged(MONITOR->m_id, baseLayout(MONITOR));
-    const int  INDEX  = number - 1;
-    if (INDEX < 0 || INDEX >= sc<int>(LAYOUT.items.size()))
-        return;
-
-    const auto& ITEM = LAYOUT.items[INDEX];
-
-    // The three modifiers are three branches of ONE `AppIcon.activate(button=1)`
-    // reading the KEY event's state, not three behaviours of their own -- which
-    // is why the reference binds all thirty accelerators to one callback.
-    // CONTROL short-circuits to GNOME's own activate (a new window of a running
-    // app, a launch of a stopped one); SHIFT picks `shift-click-action`; neither
-    // reaches `clickAction`.
-    if (ctrl)
-        launchApp(MONITOR, ITEM);
-    else
-        activateItem(MONITOR, ITEM, shift);
 }
 
 // V3. The release, resolved. Everything below the ladder is the SAME code X32

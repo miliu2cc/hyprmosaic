@@ -36,12 +36,12 @@ gate_begin stg
 source "$GATES_DIR/search.lib"
 SN=
 SU rm -rf "$GOUT/state" 2>/dev/null; rm -rf "$GOUT/state" 2>/dev/null # a kept log dir of an earlier run holds its state
-STORE=$GOUT/state/hyprdrive/search
-mkdir -p "$GOUT/state/hyprdrive"; chmod -R 777 "$GOUT/state"
-printf 'hyprdrive-search 1\npin\t1796000000\tzz\tapp:gsalpha\tGsalpha Fixture\nhide\t1796000000\tfile:/nonexistent-gate\tgone\nlearn\t1796000000\t1\tqq\tapp:gslaunch\nfrobnicate\t9\tkeep me\n' > "$STORE"
+STORE=$GOUT/state/hyprmosaic/search
+mkdir -p "$GOUT/state/hyprmosaic"; chmod -R 777 "$GOUT/state"
+printf 'hyprmosaic-search 1\npin\t1796000000\tzz\tapp:gsalpha\tGsalpha Fixture\nhide\t1796000000\tfile:/nonexistent-gate\tgone\nlearn\t1796000000\t1\tqq\tapp:gslaunch\nfrobnicate\t9\tkeep me\n' > "$STORE"
 chmod 666 "$STORE"
 search_start
-[ "$CONTROL" = 1 ] && cfg '{plugin={hyprdrive={search={tags=false}}}}'
+[ "$CONTROL" = 1 ] && cfg '{plugin={hyprmosaic={search={tags=false}}}}'
 
 menu() { dbg dockmenu | sed 's/^.*debug: //'; }
 menu_up() { menu | grep -q '^ menu overlay '; }
@@ -124,20 +124,20 @@ check "6: Escape in the field: nothing added, the menu gone, the overview up" "$
 # 7
 $R tap Escape >/dev/null; $R tap Escape >/dev/null; sleep 0.6
 hq plugin unload "$LOADED" >/dev/null 2>&1; sleep 1; hq plugin load "$LOADED" >/dev/null 2>&1; sleep 2
-[ "$CONTROL" = 1 ] && cfg '{plugin={hyprdrive={search={tags=false}}}}'
+[ "$CONTROL" = 1 ] && cfg '{plugin={hyprmosaic={search={tags=false}}}}'
 $R overview >/dev/null; until_s 4 '[ "$(sk overviews)" = 1 ]'
 query pl
 check "7: after an unload and load: \"pl\" still finds it by Play" "$(rowline 'Gslaunch Fixture' | grep -q ' tag="Play"$' && echo 1)" "$(echo "$SN" | grep '^  row' | head -4)"
 
 # 8
-cfg '{plugin={hyprdrive={search={tags=false}}}}'; sleep 0.3
+cfg '{plugin={hyprmosaic={search={tags=false}}}}'; sleep 0.3
 query p; query pl
 check "8: search:tags off: \"pl\" finds no tag" "$(echo "$SN" | grep -q ' tag=' || echo 1)" "$(echo "$SN" | grep '^  row' | head -4)"
 query gslaunch; rclick_row "Gslaunch Fixture"
 check "8: ... no Add Tag in the menu" "$(menu_up && [ -z "$(row_of 'Add Tag…')" ] && echo 1)" "$(menu | grep '^ row')"
 $R tap Escape >/dev/null; sleep 0.3
 check "8: ... the tags still stored" "$(store_has '^tag\t[0-9]+\tapp:gslaunch\tPlay$' && echo 1)" "$(SU grep '^tag' "$STORE" | tr '\t\n' ' |')"
-[ "$CONTROL" = 1 ] || cfg '{plugin={hyprdrive={search={tags=true}}}}'; sleep 0.3
+[ "$CONTROL" = 1 ] || cfg '{plugin={hyprmosaic={search={tags=true}}}}'; sleep 0.3
 query p; query pl
 check "8: back on: found again" "$(rowline 'Gslaunch Fixture' | grep -q ' tag="Play"$' && echo 1)" "$(echo "$SN" | grep '^  row' | head -4)"
 

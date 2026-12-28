@@ -61,7 +61,7 @@ int main() {
     // A configured terminal that is not installed falls through.
     t = chooseTerminal("wezterm", "", "ghostty", R);
     CHECK(t.line == "ghostty -e" && t.source == "$TERMINAL");
-    // plugin:hyprdrive:terminal before $TERMINAL; a user-given -e is not doubled.
+    // plugin:hyprmosaic:terminal before $TERMINAL; a user-given -e is not doubled.
     t = chooseTerminal("", "ghostty -e", "foot", R);
     CHECK(t.line == "ghostty -e" && t.source == "terminal");
     // kitty takes the program as plain positionals.

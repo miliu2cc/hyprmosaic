@@ -116,9 +116,9 @@ namespace Hyprdrive::TripFrame {
         } g_open;
 
         void trace(const std::string& s) {
-            if (!DebugPaths::flagOn("hyprdrive-mosaic.on"))
+            if (!DebugPaths::flagOn("hyprmosaic-mosaic.on"))
                 return;
-            if (FILE* const F = DebugPaths::openLog("hyprdrive-mosaic.log")) {
+            if (FILE* const F = DebugPaths::openLog("hyprmosaic-mosaic.log")) {
                 std::fprintf(F, "%lld tripframe %s\n",
                              (long long)std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count(), s.c_str());
                 std::fclose(F);
@@ -530,7 +530,7 @@ namespace Hyprdrive::TripFrame {
                 nullptr);
             if (layers.empty())
                 return false;
-            auto fb = g_pHyprRenderer->createFB("hyprdrive trip frame");
+            auto fb = g_pHyprRenderer->createFB("hyprmosaic trip frame");
             if (!fb)
                 return false;
             fb->alloc(MON->m_pixelSize.x, MON->m_pixelSize.y, DRM_FORMAT_ABGR8888);
@@ -693,6 +693,10 @@ namespace Hyprdrive::TripFrame {
 
     bool holding(const PHLWINDOW& w) {
         return w && find(w);
+    }
+
+    void cancel(const PHLWINDOW& w) {
+        std::erase_if(g_held, [&](const SHeld& h) { return h.win.lock() == w; });
     }
 
     void hold(const PHLWINDOW& w) {

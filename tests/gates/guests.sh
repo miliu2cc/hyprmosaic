@@ -19,7 +19,7 @@
 #      desktop makes room at 23 through the guests and comes back. A strip
 #      reorder (Super+Shift+Right in the overview) swaps 21 and 22. Every
 #      following reload renumbers nothing; every record still describes the
-#      desktop it was written for (Hyprdrive had Omarchy drop the records of
+#      desktop it was written for (HyprMosaic had Omarchy drop the records of
 #      the desktops it renumbered).
 #   F. the panel on and off three times, windows on both: the panel's desktop
 #      merges into block 2 when it goes (after an empty desktop the external
@@ -29,12 +29,12 @@
 #      home the guests it still has records for, contiguous from 1. After
 #      every step: every record a panel desktop's, the next reload quiet; the
 #      strip after the first trip back: the populated cells and the spare.
-# Control: --so a4d6892 (/home/dragos/Projects/hyprdrive-native/hyprdrive.so,
+# Control: --so a4d6892 (/home/dragos/Projects/hyprmosaic-native/hyprmosaic.so,
 # guests pinned): D2 (the hole stays), D3 (the trip settles in place), D4
 # (the reorder refused) and F (the guest past the hole kept there) fail.
 source "$(dirname "$0")/lib.sh"
 gate_begin gst
-control_build "a4d6892, e.g. /home/dragos/Projects/hyprdrive-native/hyprdrive.so"
+control_build "a4d6892, e.g. /home/dragos/Projects/hyprmosaic-native/hyprmosaic.so"
 source "$(dirname "$0")/blocks.lib"
 
 # ---------------------------------------------------------------- D (the owner's state)
@@ -87,7 +87,7 @@ rig_stop
 # desktop. Panel off: Omarchy merges that desktop into block 2 with
 # append_slot -- after the highest id in the block, so past an empty desktop
 # the external shows (odd rounds) -- and writes a record "origin = the
-# panel"; within ~1 s Hyprdrive's compaction leaves the external's populated
+# panel"; within ~1 s HyprMosaic's compaction leaves the external's populated
 # desktops contiguous from 21 (the guest included: the old build pinned it
 # and left the hole). Panel on again: Omarchy's restore() takes the guests it
 # still has records for home; the panel's row is contiguous from 1 too.

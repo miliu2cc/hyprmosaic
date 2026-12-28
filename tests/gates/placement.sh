@@ -4,7 +4,7 @@
 # being floating unless the user has intentionally toggled floating, and this
 # rule should apply to any wine and proton windows too", and the rulings:
 # option off by default, on Mosaic always; float RULES honoured; splash screens
-# and palettes not tiled; the hyprdrive-float tag and the user's toggle are
+# and palettes not tiled; the hyprmosaic-float tag and the user's toggle are
 # intent (src/layout/WindowPlacement.cpp, PlacementModel.hpp).
 # Asserts (tests/rig/xstate/x_place.c clients through XWayland):
 #   Mosaic desktop:
@@ -23,7 +23,7 @@
 # 2026-11-11 on a4d6892: control FAILS as it must.
 source "$(dirname "$0")/lib.sh"
 gate_begin plc
-control_build "a4d6892, e.g. /home/dragos/Projects/hyprdrive-native/hyprdrive.so"
+control_build "a4d6892, e.g. /home/dragos/Projects/hyprmosaic-native/hyprmosaic.so"
 cc -O2 -o "$GOUT/x_place" "$ROOT/tests/rig/xstate/x_place.c" $(pkg-config --cflags --libs xcb) || skip "cannot build x_place (xcb headers?)"
 chmod 755 "$GOUT" "$GOUT/x_place"
 xdisplay() { hlog 4000 | grep -o 'DISPLAY: :[0-9]*' | tail -1 | grep -o ':[0-9]*$'; }
@@ -65,7 +65,7 @@ check "the user's float survives a remap" "$(is "$F1/$(fl xremap)" true/true)" "
 go 2; cfg '{general={layout="dwindle"}}'; sleep 0.3
 xp dialog ddlg; sleep 0.6
 check "dwindle, option off: an X11 dialog floats" "$(is "$(fl ddlg)" true)" "floating=$(fl ddlg)"
-cfg '{plugin={hyprdrive={general={open_tiled=true}}}}'; sleep 0.3
+cfg '{plugin={hyprmosaic={general={open_tiled=true}}}}'; sleep 0.3
 xp dialog ddlg2; sleep 0.6
 check "dwindle, option on: an X11 dialog is tiled" "$(is "$(fl ddlg2)" false)" "floating=$(fl ddlg2)"
 check "the trace names the decisions" "$(ge "$(trace | grep -c 'placement .*overridden')" 2)" "$(trace | grep placement | tail -3 | cut -d' ' -f3- | tr '\n' ';')"

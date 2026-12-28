@@ -1,4 +1,4 @@
-// The search half of the overview's arrow, Tab and Return keys (SearchKeys.hpp).
+// The search half of the overview's arrow and Return keys (SearchKeys.hpp).
 // Cut out of COverview::moveSelection, onKeyboardKey and tabAcrossMonitors with
 // their branch order kept verbatim.
 #include "OverviewParts.hpp"
@@ -166,22 +166,6 @@ bool Search::downIntoResults(CSession& S, MONITORID monitor) {
                 return true;
             }
         }
-    }
-    return false;
-}
-
-bool Search::tabIntoResults(CSession& S, bool rowsFirst) {
-    if (!rowsFirst && !overviewSearchPaneUp(S))
-        return false;
-    const auto RESULTS = overviewSearchRows(S);
-    if ((!rowsFirst || overviewSearchPaneUp(S)) && !RESULTS.empty()) {
-        S.nav.zone              = EOverviewNavZone::Result;
-        S.nav.explicitSelection = true;
-        S.nav.intent            = ESearchIntent::Browsing;
-        S.nav.keyboardTile      = false;
-        if (S.nav.selection < 0 || S.nav.selection >= sc<int>(RESULTS.size()))
-            S.nav.selection = 0;
-        return true;
     }
     return false;
 }

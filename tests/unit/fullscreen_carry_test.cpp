@@ -32,6 +32,20 @@ static void worthKeeping() {
     static_assert(!validMode(3) && !validMode(-1) && validMode(NONE) && validMode(FULLSCREEN));
 }
 
+static void desktopModes() {
+    constexpr SMode MAX{MAXIMIZED, MAXIMIZED};
+    constexpr SMode FULL{FULLSCREEN, FULLSCREEN};
+    constexpr SMode UNSYNCED{MAXIMIZED, FULLSCREEN};
+    static_assert(dedicated(MAX) && dedicated(FULL) && dedicated(UNSYNCED));
+    static_assert(!dedicated({}) && !dedicated({NONE, FULLSCREEN}));
+    // Hyprland may drop the mode while moving a window between workspaces.
+    // A transition in place wins over an earlier snapshot of the other mode.
+    static_assert(hostMode(MAX, {}) == MAX);
+    static_assert(hostMode(UNSYNCED, {}) == UNSYNCED);
+    static_assert(hostMode(MAX, FULL) == FULL);
+    static_assert(hostMode(FULL, MAX) == MAX);
+}
+
 static void matching() {
     const std::vector<SCarried> CARRIED = {
         {.win = 0x1000, .ws = 1, .mode = {.internal = FULLSCREEN, .client = FULLSCREEN}},
@@ -148,6 +162,7 @@ static void gapHandover() {
 
 int main() {
     worthKeeping();
+    desktopModes();
     matching();
     seeding();
     reloadRoundTrip();

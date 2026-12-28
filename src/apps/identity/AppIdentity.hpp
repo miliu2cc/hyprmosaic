@@ -25,6 +25,8 @@
 #include <string_view>
 
 namespace Hyprdrive::AppIdentity {
+    inline constexpr std::string_view WINE_KEY_PREFIX = "hyprmosaic-wine-";
+
     enum class Family : uint8_t { Native, Steam, SteamShortcut, Proton /* umu, non-Steam Proton */, Lutris, Wine, Unknown };
     std::string_view familyName(Family f);
 
@@ -79,7 +81,7 @@ namespace Hyprdrive::AppIdentity {
     // dock-apps, IconOverrides) as the key resolve() gives the same app: a
     // Steam shortcut's desktop id ("Overwatch") -> steam-app-<id>, read from
     // its Exec's rungameid/; everything else (desktop ids, net.lutris.*,
-    // hyprdrive-wine-*, steam-*) unchanged.
+    // hyprmosaic-wine-*, steam-*) unchanged.
     std::string canonicalKey(std::string_view storedId, const InventoryView& inv);
 
     // The dock's grouping key for a resolved window: the class, unchanged

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hyprdrive dock icons: the settings panel's Icons section.
+"""HyprMosaic dock icons: the settings panel's Icons section.
 
     hdicons list                 the dock's apps, its folders and the Trash's four states, with any override
     hdicons search QUERY         replacement icons: icon themes, your folders, selfh.st
@@ -12,13 +12,13 @@
 
 Every command prints one JSON object.
 
-The overrides live in ~/.local/state/hyprdrive/icons (`id TAB icon` per line),
+The overrides live in ~/.local/state/hyprmosaic/icons (`id TAB icon` per line),
 which the dock re-reads within half a second (IconOverrides.hpp). The apps come
-from ~/.local/state/hyprdrive/dock-apps, which the dock writes, so the ids are
+from ~/.local/state/hyprmosaic/dock-apps, which the dock writes, so the ids are
 exactly the ones it keys on.
 
 Every picture an override points at is COPIED into
-~/.local/share/hyprdrive/icons under a name made from its content: the dock
+~/.local/share/hyprmosaic/icons under a name made from its content: the dock
 caches textures by name, so a new picture must be a new path, and a folder the
 user later tidies must not take the dock's icon with it.
 
@@ -42,9 +42,9 @@ import time
 import urllib.error
 import urllib.request
 
-STATE = pathlib.Path(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state"))) / "hyprdrive"
-DATA = pathlib.Path(os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share"))) / "hyprdrive"
-CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache"))) / "hyprdrive"
+STATE = pathlib.Path(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state"))) / "hyprmosaic"
+DATA = pathlib.Path(os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share"))) / "hyprmosaic"
+CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache"))) / "hyprmosaic"
 OVERRIDES = STATE / "icons"
 DOCK_APPS = STATE / "dock-apps"
 DOCK_FOLDERS = STATE / "dock-folders"
@@ -112,7 +112,7 @@ def read_overrides():
 
 
 def write_overrides(m):
-    body = "# Hyprdrive dock icons (settings panel -> Icons): desktop id TAB icon\n"
+    body = "# HyprMosaic dock icons (settings panel -> Icons): desktop id TAB icon\n"
     body += "".join("%s\t%s\n" % (k, m[k]) for k in sorted(m))
     replace_file(OVERRIDES, body)
     prune_store(m)
@@ -305,7 +305,7 @@ _OPENER = urllib.request.build_opener(_SameHostRedirects)
 def fetch(url, limit=MAX_BYTES, timeout=20):
     if not url.startswith(SELFHST_BASE):
         raise ValueError("not a selfh.st URL")
-    req = urllib.request.Request(url, headers={"User-Agent": "hyprdrive-icons"})
+    req = urllib.request.Request(url, headers={"User-Agent": "hyprmosaic-icons"})
     with _OPENER.open(req, timeout=timeout) as r:
         data = r.read(limit + 1)
     if len(data) > limit:

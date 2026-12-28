@@ -153,7 +153,8 @@ namespace Hyprdrive::AppIdentity {
             // A dock group key is its identity's key.
             if (stored.starts_with("hd:"))
                 stored.remove_prefix(3);
-            for (const std::string_view P : {"steam-app-", "steam-shortcut-", "net.lutris.", "hyprdrive-wine-"})
+            constexpr std::string_view PREFIXES[] = {"steam-app-", "steam-shortcut-", "net.lutris.", WINE_KEY_PREFIX};
+            for (const auto P : PREFIXES)
                 if (stored.starts_with(P))
                     return std::string{stored};
             for (const auto& E : inv.entries)

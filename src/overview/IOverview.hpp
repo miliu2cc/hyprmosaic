@@ -42,7 +42,7 @@ class IOverviewFramePolicy {
     virtual bool shouldAllowRealtimePreviewSchedule()                                              = 0;
     virtual bool shouldSuppressRenderDamage() const                                                = 0;
     // One line naming everything on this monitor that is still asking for
-    // frames, for `hyprdrive:debug frames`. Part of the frame policy rather
+    // frames, for `hyprmosaic:debug frames`. Part of the frame policy rather
     // than a debug side-channel on purpose: whatever decides to keep painting
     // is what has to be able to say why (2026-09-15).
     virtual std::string frameDebugLine() const                                                     = 0;
@@ -68,7 +68,7 @@ class IOverviewGeometry {
     // Where the last tile pass DREW the window (monitor-local render px), or an
     // empty box. tileBox answers the question again; this is what is on screen
     // -- the two differ exactly when a frame drew a tile somewhere its own
-    // layout would not put it (`hyprdrive:debug drawn`).
+    // layout would not put it (`hyprmosaic:debug drawn`).
     virtual CBox drawnTileBox(const PHLWINDOW& window) const = 0;
     // Z8. A GLOBAL LOGICAL box transformed into the overview's rendering of a
     // given desktop's card. The restore flight aims a MINIMIZED window here:
@@ -181,7 +181,7 @@ SP<IOverview>                     scrollOverviewForMonitor(PHLMONITOR monitor);
 SP<IOverview>                     openScrollOverviewForMonitor(PHLMONITOR monitor);
 SP<IOverview>                     scrollOverviewAt(const Vector2D& point);
 SP<IOverview>                     activeScrollOverview();
-// The overview Tab handed the KEYBOARD to (multi-monitor Tab cycle, 2026-09-27).
+// The explicit overview("tab") dispatcher can hand keyboard focus to another monitor.
 // Wins over "the overview under the pointer" until the pointer moves; null
 // clears it.
 void                              setKeyboardOverview(const SP<IOverview>& overview);
@@ -240,15 +240,15 @@ void overviewCenterCursorOnHandoff();
 // Desktops were renumbered in place (DesktopOrder.hpp): every open overview
 // rebuilds its cards and strip.
 void overviewDesktopsRenumbered();
-// `hyprdrive:debug stripclean`: the strip's Clean Up button on `monitor`'s
+// `hyprmosaic:debug stripclean`: the strip's Clean Up button on `monitor`'s
 // overview (nullptr: every one) -- wanted, alpha, box, removable, bump.
 std::string overviewStripCleanupReport(PHLMONITOR monitor);
-// `hyprdrive:debug search`: the search session (query, zone, selection, the
+// `hyprmosaic:debug search`: the search session (query, zone, selection, the
 // ranked rows) and, per open overview, the layout its last frame published.
 // Read-only, for the search gates (tests/gates/search*.sh).
 std::string overviewSearchReport();
 // Super went down or up: the strip's "move this desktop" lift follows it.
-void overviewSuperChanged();
+void overviewSuperChanged(bool held);
 // Super+Shift+Left/Right in an open overview: the desktop shown moves a place.
 // True when an overview is open on the focused monitor (the key is its).
 bool overviewMoveShownDesktop(int dir);

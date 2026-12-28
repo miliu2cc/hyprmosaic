@@ -34,7 +34,7 @@ gate_begin stk
 rig_start
 # spawn_at_cursor off: every fresh desktop is the same arrangement, wherever the
 # last drag left the pointer
-cfg '{general={layout="mosaic"}, plugin={hyprdrive={mosaic={spawn_at_cursor=false}}}}'
+cfg '{general={layout="mosaic"}, plugin={hyprmosaic={mosaic={spawn_at_cursor=false}}}}'
 ev 'hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })'
 # The light rides the compositor's `border` animation: Omarchy's and fedora's 5.39
 # (539 ms), so the frames between can be caught.
@@ -43,7 +43,7 @@ go 1
 ON=true; [ "$CONTROL" = 1 ] && ON=false
 # The warm-up off (mosaic:stack_warmup): this gate holds the old contract, nothing
 # shown before the hold completes (1, 2); mosaic_stack_warm has the warm-up.
-stacks() { cfg "{plugin={hyprdrive={mosaic={stack_columns=$1, stack_warmup=false}}}}"; sleep 0.4; }
+stacks() { cfg "{plugin={hyprmosaic={mosaic={stack_columns=$1, stack_warmup=false}}}}"; sleep 0.4; }
 box() { win "st$1" '"\(.at[0]) \(.at[1]) \(.size[0]) \(.size[1])"' | tr -d '"'; }
 lay() { J clients | jq -r '[.[] | select(.workspace.id == 1) | "\(.class|ltrimstr("st"))=\(.at[0]),\(.at[1]),\(.size[0])x\(.size[1])"] | sort | join(" ")'; }
 st() { dbg mosaicstack | sed -n 's/.*\(stack: .*\)/\1/p' | head -1; }
@@ -159,7 +159,7 @@ check "6: ... ending on the middle of a: the plain drop" "$(is "$(lay)" "$R_AWAY
 # ---- 7. the infinite canvas (all directions): a stack there too
 for a in $(J clients | jq -r '.[] | .address'); do close_win "$a"; done
 wait_for 5 '[ "$(nclients)" = 0 ]'; sleep 0.4
-cfg '{plugin={hyprdrive={mosaic={infinite_canvas=true}}}}'
+cfg '{plugin={hyprmosaic={mosaic={infinite_canvas=true}}}}'
 for i in 1 2 3 4 5 6; do kexec stv$i 800 400; done; settle 4 geom
 vbox() { win "stv$1" '"\(.at[0]) \(.at[1]) \(.size[0]) \(.size[1])"' | tr -d '"'; }
 # the target: the first window wholly on the screen; the dragged one: another
@@ -173,5 +173,5 @@ if [ -z "$T" ] || [ -z "$D" ]; then check "7: (set-up) two canvas windows on the
     check "7: on the canvas: stv$D stacks under stv$T, one column" "$([ "$dx" -lt $((tx + tw)) ] && [ "$tx" -lt $((dx + dw)) ] && [ $((ty + th + 14)) = "$dy" ] && echo 1)" "stv$T $tx,$ty ${tw}x$th stv$D $dx,$dy"
 fi
 
-check "no BUG line in the log" "$(hlog 4000 | grep -c 'hyprdrive\] BUG' | grep -qx 0 && echo 1)" "$(hlog 4000 | grep -m1 'hyprdrive\] BUG')"
+check "no BUG line in the log" "$(hlog 4000 | grep -c 'hyprmosaic\] BUG' | grep -qx 0 && echo 1)" "$(hlog 4000 | grep -m1 'hyprmosaic\] BUG')"
 gate_end

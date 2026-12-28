@@ -35,9 +35,9 @@
 namespace Hyprdrive::SpringLoad {
 
     namespace {
-        constexpr const char* KEY_DOCK  = "plugin:hyprdrive:drag:spring_dock";
-        constexpr const char* KEY_EDGES = "plugin:hyprdrive:drag:spring_edges";
-        constexpr const char* KEY_DELAY = "plugin:hyprdrive:drag:spring_delay_ms";
+        constexpr const char* KEY_DOCK  = "plugin:hyprmosaic:drag:spring_dock";
+        constexpr const char* KEY_EDGES = "plugin:hyprmosaic:drag:spring_edges";
+        constexpr const char* KEY_DELAY = "plugin:hyprmosaic:drag:spring_delay_ms";
         constexpr int         TICK_MS   = 40;
         constexpr int         FAST_MS   = 16;  // a hold, a slide, a window held over a switch
         constexpr double      EDGE_PX   = 2.0; // logical: the cursor is clamped to the output

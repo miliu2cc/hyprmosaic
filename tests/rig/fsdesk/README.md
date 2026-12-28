@@ -14,10 +14,10 @@ cd ~/Projects/hd-fix-desks
 source ~/sdk/hyprland-0.56.2/env.sh && nice make -s -j8
 export HL_NAME=fsd
 R=tests/rig/headless/hl.sh
-$R start --so "$PWD/hyprdrive.so"          # mode next is the default
+$R start --so "$PWD/hyprmosaic.so"          # mode next is the default
 RT=/tmp/hl-fsd/rt
-sudo -n -u hyprtest touch $RT/hyprdrive-mosaic.on   # turns the fsdesk trace on
-TRACE=$RT/hyprdrive-mosaic.log; REFUSED=$RT/hyprdrive-desktops.log
+sudo -n -u hyprtest touch $RT/hyprmosaic-mosaic.on   # turns the fsdesk trace on
+TRACE=$RT/hyprmosaic-mosaic.log; REFUSED=$RT/hyprmosaic-desktops.log
 ```
 
 Helpers used below:
@@ -101,7 +101,7 @@ Pass:
 
 ```sh
 go 1; A=$(addr 1 1); fs $A set; sleep 1; ids        # app alone on 2, others 3,4
-SO=/tmp/hl-fsd/staged/hyprdrive.so
+SO=/tmp/hl-fsd/staged/hyprmosaic.so
 $R h plugin unload "$SO"; sleep 0.8; $R h plugin load "$SO"; sleep 1.5
 tail -2 $TRACE        # "reloaded: 1 trips, 0 debts, 0 settled handed over"
 fs $A unset; sleep 2; pop
@@ -197,7 +197,7 @@ Variants:
 
 ## 7. A reload on Mosaic keeps every window's fullscreen
 
-The bug: `hyprdrive reload` took every fullscreen window on a Mosaic desktop out
+The bug: `hyprmosaic reload` took every fullscreen window on a Mosaic desktop out
 of fullscreen (a running game dropped to windowed), and the fsdesk handover then
 sent the windows home and paid their desktops back. The desktops shifted on every
 reload. With dwindle, fullscreen survived. Hyprland keeps a tiled window's modes
@@ -227,7 +227,7 @@ Build `wine_state` and find the X display as in `tests/rig/xstate/README.md`
 
 ```sh
 $R eval 'hl.config({ general = { layout = "mosaic" } })' >/dev/null
-SO=/tmp/hl-fsd/staged/hyprdrive.so
+SO=/tmp/hl-fsd/staged/hyprmosaic.so
 # Starting layout (above) plus: one kitty on 5, two on 6, wine_state on 7
 go 5; $R win kitty; go 6; $R win kitty; $R win kitty
 go 7; $R win env DISPLAY=:N /tmp/hl-xstate/wine_state fs 60; sleep 2

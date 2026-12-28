@@ -87,6 +87,8 @@ void COverview::onMouseMove(Vector2D, Event::SCallbackInfo& info) {
         }
 
         const auto beginScrollingPanAtPoint = [&](const Vector2D& point) {
+            if (Hyprdrive::Config::getSpatialOverview() && overviewSearchPaneUp(S))
+                return false;
             auto WORKSPACE = workspaceAtOverviewPoint(point);
             if (!WORKSPACE) {
                 const auto WINDOW = windowAtOverviewPoint(point);
@@ -234,6 +236,17 @@ void COverview::onMouseButton(IPointer::SButtonEvent event, Event::SCallbackInfo
                 g_pointerGrabOverview = nullptr;
         });
 
+        if (RELEASESPOINTERGRAB && std::exchange(swallowDragRelease, false)) {
+            info.cancelled = true;
+            return;
+        }
+        if (!RELEASESPOINTERGRAB && !drag.activeWindow && !Hyprdrive::Dock::overlayMenuOpen() && dismissSpatialSearch(getOverviewMousePosLocal(pMonitor.lock()))) {
+            g_pointerGrabOverview = this;
+            swallowDragRelease = true;
+            info.cancelled = true;
+            return;
+        }
+
         if (layerPointerGrab || (!drag.pendingPrimary && !resize.pointerDown && !pan.pointerDown && !drag.activeWindow && !resize.activeWindow && isPointerOnTopLayer(pMonitor.lock()))) {
             submapMouseClickPending = false;
             submapMouseClickButton  = 0;
@@ -301,7 +314,7 @@ void COverview::onMouseButton(IPointer::SButtonEvent event, Event::SCallbackInfo
             const float CLICK_MAX_DRAG_DISTANCE = Hyprdrive::Config::getDragThreshold() * 3.F * (pMonitor ? pMonitor->m_scale : 1.F);
 
             if (drag.activeWindow) {
-                if (drag.startMouseLocal.distanceSq(lastMousePosLocal) < CLICK_MAX_DRAG_DISTANCE * CLICK_MAX_DRAG_DISTANCE) {
+                if (!Hyprdrive::Config::getSpatialOverview() && drag.startMouseLocal.distanceSq(lastMousePosLocal) < CLICK_MAX_DRAG_DISTANCE * CLICK_MAX_DRAG_DISTANCE) {
                     clearDragPending();
 
                     if (allowClick)
@@ -691,6 +704,12 @@ void COverview::onCursorSelect(ITouch::SDownEvent, Event::SCallbackInfo& info) {
 
         info.cancelled = true;
 
+        if (Hyprdrive::Config::getSpatialOverview() && overviewSearchPaneUp(m_search)) {
+            lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
+            if (!dismissSpatialSearch(lastMousePosLocal))
+                performPrimaryClickAction();
+            return;
+        }
         selectWindowAtOverviewCursor();
 
         close();
@@ -719,6 +738,17 @@ void COverview::onMouseAxis(IPointer::SAxisEvent e, Event::SCallbackInfo& info) 
         if (e.axis == WL_POINTER_AXIS_VERTICAL_SCROLL && e.delta != 0.0 &&
             Hyprdrive::Dock::menuScroll(pMonitor.lock(), getOverviewMousePosLocal(pMonitor.lock()), e.delta < 0.0))
             return;
+
+        if (Hyprdrive::Config::getSpatialOverview() && spatialZoom->goal() > 0.F) {
+            spatialScroll += e.delta * (e.source == WL_POINTER_AXIS_SOURCE_WHEEL ? 8. : 1.);
+            damage();
+            return;
+        }
+        if (Hyprdrive::Config::getSpatialOverview() && overviewSearchPaneUp(m_search)) {
+            if (e.delta != 0 && scrollStepAllowed(e.timeMs))
+                moveSelection(e.delta < 0 ? "up" : "down");
+            return;
+        }
 
         const auto ACTION = e.axis == WL_POINTER_AXIS_HORIZONTAL_SCROLL ? Hyprdrive::Config::getHorizontalScrollAction(layout) :
                                                                           Hyprdrive::Config::getVerticalScrollAction(layout);
@@ -772,6 +802,9 @@ void COverview::onWindowClose(PHLWINDOW window) {
         if (closing)
             return;
 
+        if (window && drag.activeWindow.lock() == window)
+            cancelSpatialDrag();
+
         // Remember the tile BEFORE the grid reflows it away. The snapshot itself
         // cannot happen here -- there is no render context outside the pass --
         // so this only records where the tile was and when it started; the next
@@ -782,7 +815,8 @@ void COverview::onWindowClose(PHLWINDOW window) {
         if (window) {
             const auto IT      = lastTileBoxes.find(window.get());
             const bool ALREADY = std::ranges::any_of(closingTiles, [&](const auto& t) { return t.window.lock() == window; });
-            if (IT != lastTileBoxes.end() && !ALREADY && IT->second.box.width > 1.F && IT->second.box.height > 1.F) {
+            // The close animation borrows Hyprland's raw unmap snapshot.
+            if (IT != lastTileBoxes.end() && !ALREADY && !OverviewWindow::previewProtected(window) && IT->second.box.width > 1.F && IT->second.box.height > 1.F) {
                 const CBox REAL = window->m_realPosition && window->m_realSize ? CBox{window->m_realPosition->value(), window->m_realSize->value()} : CBox{};
                 closingTiles.push_back(
                     {.window = window, .fb = {}, .box = IT->second.box, .start = Time::steadyNow(), .captured = false, .realBox = REAL, .cardIdx = IT->second.cardIdx});
@@ -896,6 +930,29 @@ static bool isOverviewCloseChord(xkb_keysym_t keysym, Input::ModifierMask mods) 
     return !anyClose && !superWTaken && SUPERW;
 }
 
+bool COverview::jumpToSearchWindow(const IKeyboard::SKeyEvent& event) {
+    if (closing || m_search.query.text.empty() || !Hyprdrive::Config::getSearchQuickJump() || isTopLayerFocused(pMonitor.lock()))
+        return false;
+
+    const auto SYM = xkb_keysym_to_upper(getOverviewKeysym(event));
+    if (SYM < XKB_KEY_A || SYM > XKB_KEY_Z)
+        return false;
+    if (g_pointerGrabOverview || drag.activeWindow || resize.activeWindow || deskDrag.live || Hyprdrive::Dock::menuOpen() ||
+        Hyprdrive::Stacks::keyboardActive() || !Hyprdrive::Ime::preedit(Hyprdrive::Ime::EField::Search).empty())
+        return true;
+    // Consume the whole alphabet while searching, including an unassigned
+    // chord or the key of a just-closed result. Only a painted badge can jump.
+    for (const auto& preview : searchPreviews) {
+        if (preview.letter != static_cast<char>(SYM))
+            continue;
+        const auto W = preview.window.lock();
+        if (W && shouldShowOverviewWindow(m_search, W) && isNavTile(W))
+            selectAndClose(W);
+        break;
+    }
+    return true;
+}
+
 void COverview::onKeyboardKey(IKeyboard::SKeyEvent event, Event::SCallbackInfo& info) {
         auto& S = m_search;
         // The input method's key (Ime.hpp): what it passes on comes back
@@ -909,10 +966,8 @@ void COverview::onKeyboardKey(IKeyboard::SKeyEvent event, Event::SCallbackInfo& 
         if (overviewKeyTakenByHook(event.timeMs, event.keycode))
             return;
 
-        // ONE PRESS, ONE OVERVIEW. Every overview listens to the same key event,
-        // and Tab hands the keyboard to the next monitor's overview MID-EVENT --
-        // whose listener then ran next, saw itself active and took the same Tab
-        // again, skipping monitor 2's grid straight back to search (2026-09-27).
+        // Every overview listens to the event. Handle it once even if the
+        // active monitor changes during dispatch.
         static std::pair<uint32_t, uint32_t> s_lastPress{UINT32_MAX, UINT32_MAX};
         if (s_lastPress == std::pair{event.timeMs, event.keycode})
             return;
@@ -932,13 +987,6 @@ void COverview::onKeyboardKey(IKeyboard::SKeyEvent event, Event::SCallbackInfo& 
             return;
 
         if ((KEYSYM == XKB_KEY_Return || KEYSYM == XKB_KEY_KP_Enter) && bool(BASE_MODS))
-            return;
-
-        // Tab is the pane cycle only as a plain key (Shift+Tab included). A
-        // chord -- SUPER+TAB is the README's suggested overview toggle -- is the
-        // user's bind (borrowed into the submap, see borrowGlobalPassthroughBinds and SubmapBorrow.hpp);
-        // taking it as a plain Tab cycled panes instead of closing (O5).
-        if ((KEYSYM == XKB_KEY_Tab || KEYSYM == XKB_KEY_ISO_Left_Tab) && bool(BASE_MODS))
             return;
 
         // SUPER+W CLOSES THE HIGHLIGHTED TILE (user, 2026-09-23) -- on native,
@@ -992,72 +1040,6 @@ void COverview::onKeyboardKey(IKeyboard::SKeyEvent event, Event::SCallbackInfo& 
                 }
                 moveSelection("down");
                 break;
-            case XKB_KEY_Tab:
-            case XKB_KEY_ISO_Left_Tab: {
-                // MORE THAN ONE MONITOR (user, 2026-09-27): "search -> window grid
-                // on monitor 1 -> window grid on monitor 2 -> search". Monitors
-                // left to right; the keyboard moves with the grid it is in
-                // (setKeyboardOverview), not with the pointer.
-                if (tabAcrossMonitors()) {
-                    damage();
-                    break;
-                }
-
-                // TAB IS THE WAY BETWEEN THE PANES: results -> windows -> desktops
-                // -> results (user, 2026-09-23). Arrows stay inside whichever pane
-                // Tab left them in, so this cycle is the only way across and every
-                // pane has to be ON it -- the old two-way toggle could not reach
-                // the strip at all.
-                //
-                // A pane that is not there is skipped rather than being a dead
-                // stop: with no query there are no results, so the cycle is the
-                // two remaining panes.
-                if (S.nav.zone == EOverviewNavZone::Tile) {
-                    S.nav.zone              = EOverviewNavZone::Desktop;
-                    S.nav.selection         = -1;
-                    S.nav.keyboardTile      = false;
-                    S.nav.explicitSelection = true;
-                    TileChrome::setHovered(PHLWINDOW{}, false);
-                    damage();
-                    break;
-                }
-
-                if (S.nav.zone == EOverviewNavZone::Desktop) {
-                    if (Search::tabIntoResults(S, true))
-                        TileChrome::setHovered(PHLWINDOW{}, false);
-                    else {
-                        S.nav.zone         = EOverviewNavZone::Tile;
-                        S.nav.selection    = -1;
-                        S.nav.keyboardTile = true;
-                        if (!isNavTile(closeOnWindow.lock())) {
-                            if (const auto FIRST = firstNavTile())
-                                closeOnWindow = FIRST;
-                        }
-                        TileChrome::setHovered(closeOnWindow.lock(), false);
-                    }
-                    damage();
-                    break;
-                }
-
-                if (S.nav.zone == EOverviewNavZone::Result) {
-                    S.nav.zone         = EOverviewNavZone::Tile;
-                    S.nav.keyboardTile = true;
-                    // The window the overview opened on is still `closeOnWindow`,
-                    // and a query usually hides it -- kept, it made the walk
-                    // start from a tile nobody can see. Keep it only if it is
-                    // on screen; otherwise the first tile in reading order,
-                    // not the first in window-list order (mid-grid).
-                    if (!isNavTile(closeOnWindow.lock())) {
-                        if (const auto FIRST = firstNavTile())
-                            closeOnWindow = FIRST;
-                    }
-                    TileChrome::setHovered(closeOnWindow.lock(), false);
-                } else if (Search::tabIntoResults(S, false))
-                    TileChrome::setHovered(PHLWINDOW{}, false);
-
-                damage();
-                break;
-            }
             case XKB_KEY_Return:
             case XKB_KEY_KP_Enter: {
                 // The root browse (nothing typed, no submenu) runs only a row the
@@ -1084,6 +1066,11 @@ void COverview::onKeyboardKey(IKeyboard::SKeyEvent event, Event::SCallbackInfo& 
                     }
                 }
 
+                if (Hyprdrive::Config::getSpatialOverview() && !S.query.text.empty() && !isNavTile(closeOnWindow.lock())) {
+                    if (const auto FIRST = firstNavTile())
+                        selectAndClose(FIRST);
+                    break;
+                }
                 if (const auto TARGET = closeOnWindow.lock())
                     selectAndClose(TARGET);
                 else

@@ -16,7 +16,7 @@ namespace {
 
 // Per session (DebugPaths.hpp): openLog truncates it, and a second Hyprland
 // loading the plugin used to empty the first one's log under its gate.
-constexpr const char* COMPAT_LOG = "hyprdrive-compat.log"; // owner-only, DebugPaths::openLog
+constexpr const char* COMPAT_LOG = "hyprmosaic-compat.log"; // owner-only, DebugPaths::openLog
 
 struct SPair {
     std::string           modern;

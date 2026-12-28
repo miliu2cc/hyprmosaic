@@ -92,7 +92,7 @@ std::string COverview::frameDebugLine() const {
         out += " tileChrome";
 
     // The adaptive preview pulse, so "is that tile live or is it a still?" is a
-    // question `hyprdrive:debug frames` answers rather than one you settle by
+    // question `hyprmosaic:debug frames` answers rather than one you settle by
     // staring at a screenshot. streaming/polling, and the window still inside
     // its post-move grace.
     if (!previewPulses.empty()) {
@@ -220,7 +220,7 @@ bool COverview::shouldAllowRealtimePreviewSchedule() {
     if (closing)
         return true;
 
-    if (scale->isBeingAnimated() || viewOffset->isBeingAnimated() || reflowPacer->isBeingAnimated() || resultsBand->isBeingAnimated() ||
+    if (scale->isBeingAnimated() || spatialZoom->isBeingAnimated() || previewHeight->isBeingAnimated() || viewOffset->isBeingAnimated() || reflowPacer->isBeingAnimated() || resultsBand->isBeingAnimated() ||
         resultsWidth->isBeingAnimated() || searchDock->isBeingAnimated() || pillNudge->isBeingAnimated() || gridNudge->isBeingAnimated() || stripTipAnimating() || stripCleanupAnimating())
         return true;
 
@@ -504,7 +504,7 @@ bool COverview::needsIdleRepaint() const {
     if (inputFramePending || selectedWorkspaceFramePending || rebuildPending)
         return true;
 
-    if (scale->isBeingAnimated() || viewOffset->isBeingAnimated() || reflowPacer->isBeingAnimated() || resultsBand->isBeingAnimated() || resultsWidth->isBeingAnimated() ||
+    if (scale->isBeingAnimated() || spatialZoom->isBeingAnimated() || previewHeight->isBeingAnimated() || viewOffset->isBeingAnimated() || reflowPacer->isBeingAnimated() || resultsBand->isBeingAnimated() || resultsWidth->isBeingAnimated() ||
         searchDock->isBeingAnimated() || pillNudge->isBeingAnimated() || gridNudge->isBeingAnimated() || stripTipAnimating() || stripCleanupAnimating() || workspaceInsertProgress->isBeingAnimated() || workspaceInsertFadeProgress->isBeingAnimated())
         return true;
 
@@ -1102,7 +1102,7 @@ bool COverview::shouldHandleSurfaceDamage(SP<CWLSurfaceResource> surface) {
         // wallpaper is often a BOTTOM layer); renderGlobalWallpaper, and so the
         // backdrop, draws BACKGROUND only.
         frost.cardWallpaperDirty = true;
-        // plugin:hyprdrive:backdrop: only LIVE re-blurs while the overview is
+        // plugin:hyprmosaic:backdrop: only LIVE re-blurs while the overview is
         // up. Every other mode keeps the frame it opened with, so a moving
         // wallpaper never re-runs the full-screen kawase (the cards above still
         // stream it).

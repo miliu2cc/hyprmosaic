@@ -10,6 +10,12 @@ Vector2D COverview::overviewPointToGlobal(size_t workspaceIdx, const Vector2D& p
     if (!MONITOR)
         return pointLocal;
 
+    if (Hyprdrive::Config::getSpatialOverview()) {
+        const auto CARD = spatialCard(workspaceIdx);
+        if (!CARD.empty())
+            return MONITOR->m_position + (pointLocal - CARD.pos()) * (MONITOR->m_size.x / CARD.w);
+    }
+
     const auto  SAFE_SCALE       = std::max(scale->value(), 0.01F);
     const auto  SAFE_MON_SCALE   = std::max(MONITOR->m_scale, 0.01F);
     const auto  VIEWPORT_CENTER  = CBox{{}, MONITOR->m_size * MONITOR->m_scale}.middle();
@@ -135,7 +141,8 @@ CBox COverview::draggedWindowGlobalBox() const {
     // Anything without a slot of its own -- a strip grab, a dock tear-out -- is
     // sized by the slot it would get on the card being looked at instead.
     CBox ownSlot;
-    if ((drag.fromDockPreview || !overviewGridSlot(m_search, WINDOW, MONITOR, ownSlot)) && viewportCurrentWorkspace < images.size() && images[viewportCurrentWorkspace]) {
+    if (!Hyprdrive::Config::getSpatialOverview() && (drag.fromDockPreview || !overviewGridSlot(m_search, WINDOW, MONITOR, ownSlot)) &&
+        viewportCurrentWorkspace < images.size() && images[viewportCurrentWorkspace]) {
         const auto& DESTIMG = images[viewportCurrentWorkspace];
         CBox        slot;
         bool        sized = false;
@@ -192,7 +199,7 @@ CBox COverview::draggedWindowGlobalBox() const {
     Vector2D    miniTarget = SOURCEBOX.size() * Hyprdrive::Config::getDragMiniScale();
     if (!images.empty() && overviewStripLogicalHeight(m_search, MONITOR) > 0.F) {
         const CBox CELL = stripCellBox(0, MONITOR, scale->value());
-        const auto GEOM = WINDOW->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+        const auto GEOM = overviewWindowGeometry(WINDOW);
         if (CELL.height > 1 && GEOM.w >= 1 && GEOM.h >= 1) {
             const double K = CELL.height / std::max(1.0, MONITOR->m_size.y); // rendered cell px per logical monitor px
             miniTarget     = Vector2D{GEOM.w * K, GEOM.h * K};
@@ -261,7 +268,7 @@ CBox COverview::resizedWindowBox() const {
     if (!WINDOW || !MONITOR || resize.workspaceIdx >= images.size() || !WINDOW->isFloating())
         return {};
 
-    const float SCALEFACTOR = std::max(scale->value(), 0.01F) * std::max(MONITOR->m_scale, 0.01F);
+    const float SCALEFACTOR = std::max(sceneRenderScale(MONITOR, scale->value()), 0.01F) * std::max(MONITOR->m_scale, 0.01F);
     const auto  TARGET      = WINDOW->layoutTarget();
     const auto  DELTA       = lastMousePosLocal - resize.startMouseLocal;
 
@@ -281,7 +288,7 @@ CBox COverview::resizedWindowBox() const {
 
     const auto WORKSPACEOFFSET = workspaceOverviewOffset(resize.workspaceIdx, activeWorkspaceIndex(), getWorkspaceRenderedPitch(MONITOR, scale->value(), layout));
     const auto WORKSPACEBOX = getOverviewWorkspaceBox(MONITOR, scale->value(), viewOffset->value(), WORKSPACEOFFSET, layout);
-    const auto BORDERMARGIN = WINDOW->presentation().borderSize() * MONITOR->m_scale * scale->value();
+    const auto BORDERMARGIN = WINDOW->presentation().borderSize() * MONITOR->m_scale * sceneRenderScale(MONITOR, scale->value());
 
     return clampResizedOverviewBoxToWorkspace(box, WORKSPACEBOX, resize.corner, BORDERMARGIN);
 }
@@ -300,6 +307,10 @@ void COverview::beginWindowDrag(PHLWINDOW window, const CBox* stripMiniOrigin) {
     if (!shouldShowOverviewWindow(m_search, WINDOW) || !WINDOW->layoutTarget())
         return;
 
+    const bool SPATIALSEARCH = Hyprdrive::Config::getSpatialOverview() && overviewSearchPaneUp(m_search);
+    if (SPATIALSEARCH && Hyprdrive::Minimize::isMinimized(WINDOW))
+        return;
+
     // Before the drag moves anything: the window the user was working in, which
     // an arriving window tiles beside (Placement.hpp).
     Hyprdrive::Placement::noteDragAnchor(Desktop::focusState()->window());
@@ -312,7 +323,7 @@ void COverview::beginWindowDrag(PHLWINDOW window, const CBox* stripMiniOrigin) {
         if (images[i]->pWorkspace == WINDOW->m_workspace) {
             // D6: a strip grab must NOT drag the main view onto the mini's
             // workspace — the whole point is to pull the window out of there.
-            if (!stripMiniOrigin)
+            if (!stripMiniOrigin && !SPATIALSEARCH)
                 viewportCurrentWorkspace = i;
             workspaceIdx = i;
             break;
@@ -325,7 +336,7 @@ void COverview::beginWindowDrag(PHLWINDOW window, const CBox* stripMiniOrigin) {
     drag.originalTapeTranslation  = Vector2D{};
     drag.originalWorkspace         = WINDOW->m_workspace;
     drag.originalBox               = TARGET->position();
-    drag.originalVisualBox         = WINDOW->grouping().group() ? TARGET->position() : WINDOW->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+    drag.originalVisualBox         = WINDOW->grouping().group() ? TARGET->position() : overviewWindowGeometry(WINDOW);
     drag.originalOverviewBox       = CBox{};
     drag.originalOverviewHitbox    = CBox{};
     drag.activeWindow              = WINDOW;
@@ -346,6 +357,10 @@ void COverview::beginWindowDrag(PHLWINDOW window, const CBox* stripMiniOrigin) {
         };
         if (const auto ALGO = overviewScrollingAlgorithmForWorkspace(WINDOW->m_workspace); ALGO && ALGO->m_scrollingData && ALGO->m_scrollingData->controller)
             drag.originalTapeTranslation = ALGO->m_scrollingData->controller->getCameraTranslation(ALGO->usableArea());
+        if (SPATIALSEARCH) {
+            resetSearchSession();
+            overviewQueryEdited(m_search);
+        }
         refreshDragOriginalOverviewBoxes();
     } else {
         drag.grabOffsetLocal = Vector2D{};
@@ -373,14 +388,17 @@ void COverview::beginWindowDrag(PHLWINDOW window, const CBox* stripMiniOrigin) {
     // desktop mode" -- a canvas desktop's tiles reflowed and re-scaled). The
     // gap closes once the drag heads for the strip, the dock or another
     // desktop (updateWindowDrag), as it did before.
-    if (!Hyprdrive::Config::getValue<bool>("plugin:hyprdrive:drag:hold_to_swap") || drag.miniOver)
+    if (!Hyprdrive::Config::getValue<bool>("plugin:hyprmosaic:drag:hold_to_swap") || drag.miniOver)
         grid().dragExcluded = WINDOW.get();
     TileChrome::setHovered(PHLWINDOW{});
 
+    setSpatialDragging(true);
     updateWindowDrag();
 }
 
 void COverview::beginWindowResize() {
+    if (Hyprdrive::Config::getSpatialOverview() && overviewSearchPaneUp(m_search))
+        return;
     const auto WINDOW  = getOverviewWindowToShow(resize.pendingWindow.lock());
     const auto MONITOR = pMonitor.lock();
     if (!shouldShowOverviewWindow(m_search, WINDOW) || shouldShowPinnedFloatingOverviewWindow(WINDOW) || !WINDOW->layoutTarget() || !MONITOR || resize.workspaceIdx >= images.size())
@@ -437,7 +455,8 @@ void COverview::updateWindowDrag() {
     const bool OVERSTRIP = workspaceAtStripPoint(lastMousePosLocal) != nullptr || scratchpadCellContains(lastMousePosLocal) || altCellAt(lastMousePosLocal).has_value();
 
     const auto VIEWPORTWORKSPACE = viewportCurrentWorkspace < images.size() && images[viewportCurrentWorkspace] ? images[viewportCurrentWorkspace]->pWorkspace : PHLWORKSPACE{};
-    if (const bool OVERFOREIGN = OVERDOCK || OVERSTRIP || (DROPWORKSPACE && DROPWORKSPACE != VIEWPORTWORKSPACE); OVERFOREIGN != drag.miniOver) {
+    const bool FOREIGN = !Hyprdrive::Config::getSpatialOverview() && (OVERSTRIP || (DROPWORKSPACE && DROPWORKSPACE != VIEWPORTWORKSPACE));
+    if (const bool OVERFOREIGN = OVERDOCK || FOREIGN; OVERFOREIGN != drag.miniOver) {
         drag.miniFrom      = dragMiniProgress(); // from where it actually is, not from the end
         drag.miniOver      = OVERFOREIGN;
         drag.miniChangedAt = Time::steadyNow();
@@ -508,7 +527,7 @@ void COverview::updateWindowResize() {
 
     if (WINDOW->isFloating()) {
         const auto RESIZEDBOX  = resizedWindowBox();
-        const auto SCALEFACTOR = std::max(scale->value(), 0.01F) * std::max(MONITOR->m_scale, 0.01F);
+        const auto SCALEFACTOR = std::max(sceneRenderScale(MONITOR, scale->value()), 0.01F) * std::max(MONITOR->m_scale, 0.01F);
         const auto GLOBALBOX   = CBox{overviewPointToGlobal(resize.workspaceIdx, RESIZEDBOX.pos()), RESIZEDBOX.size() * (1.F / SCALEFACTOR)};
 
         TARGET->rememberFloatingSize(GLOBALBOX.size());
@@ -516,7 +535,7 @@ void COverview::updateWindowResize() {
         TARGET->warpPositionSize();
     } else {
         const auto DELTALOCAL = lastMousePosLocal - resize.lastMouseLocal;
-        const auto SAFEFACTOR = std::max(scale->value(), 0.01F) * std::max(MONITOR->m_scale, 0.01F);
+        const auto SAFEFACTOR = std::max(sceneRenderScale(MONITOR, scale->value()), 0.01F) * std::max(MONITOR->m_scale, 0.01F);
         const auto DELTAGLOBAL = DELTALOCAL * (1.F / SAFEFACTOR);
 
         if (std::abs(DELTAGLOBAL.x) > 0.01F || std::abs(DELTAGLOBAL.y) > 0.01F) {
@@ -531,6 +550,9 @@ void COverview::updateWindowResize() {
 }
 
 void COverview::clearDragPending() {
+    if (drag.activeWindow || (spatialZoom && spatialZoom->goal() > 0.F && g_pointerGrabOverview == this))
+        setSpatialDragging(false);
+    drag.fromDockPreview = false;
     // The last frame of the drag. updateWindowDrag only pays for the outputs
     // the proxy was actually on, so the one it is leaving has to be told the
     // proxy is gone -- once, here, rather than on every motion of the drag.
@@ -573,8 +595,8 @@ namespace {
 // than none; the hold is what makes it deliberate. A plain drop still only moves
 // a window between desktops (DropDecision.hpp).
 
-    constexpr const char* KEY_HOLD_TO_SWAP    = "plugin:hyprdrive:drag:hold_to_swap";
-    constexpr const char* KEY_HOLD_TO_SWAP_MS = "plugin:hyprdrive:drag:hold_to_swap_ms";
+    constexpr const char* KEY_HOLD_TO_SWAP    = "plugin:hyprmosaic:drag:hold_to_swap";
+    constexpr const char* KEY_HOLD_TO_SWAP_MS = "plugin:hyprmosaic:drag:hold_to_swap_ms";
     constexpr float       SWAP_DIM_A          = 0.62F;
 
     // A zero, negative or non-finite box handed to a pass element aborts the
@@ -617,15 +639,17 @@ PHLWINDOW COverview::swapCandidateAt(const Vector2D& point, CBox* targetBox) {
     if (!hit) {
         const auto ACTIVEIDX = activeWorkspaceIndex();
         const auto PITCH     = getWorkspaceRenderedPitch(MONITOR, scale->value(), layout);
+        const bool SPATIAL   = Hyprdrive::Config::getSpatialOverview();
         for (size_t i = 0; i < images.size() && !hit; ++i) {
             const auto& wimg = images[i];
-            if (!wimg || !wimg->pWorkspace)
+            if (!wimg || !wimg->pWorkspace || (SPATIAL && !spatialCard(i).containsPoint(point)))
                 continue;
             const auto OFFSET = workspaceOverviewOffset(i, ACTIVEIDX, PITCH);
+            const auto COVER  = SPATIAL ? overviewFullscreenPathWindow(m_search, wimg->pWorkspace) : PHLWINDOW{};
             for (const bool floating : {true, false}) {
                 for (auto it = wimg->windows.rbegin(); it != wimg->windows.rend() && !hit; ++it) {
                     const auto W = getOverviewWindowToShow(it->lock());
-                    if (!shouldShowOverviewWindow(m_search, W) || W == DRAGGED || W->isFloating() != floating)
+                    if (!shouldShowOverviewWindow(m_search, W) || W == DRAGGED || W->isFloating() != floating || (COVER && !floating && W != COVER))
                         continue;
                     const auto BOX = getOverviewDragWindowBox(m_search, W, MONITOR, scale->value(), viewOffset->value(), OFFSET, layout);
                     if (BOX.containsPoint(point)) {
@@ -859,7 +883,7 @@ void COverview::updateScrollingPan() {
     }
 
     const auto DELTALOCAL = lastMousePosLocal - pan.lastMouseLocal;
-    const auto SAFEFACTOR = std::max(scale->value(), 0.01F) * std::max(MONITOR->m_scale, 0.01F);
+    const auto SAFEFACTOR = std::max(sceneRenderScale(MONITOR, scale->value()), 0.01F) * std::max(MONITOR->m_scale, 0.01F);
     const auto DELTAGLOBAL = DELTALOCAL * (1.F / SAFEFACTOR);
     const auto DELTA       = ALGO->m_scrollingData->controller->isPrimaryHorizontal() ? DELTAGLOBAL.x : DELTAGLOBAL.y;
 
@@ -1120,6 +1144,18 @@ void COverview::gatherDropSite(SOverviewDropSite& site) {
 // Stage 2. Which workspace the cursor is over and what kind of layout it runs.
 void COverview::gatherDropWorkspace(SOverviewDropSite& site) {
     site.dropWorkspace = site.dropOverview ? site.dropOverview->workspaceAtOverviewDropPoint(site.dropPointLocal, &site.dropWorkspaceIdx, site.window) : PHLWORKSPACE{};
+    if (!site.dropWorkspace && site.window && site.target && site.dropOverview && Hyprdrive::Config::getSpatialOverview()) {
+        const size_t INSERT = site.dropOverview->spatialInsertAt(site.dropPointLocal);
+        if (INSERT != SIZE_MAX) {
+            site.dropWorkspace = site.dropOverview->insertSpatialDesktop(INSERT);
+            if (site.dropWorkspace) {
+                const auto& IMAGES = site.dropOverview->images;
+                const auto IT = std::ranges::find_if(IMAGES, [&](const auto& image) { return image && image->pWorkspace == site.dropWorkspace; });
+                site.dropWorkspaceIdx = sc<size_t>(IT - IMAGES.begin());
+                site.dropPointLocal = site.dropOverview->spatialCard(site.dropWorkspaceIdx).middle();
+            }
+        }
+    }
     site.dropScrollingAlgo = overviewScrollingAlgorithmForWorkspace(site.dropWorkspace);
     site.dropScrollingPrimaryHorizontal = site.dropScrollingAlgo && site.dropScrollingAlgo->m_scrollingData && site.dropScrollingAlgo->m_scrollingData->controller &&
         site.dropScrollingAlgo->m_scrollingData->controller->isPrimaryHorizontal();
@@ -1191,8 +1227,13 @@ void COverview::commitDropMinimize(const SOverviewDropSite& site) {
     // (user, 2026-09-30: the flight started back at the tile, and with motion
     // blur that read as the whole window smearing down into the icon).
     std::optional<CBox> startBox;
-    if (site.window && (!site.dropOverview || site.dropOverview == this))
-        startBox = draggedWindowBox(dragWorkspaceIndex(site.window));
+    if (const auto MONITOR = site.window->m_monitor.lock()) {
+        // The proxy has already zoomed with the row, eased its grab point
+        // toward the centre and started shrinking as it crossed the Dock.
+        const auto GLOBAL = draggedWindowGlobalBox();
+        if (!GLOBAL.empty())
+            startBox = CBox{(GLOBAL.pos() - MONITOR->m_position) * MONITOR->m_scale, GLOBAL.size() * MONITOR->m_scale}.round();
+    }
     Hyprdrive::Dock::minimizeWithFlight(site.dropMonitor, site.window, true, startBox);
     clearDragPending();
     damage();
@@ -1211,7 +1252,7 @@ void COverview::commitDropCancel(const SOverviewDropSite& site) {
         if (CBox slot; overviewGridSlot(m_search, site.window, MON, slot)) {
             const auto  WSIDX    = dragWorkspaceIndex(site.window);
             const auto  FLOATBOX = draggedWindowBox(WSIDX);
-            const float SCALEDIV = std::max(scale->value(), 0.01F) * std::max(MON->m_scale, 0.01F);
+            const float SCALEDIV = std::max(sceneRenderScale(MON, scale->value()), 0.01F) * std::max(MON->m_scale, 0.01F);
 
             gridReflowSeed(site.window, MON, CBox{overviewPointToGlobal(WSIDX, FLOATBOX.pos()), FLOATBOX.size() * (1.F / SCALEDIV)}, slot);
         }
@@ -1300,7 +1341,7 @@ void COverview::commitDrop(const SOverviewDropSite& site, const Hyprdrive::Drop:
                 // must never resize it.
                 const auto GLOBALSIZE = DECISION.useOriginalBox ?
                     drag.originalBox.size() :
-                    site.dragBox.size() * (1.F / (std::max(dropOverview->scale->value(), 0.01F) * std::max(DROPMONITOR ? DROPMONITOR->m_scale : 1.F, 0.01F)));
+                    site.dragBox.size() * (1.F / (std::max(sceneRenderScale(DROPMONITOR, dropOverview->scale->value()), 0.01F) * std::max(DROPMONITOR ? DROPMONITOR->m_scale : 1.F, 0.01F)));
                 // X42: a strip-mini drop targets a card that is off-screen by
                 // construction, so there is no in-card point to map the cursor to.
                 // Keeping the window where it already was is what stops every
@@ -1339,6 +1380,12 @@ void COverview::commitDrop(const SOverviewDropSite& site, const Hyprdrive::Drop:
             dropOverview->emitFullscreenVisibilityState(FULLSCREENWINDOW, true);
     }
 
+    if (Hyprdrive::Config::getSpatialOverview() && WINDOW && site.originalWorkspace && site.originalWorkspace != DROPWORKSPACE && WINDOW->m_workspace == DROPWORKSPACE) {
+        closeOnWindow.reset();
+        if (site.originalWorkspace == startedOn && site.originalWorkspace->getWindowCount() == 0)
+            dropOverview->focusOverviewWorkspace(DROPWORKSPACE, site.dropWorkspaceIdx);
+    }
+
     clearDragPending();
     rebuildPending = true;
     damage();
@@ -1369,6 +1416,11 @@ void COverview::endWindowDrag() {
     SOverviewDropSite site;
 
     gatherDropSite(site);
+    if (!Desktop::View::validMapped(site.window) || !site.window->m_workspace || !site.target || (drag.startedTiled && !site.algo)) {
+        clearDragPending();
+        damage();
+        return;
+    }
 
     // Released on ANOTHER monitor's strip: it is exactly a drop on that desktop's
     // cell in that monitor's own strip, which the cross-monitor drop path already
@@ -1420,7 +1472,7 @@ void COverview::endWindowResize() {
 
     if (WINDOW && TARGET && WINDOW->isFloating() && resize.workspaceIdx < images.size()) {
         const auto RESIZEDBOX  = resizedWindowBox();
-        const auto SCALEFACTOR = std::max(scale->value(), 0.01F) * std::max(MONITOR ? MONITOR->m_scale : 1.F, 0.01F);
+        const auto SCALEFACTOR = std::max(sceneRenderScale(MONITOR, scale->value()), 0.01F) * std::max(MONITOR ? MONITOR->m_scale : 1.F, 0.01F);
         auto       GLOBALBOX   = CBox{overviewPointToGlobal(resize.workspaceIdx, RESIZEDBOX.pos()), RESIZEDBOX.size() * (1.F / SCALEFACTOR)};
 
         TARGET->damageEntire();

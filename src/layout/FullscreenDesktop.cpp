@@ -4,6 +4,7 @@
 #include "DesktopOrder.hpp"
 #include "Rows.hpp"
 #include "FullscreenBook.hpp"
+#include "FullscreenCarry.hpp"
 #include "ConfigureHold.hpp"
 #include "TripSizes.hpp"
 #include "TripFrame.hpp"
@@ -12,6 +13,7 @@
 #include "DebugPaths.hpp"
 #include "IOverview.hpp"
 #include "FullscreenGuard.hpp"
+#include "Minimize.hpp"
 #include "Scratchpad.hpp"
 
 #include <hyprland/src/workspace/HLWorkspace.hpp>
@@ -23,6 +25,12 @@
 #include <hyprland/src/state/MonitorState.hpp>
 #include <hyprland/src/output/Monitor.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
+#include <hyprland/src/managers/fullscreen/handler/FullscreenHandler.hpp>
+#include <hyprland/src/layout/algorithm/Algorithm.hpp>
+#include <hyprland/src/layout/algorithm/FloatingAlgorithm.hpp>
+#include <hyprland/src/layout/algorithm/TiledAlgorithm.hpp>
+#include <hyprland/src/layout/space/Space.hpp>
+#include <hyprland/src/layout/target/WindowTarget.hpp>
 #include <hyprland/src/config/shared/actions/ConfigActions.hpp>
 #include <hyprland/src/event/EventBus.hpp>
 #include <hyprland/src/ipc/s2/S2.hpp>
@@ -38,6 +46,7 @@
 #include <tuple>
 #include <utility>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Hyprdrive::FullscreenDesktop {
@@ -55,9 +64,8 @@ namespace Hyprdrive::FullscreenDesktop {
         // desktop between two others is a missing number) or with an empty
         // one -- not a trip's.
         //
-        // Fullscreen with others on its desktop -> the free place right after
-        // it if there is one (taking over any debt there), else room is made
-        // there (a new debt). Out of fullscreen on its desktop -> home, and
+        // Maximize or fullscreen with others -> insert beside the desktop,
+        // taking over any debt already there. Out of both modes -> home, and
         // the debt is paid. Sent anywhere else -> it stays where it was sent
         // (out of fullscreen among other windows) and the debt is paid.
         // Closed -> the debt is paid. Spamming is the same rules in a row.
@@ -91,6 +99,14 @@ namespace Hyprdrive::FullscreenDesktop {
             PHLWINDOWREF              app; // ...and while that app is fullscreen, a window opened there takes the link up again (openedOn)
         };
         std::vector<STrip>   g_trips;
+        // A temporarily empty dedicated desktop can be reaped while its owner
+        // is in the Dock. Keep the workspace itself so renumbering follows it.
+        struct SParkedOwner {
+            PHLWINDOWREF           win;
+            PHLWORKSPACE           space;
+            FullscreenCarry::SMode modes;
+        };
+        std::vector<SParkedOwner> g_parked;
         std::vector<SDebt>   g_debts;
         // Places given to a window opened over a fullscreen app while they were
         // free (nothing owed): a compaction counts them into the row, and then
@@ -119,13 +135,13 @@ namespace Hyprdrive::FullscreenDesktop {
         // Moved to another desktop, not on a trip, not by us (movedOntoOthers);
         // `arrived`: from an ordinary desktop -- not out of the minimize stash
         // or a scratchpad, which are not a move onto it (g_lastSpace says).
+        using Hosts = std::vector<std::pair<PHLWINDOWREF, FullscreenCarry::SMode>>;
         struct SMoved {
             PHLWINDOWREF win;
             bool         arrived = true;
-            // The fullscreen (`true`) or maximized windows on the desktop it
-            // arrived on, as the move happened: Hyprland may take them out
-            // itself before the pass (focusing the arrival under them).
-            std::vector<std::pair<PHLWINDOWREF, bool>> hosts;
+            // Focusing the arrival can clear the host's state before the next
+            // pass. Keep both modes, including a deliberately different client mode.
+            Hosts        hosts;
         };
         std::vector<SMoved> g_moved;
         // Windows on a scratchpad whose fullscreen changed since the last pass,
@@ -156,9 +172,9 @@ namespace Hyprdrive::FullscreenDesktop {
         void                arm(int ms); // the reconcile timer, below
 
         void trace(const std::string& s) {
-            if (!DebugPaths::flagOn("hyprdrive-mosaic.on"))
+            if (!DebugPaths::flagOn("hyprmosaic-mosaic.on"))
                 return;
-            if (FILE* const F = DebugPaths::openLog("hyprdrive-mosaic.log")) {
+            if (FILE* const F = DebugPaths::openLog("hyprmosaic-mosaic.log")) {
                 std::fprintf(F, "%lld fsdesk %s\n",
                              (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(), s.c_str());
                 std::fclose(F);
@@ -166,7 +182,7 @@ namespace Hyprdrive::FullscreenDesktop {
         }
 
         std::string mode() {
-            return Config::getValue<std::string>("plugin:hyprdrive:general:fullscreen_desktop");
+            return Config::getValue<std::string>("plugin:hyprmosaic:general:fullscreen_desktop");
         }
 
         PHLWORKSPACE byId(WORKSPACEID id) {
@@ -184,8 +200,28 @@ namespace Hyprdrive::FullscreenDesktop {
             return n;
         }
 
+        FullscreenCarry::SMode modesOf(const PHLWINDOW& w) {
+            if (!w)
+                return {};
+            const auto MODES = Fullscreen::controller()->getFullscreenModes(w);
+            return {MODES.internal, MODES.client};
+        }
+
+        bool dedicated(const PHLWINDOW& w) {
+            return w && FullscreenCarry::dedicated(modesOf(w));
+        }
+
         bool fullscreen(const PHLWINDOW& w) {
-            return w && Fullscreen::controller()->isFullscreen(w, Fullscreen::FSMODE_FULLSCREEN);
+            return w && modesOf(w).internal == Fullscreen::FSMODE_FULLSCREEN;
+        }
+
+        void restoreModes(const PHLWINDOW& w, FullscreenCarry::SMode modes) {
+            if (!w || !w->mapped() || !FullscreenCarry::dedicated(modes) || !FullscreenCarry::needsSeed(modes, modesOf(w)))
+                return;
+            ++g_busy;
+            Fullscreen::controller()->setFullscreenMode(w, Fullscreen::eFullscreenMode(modes.internal), Fullscreen::eFullscreenMode(modes.client), std::nullopt,
+                                                        Fullscreen::FULLSCREEN_MUTATION_TRANSFER);
+            --g_busy;
         }
 
         STrip* tripOf(const PHLWINDOW& w) {
@@ -208,7 +244,7 @@ namespace Hyprdrive::FullscreenDesktop {
                   .carrying    = g_carrying.win.lock() == w,
                   .onTrip      = T != nullptr,
                   .onTripSpace = T && WS && T->space.lock() == WS,
-                  .fullscreen  = fullscreen(w),
+                  .fullscreen  = dedicated(w),
                   .ordinary    = WS && DesktopOrder::ordinary(WS) && WS->m_monitor.lock(),
                   .others      = WS ? othersOn(WS, w) : 0,
                   .settled     = std::ranges::any_of(g_settled, [&](const PHLWINDOWREF& r) { return r.lock() == w; }),
@@ -237,6 +273,7 @@ namespace Hyprdrive::FullscreenDesktop {
 
         // Move `w` to `ws` without following it there, fullscreen kept.
         void carry(const PHLWINDOW& w, const PHLWORKSPACE& ws, bool keepFullscreen) {
+            const auto MODES = modesOf(w);
             ++g_busy;
             (void)::Config::Actions::moveToWorkspace(ws, true, w);
             // Hyprland fades a window out of a desktop it leaves on screen, and
@@ -245,8 +282,8 @@ namespace Hyprdrive::FullscreenDesktop {
             w->presentation().alpha(Desktop::View::WINDOW_ALPHA_MOVE_TO_WORKSPACE)->setValueAndWarp(1.F);
             w->presentation().alpha(Desktop::View::WINDOW_ALPHA_MOVE_FROM_WORKSPACE)->setValueAndWarp(1.F);
             w->presentation().resetMonitorMovedFrom();
-            if (keepFullscreen && !fullscreen(w))
-                Fullscreen::controller()->setFullscreenMode(w, Fullscreen::FSMODE_FULLSCREEN, std::nullopt);
+            if (keepFullscreen && w->m_workspace == ws)
+                restoreModes(w, MODES);
             --g_busy;
         }
 
@@ -396,6 +433,12 @@ namespace Hyprdrive::FullscreenDesktop {
         bool isTripSpace(const PHLWORKSPACE& ws) {
             return std::ranges::any_of(g_trips, [&](const STrip& t) { return t.space.lock() == ws; });
         }
+        bool parkedOn(const PHLWORKSPACE& ws) {
+            return std::ranges::any_of(g_parked, [&](const SParkedOwner& p) { return p.space == ws; });
+        }
+        bool reserved(const PHLWORKSPACE& ws) {
+            return isTripSpace(ws) || parkedOn(ws);
+        }
         // A free place: `id` has no desktop, or an empty one on `mon` that no trip holds.
         // Never a fullscreen app's home, even emptied meanwhile (still on
         // screen, or gone and its number kept): the app goes back there
@@ -406,17 +449,29 @@ namespace Hyprdrive::FullscreenDesktop {
             if (std::ranges::any_of(g_links, [&](const SLink& l) { return placeOf(l) == id; }))
                 return false;
             const auto E = byId(id);
-            return !E || (E->m_monitor.lock() == mon && othersOn(E, nullptr) == 0 && !isTripSpace(E));
+            return !E || (E->m_monitor.lock() == mon && othersOn(E, nullptr) == 0 && !reserved(E));
         }
 
-        void startTrip(const PHLWINDOW& w) {
+        bool reusablePlace(WORKSPACEID id, const PHLMONITOR& mon, const Row& row, std::string_view policy) {
+            if (!freePlace(id, mon))
+                return false;
+            if (policy != "next")
+                return true;
+            const bool OWED = std::ranges::any_of(g_debts, [&](const SDebt& d) { return placeOf(d) == id; });
+            const bool LATER = std::ranges::any_of(Rows::members(row), [&](const PHLWORKSPACE& ws) {
+                return row.slot(Hyprdrive::Compat::id(ws)) > row.slot(id) && (ws->getWindowCount() > 0 || parkedOn(ws));
+            });
+            return FullscreenBook::reuseEmpty(policy, LATER, OWED);
+        }
+
+        void startTrip(const PHLWINDOW& w, bool restoring = false) {
             const auto HOME = w->m_workspace;
             const auto MON  = HOME->m_monitor.lock();
             const auto MODE = mode();
             // The place after home along the monitor's row: a block's last
             // desktop is followed by its overflow, never by the next block.
             const Row  ROW  = Rows::of(MON);
-            const auto PLAN = FullscreenBook::start(MODE, ROW, Hyprdrive::Compat::id(HOME), othersOn(HOME, w), [&](WORKSPACEID id) { return freePlace(id, MON); });
+            const auto PLAN = FullscreenBook::start(MODE, ROW, Hyprdrive::Compat::id(HOME), othersOn(HOME, w), [&](WORKSPACEID id) { return reusablePlace(id, MON, ROW, MODE); });
             // (A home outside the row -- a visitor -- has no place after it:
             // it stays where it is, and nothing is ever taken outside a row.)
             if (PLAN.settle || !MON || !ROW.contains(PLAN.at)) {
@@ -458,6 +513,14 @@ namespace Hyprdrive::FullscreenDesktop {
                 return;
             }
             g_trips.push_back({.win = w, .home = HOME, .space = space, .mon = MON, .at = Hyprdrive::Compat::id(space), .homeAt = Hyprdrive::Compat::id(HOME), .owes = owes});
+            // A silent launch leaves the view alone. Dock restores also own
+            // their focus and animation and need the final target immediately.
+            if (restoring || MON->m_activeWorkspace != HOME) {
+                g_carrying = {.win = w, .home = false};
+                carry(w, space, true);
+                g_carrying = {};
+                return;
+            }
             g_enteredSpace = space;
             g_enteredAt    = std::chrono::steady_clock::now();
             trace(std::format("{} fullscreen on {}: to {}{}", w->metadata().appID(), Hyprdrive::Compat::id(HOME), at, owes ? " (owed back)" : ""));
@@ -480,7 +543,9 @@ namespace Hyprdrive::FullscreenDesktop {
 
         // A trip is over: what it owes becomes a debt.
         void endTrip(const STrip& t, const PHLWINDOW& w) {
-            if (!t.owes)
+            // If home is now occupied by another owner, goHome deliberately
+            // leaves this window here. It now owns the desktop outright.
+            if (!t.owes || (w && w->mapped() && w->m_workspace && w->m_workspace == t.space.lock()))
                 return;
             // Its place by number: the desktop is gone already when the app
             // was closed while it was not on screen (the old "paying back
@@ -488,6 +553,19 @@ namespace Hyprdrive::FullscreenDesktop {
             const auto S = t.space.lock();
             g_debts.push_back({.space = S, .at = placeOf(t), .mon = t.mon, .home = t.home,
                                .cls = w ? w->metadata().appID() : std::string{}, .pid = w ? w->backend().pid() : 0});
+        }
+
+        // While its owner was minimized, a formerly dedicated desktop may
+        // have acquired new windows, even ones of the same app. Those windows
+        // own it now. Only an abandoned, empty place can still be paid back.
+        void detachParkedTrip(const SParkedOwner& owner) {
+            const auto W = owner.win.lock();
+            const auto IT = std::ranges::find_if(g_trips, [&](const STrip& t) { return t.win.lock() == W && t.space.lock() == owner.space; });
+            if (IT == g_trips.end())
+                return;
+            if (othersOn(owner.space, W) == 0)
+                endTrip(*IT, W);
+            g_trips.erase(IT);
         }
 
         // Where the view goes when a fullscreen app closes on its own desktop:
@@ -529,11 +607,15 @@ namespace Hyprdrive::FullscreenDesktop {
                 const auto W = O.win.lock();
                 if (W && W->mapped()) {
                     O.unmappedAt.reset();
+                    if (Minimize::isStash(W->m_workspace)) {
+                        ++it;
+                        continue;
+                    }
                     if (W->m_workspace && DesktopOrder::ordinary(W->m_workspace))
                         O.space = W->m_workspace;
-                    O.wasFullscreen |= fullscreen(W);
+                    O.wasFullscreen |= dedicated(W);
                     // Out of fullscreen (after it was), or on a trip: not ours.
-                    if ((O.wasFullscreen && !fullscreen(W)) || tripOf(W)) {
+                    if ((O.wasFullscreen && !dedicated(W)) || tripOf(W)) {
                         it = g_origins.erase(it);
                         continue;
                     }
@@ -559,22 +641,38 @@ namespace Hyprdrive::FullscreenDesktop {
             }
         }
 
+        // If the source desktop disappeared, prefer the closest preceding
+        // ordinary desktop on this monitor. A different owner's desktop is
+        // never a landing place, including one temporarily held for restore.
+        PHLWORKSPACE previousHome(const PHLMONITOR& mon, const PHLWORKSPACE& space) {
+            if (!mon || !space)
+                return nullptr;
+            const Row ROW = Rows::of(mon);
+            const auto BEFORE = ROW.slot(Hyprdrive::Compat::id(space));
+            PHLWORKSPACE best;
+            for (const auto& WS : Rows::members(ROW)) {
+                if (ROW.slot(Hyprdrive::Compat::id(WS)) >= BEFORE)
+                    break;
+                if (WS->m_monitor.lock() == mon && !reserved(WS) && !dedicated(Fullscreen::controller()->getFullscreenWindow(WS)))
+                    best = WS;
+            }
+            return best;
+        }
+
         // Out of fullscreen on its desktop: home, travelling there.
         void goHome(const STrip& t, const PHLWINDOW& w) {
             const auto SPACE = t.space.lock();
             const auto MON   = t.mon.lock();
             auto       home  = t.home.lock();
             if (!home) {
-                // ITS HOME WENT MEANWHILE (every other window there closed): a
-                // desktop again in its home's place if that place is free. Not
-                // "the desktop before": that could be another fullscreen app's
-                // own desktop, and the two shared it. Else it stays where it
-                // is, out of fullscreen: that desktop is its own now.
+                // Recreate its former place only if there is no eligible
+                // predecessor and that number can still be used here.
                 const auto HMON = MON ? MON : (SPACE ? SPACE->m_monitor.lock() : nullptr);
-                if (t.homeAt >= 1 && HMON) {
+                home = previousHome(HMON, SPACE);
+                if (!home && t.homeAt >= 1 && HMON && Rows::of(HMON).contains(t.homeAt)) {
                     if (const auto E = byId(t.homeAt); !E)
                         home = State::workspaceState()->createNumbered(Workspace::SWorkspaceNumberedID{sc<uint32_t>(t.homeAt)}, HMON);
-                    else if (othersOn(E, nullptr) == 0 && !isTripSpace(E))
+                    else if (E != SPACE && E->m_monitor.lock() == HMON && othersOn(E, nullptr) == 0 && !reserved(E))
                         home = E;
                 }
                 if (!home) {
@@ -594,7 +692,9 @@ namespace Hyprdrive::FullscreenDesktop {
             // apps running"). Its home has a fullscreen window now: it stays
             // where it is, out of fullscreen -- that desktop is its own now, as
             // when its home went.
-            if (const auto COVER = Fullscreen::controller()->getFullscreenWindow(home); COVER && COVER != w && COVER->mapped() && fullscreen(COVER)) {
+            if (parkedOn(home))
+                return;
+            if (const auto COVER = Fullscreen::controller()->getFullscreenWindow(home); COVER && COVER != w && COVER->mapped() && dedicated(COVER)) {
                 trace(std::format("{} out of fullscreen: home {} has fullscreen {}: it stays", w->metadata().appID(), Hyprdrive::Compat::id(home),
                                   COVER->metadata().appID()));
                 return;
@@ -645,6 +745,8 @@ namespace Hyprdrive::FullscreenDesktop {
             FullscreenBook::SFacts facts{.at = AT, .exists = !!E, .driving = anyDriving()};
             bool own = false;
             if (E) {
+                if (parkedOn(E))
+                    return EPaid::WaitWindows;
                 const auto OWN = [&](const PHLWINDOW& W) {
                     return (d.pid > 0 && W->backend().pid() == d.pid) || (!d.cls.empty() && W->metadata().appID() == d.cls) ||
                         std::ranges::any_of(d.wins, [&](const PHLWINDOWREF& r) { return r.lock() == W; }) ||
@@ -713,18 +815,13 @@ namespace Hyprdrive::FullscreenDesktop {
         // laid out yet, and Hyprland's on_focus_under_fullscreen takeover comes
         // after, so it never sees a fullscreen window to take over. A window
         // the user asked for is shown there; an unasked one (Intent) is not.
-        // Floating windows, dialogs and fullscreen_desktop = stay keep
-        // Hyprland's own behaviour.
-        // The fullscreen app on `ws` that this book keeps (a trip's, or one
-        // settled alone on its desktop), if any.
+        // A second map can run before the timer has registered the first
+        // window's trip. Check the live owner, including this brief interval.
         PHLWINDOW appOn(const PHLWORKSPACE& ws) {
             if (!ws || !DesktopOrder::ordinary(ws))
                 return nullptr;
             const auto APP = Fullscreen::controller()->getFullscreenWindow(ws);
-            if (!APP || !fullscreen(APP))
-                return nullptr;
-            const bool OURS = tripOf(APP) || std::ranges::any_of(g_settled, [&](const PHLWINDOWREF& r) { return r.lock() == APP; });
-            return OURS ? APP : nullptr;
+            return APP && APP->mapped() && APP->m_workspace == ws && dedicated(APP) ? APP : nullptr;
         }
 
         bool member(const SLink& l, const PHLWINDOW& w) {
@@ -756,7 +853,7 @@ namespace Hyprdrive::FullscreenDesktop {
             SLink* link  = nullptr;
             for (auto& L : g_links)
                 if (L.app.lock() == APP && L.appSpace.lock() == WS)
-                    if (const auto S = L.space.lock(); S && DesktopOrder::ordinary(S) && S->m_monitor.lock() == MON) {
+                    if (const auto S = L.space.lock(); S && DesktopOrder::ordinary(S) && S->m_monitor.lock() == MON && !appOn(S) && !reserved(S)) {
                         space = S;
                         link  = &L;
                         break;
@@ -765,7 +862,8 @@ namespace Hyprdrive::FullscreenDesktop {
                 // ...and the room made for it is OWED BACK like a fullscreen
                 // app's. Paid once the link is over and that desktop is empty.
                 const Row         ROW  = Rows::of(MON);
-                const auto        PLAN = FullscreenBook::beside(ROW, Hyprdrive::Compat::id(WS), [&](WORKSPACEID id) { return freePlace(id, MON); });
+                const auto        MODE = mode();
+                const auto        PLAN = FullscreenBook::beside(ROW, Hyprdrive::Compat::id(WS), [&](WORKSPACEID id) { return reusablePlace(id, MON, ROW, MODE); });
                 const WORKSPACEID at   = PLAN.at;
                 bool              owes = false;
                 if (PLAN.settle || !ROW.contains(at))
@@ -821,22 +919,9 @@ namespace Hyprdrive::FullscreenDesktop {
                               prompted ? "" : " (unasked: not shown)"));
             w->m_workspace = space;
             w->m_monitor   = MON;
-            if (prompted) {
-                // ...ONCE THE MAP IS OVER (the film, 2026-11-11): switched to
-                // in the middle of Hyprland's map -- the view and the focus
-                // moved before the window had its place in the layout -- an
-                // X11 dialog was left at -10,-10, 21x21: invisible on its
-                // desktop. Hyprland's own focus would switch at once (no
-                // glide); showBesides glides there and focuses it.
-                w->m_state |= Desktop::View::WINDOW_STATE_NO_INITIAL_FOCUS;
-                g_asked.emplace_back(w);
-            } else {
-                // UNASKED (owner: "not be focused"): it goes quietly, the view
-                // and the pointer stay on the app; the dock and the strip say
-                // it is there (urgent, once it is mapped: showBesides).
-                w->m_state |= Desktop::View::WINDOW_STATE_NO_INITIAL_FOCUS;
-                g_unasked.emplace_back(w);
-            }
+            // WindowPlacement defers focus until after the map, while still
+            // allowing the new window to start maximized or fullscreen.
+            (prompted ? g_asked : g_unasked).emplace_back(w);
             // SHOWN ON ITS DESKTOP (user, 2026-11-09: "it opens it in the next
             // desktop but it's not visible until i switch away then switch
             // back, OR I go to overview"). The rest of Hyprland's map still
@@ -856,7 +941,9 @@ namespace Hyprdrive::FullscreenDesktop {
         void showBesides() {
             for (const auto& REF : g_besides) {
                 const auto W = REF.lock();
-                if (!W || !W->mapped() || !W->m_workspace || Fullscreen::controller()->hasFullscreen(W->m_workspace))
+                if (!W || !W->mapped() || !DesktopOrder::ordinary(W->m_workspace))
+                    continue;
+                if (const auto OWNER = appOn(W->m_workspace); OWNER && OWNER != W)
                     continue;
                 W->fullscreenPolicy().setAllowedOverFullscreen(true);
                 W->updateFullscreenInputState();
@@ -865,7 +952,7 @@ namespace Hyprdrive::FullscreenDesktop {
             }
             g_besides.clear();
             for (const auto& REF : std::exchange(g_asked, {}))
-                if (const auto W = REF.lock(); W && W->mapped() && W->m_workspace && DesktopOrder::ordinary(W->m_workspace))
+                if (const auto W = REF.lock(); W && W->mapped() && DesktopOrder::ordinary(W->m_workspace) && !W->m_ruleApplicator->noFocus().valueOrDefault())
                     if (const auto MON = W->m_workspace->m_monitor.lock()) {
                         show(MON, W->m_workspace);
                         Desktop::focusState()->fullWindowFocus(W, Desktop::FOCUS_REASON_OTHER);
@@ -1012,8 +1099,8 @@ namespace Hyprdrive::FullscreenDesktop {
         // overview or the strip, a dispatcher, Super+Shift+N. Only a MOVE:
         // another window put on a fullscreen app's desktop is not one (a game
         // keeps its fullscreen, FullscreenGuard). Moved to an empty desktop it
-        // stays fullscreen there, alone -- its own desktop again. Real
-        // fullscreen only here, as for the trips; a maximized window: maximized() below.
+        // stays fullscreen there, alone -- its own desktop again. The two
+        // modes differ only in how client re-assertions are suppressed.
         // ...AND STAYS OUT: a Wine game asks for fullscreen again the moment
         // it is taken out (rig: wine_state.exe was back in fullscreen and on a
         // trip of its own within a second). While it stays on that desktop
@@ -1070,7 +1157,7 @@ namespace Hyprdrive::FullscreenDesktop {
             Time::steady_tp at;
         };
         std::vector<SUnmaxed> g_unmaxed;
-        void unmaximize(const PHLWINDOW& w) {
+        void clearMode(const PHLWINDOW& w) {
             ++g_busy;
             Fullscreen::controller()->setFullscreenMode(w, Fullscreen::FSMODE_NONE, Fullscreen::FSMODE_NONE);
             --g_busy;
@@ -1083,7 +1170,7 @@ namespace Hyprdrive::FullscreenDesktop {
                 if (!maximized(W))
                     return false;
                 trace(std::format("{} maximized itself again on {}: un-maximized, its requests ignored while it shares the desktop", W->metadata().appID(), Hyprdrive::Compat::id(W->m_workspace)));
-                unmaximize(W);
+                clearMode(W);
                 holdOut(W, HOLD_MAXIMIZE);
                 return true;
             });
@@ -1111,28 +1198,27 @@ namespace Hyprdrive::FullscreenDesktop {
         // Not a move: a window opening over a fullscreen app (besideFullscreen
         // sends it on), our own trip moves (g_busy), a window coming back out
         // of the minimize stash or a scratchpad (SMoved::arrived).
-        void arrivedOnFullscreen(const PHLWINDOW& w, const std::vector<std::pair<PHLWINDOWREF, bool>>& hosts) {
-            for (const auto& [REF, WASFS] : hosts) {
+        void arrivedOnFullscreen(const PHLWINDOW& w, const Hosts& hosts) {
+            for (const auto& [REF, MODES] : hosts) {
                 const auto X = REF.lock();
                 if (!X || X == w || !X->mapped() || X->m_workspace != w->m_workspace)
                     continue;
-                if (!WASFS) {
+                // A deliberate move gives this workspace to both windows. End
+                // either kind of trip here before reconcile can send it home.
+                const bool TRIP = std::erase_if(g_trips, [&](const STrip& t) { return t.win.lock() == X; }) > 0;
+                std::erase_if(g_settled, [&](const PHLWINDOWREF& r) { return !r || r.lock() == X; });
+                if (FullscreenCarry::hostMode(MODES, modesOf(X)).internal == Fullscreen::FSMODE_MAXIMIZED) {
                     trace(std::format("{} moved onto {}: maximized {} un-maximized", w->metadata().appID(), Hyprdrive::Compat::id(w->m_workspace), X->metadata().appID()));
                     if (maximized(X))
-                        unmaximize(X);
+                        clearMode(X);
                     std::erase_if(g_unmaxed, [&](const SUnmaxed& u) { return !u.win || u.win.lock() == X; });
                     g_unmaxed.push_back({X, X->m_workspace, Time::steadyNow()});
                     continue;
                 }
-                const bool TRIP = std::erase_if(g_trips, [&](const STrip& t) { return t.win.lock() == X; }) > 0;
                 trace(std::format("{} moved onto {}: fullscreen {} out of fullscreen{}", w->metadata().appID(), Hyprdrive::Compat::id(w->m_workspace), X->metadata().appID(),
                                   TRIP ? ", its trip ends here (nothing owed)" : ""));
-                std::erase_if(g_settled, [&](const PHLWINDOWREF& r) { return !r || r.lock() == X; });
-                if (fullscreen(X)) {
-                    ++g_busy;
-                    Fullscreen::controller()->setFullscreenMode(X, Fullscreen::FSMODE_NONE, Fullscreen::FSMODE_NONE);
-                    --g_busy;
-                }
+                if (fullscreen(X))
+                    clearMode(X);
                 holdOut(X);
             }
         }
@@ -1150,24 +1236,22 @@ namespace Hyprdrive::FullscreenDesktop {
         // the user's own fullscreen still works (scratchpadFullscreen: it takes
         // the window out of the scratchpad). A trip's window has the same in the
         // trips' "sent elsewhere". Alone there, a fullscreen window stays so.
-        void intoScratchpad(const PHLWINDOW& w, const std::vector<std::pair<PHLWINDOWREF, bool>>& hosts) {
-            const auto OUT = [&](const PHLWINDOW& x, const char* how) {
-                trace(std::format("{} {} scratchpad {}: out of fullscreen there", x->metadata().appID(), how, x->m_workspace->displayName()));
+        void intoScratchpad(const PHLWINDOW& w, const Hosts& hosts) {
+            const auto OUT = [&](const PHLWINDOW& x, FullscreenCarry::SMode before, std::string_view how) {
+                const auto MODE = FullscreenCarry::hostMode(before, modesOf(x));
+                trace(std::format("{} {} scratchpad {}: windowed there", x->metadata().appID(), how, x->m_workspace->displayName()));
                 std::erase_if(g_settled, [&](const PHLWINDOWREF& r) { return !r || r.lock() == x; });
-                if (fullscreen(x)) {
-                    ++g_busy;
-                    Fullscreen::controller()->setFullscreenMode(x, Fullscreen::FSMODE_NONE, Fullscreen::FSMODE_NONE);
-                    --g_busy;
-                }
-                holdOut(x);
+                if (dedicated(x))
+                    clearMode(x);
+                holdOut(x, MODE.internal == Fullscreen::FSMODE_MAXIMIZED ? HOLD_MAXIMIZE : HOLD_FULLSCREEN);
             };
-            if (fullscreen(w)) {
-                OUT(w, "moved into");
+            if (dedicated(w)) {
+                OUT(w, modesOf(w), "moved into");
                 return;
             }
-            for (const auto& [REF, WASFS] : hosts)
-                if (const auto X = REF.lock(); X && X != w && WASFS && X->mapped() && X->m_workspace == w->m_workspace)
-                    OUT(X, std::format("joined by {} in", w->metadata().appID()).c_str());
+            for (const auto& [REF, MODES] : hosts)
+                if (const auto X = REF.lock(); X && X != w && X->mapped() && X->m_workspace == w->m_workspace)
+                    OUT(X, MODES, std::format("joined by {} in", w->metadata().appID()));
         }
 
         // BACK BESIDE, NOT BEHIND (owner, 2026-12-17: "windows cannot move to
@@ -1178,13 +1262,13 @@ namespace Hyprdrive::FullscreenDesktop {
         // `arrived` false) onto a desktop where an app is fullscreen goes on to
         // the desktop beside it, as a window opening over it does
         // (besideFullscreen): the app stays fullscreen. Not a floating window
-        // or one tagged hyprdrive-over-fullscreen (Quick Look, Sushi).
+        // or one tagged hyprmosaic-over-fullscreen (Quick Look, Sushi).
         // general:returns_beside_fullscreen, on.
-        bool returnBeside(const PHLWINDOW& w, const std::vector<std::pair<PHLWINDOWREF, bool>>& hosts) {
-            static auto& ON = Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:general:returns_beside_fullscreen");
+        bool returnBeside(const PHLWINDOW& w, const Hosts& hosts, bool restoring = false) {
+            static auto& ON = Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:general:returns_beside_fullscreen");
             if (!*ON || !w || w->isFloating() || mode() == "stay")
                 return false;
-            if (w->m_ruleApplicator && w->m_ruleApplicator->m_tagKeeper.isTagged("hyprdrive-over-fullscreen"))
+            if (w->m_ruleApplicator && w->m_ruleApplicator->m_tagKeeper.isTagged("hyprmosaic-over-fullscreen"))
                 return false;
             const auto WS = w->m_workspace;
             if (!WS || !DesktopOrder::ordinary(WS))
@@ -1192,10 +1276,14 @@ namespace Hyprdrive::FullscreenDesktop {
             // The app fullscreen there as it arrived: the desktop's fullscreen
             // window (Hyprland keeps it named while it takes the app out of
             // fullscreen for the arrival), or one SMoved::hosts saw.
-            PHLWINDOW APP = Fullscreen::controller()->getFullscreenWindow(WS);
-            for (const auto& [REF, WASFS] : hosts)
-                if (const auto X = REF.lock(); !APP && WASFS && X && X != w && X->mapped() && X->m_workspace == WS)
-                    APP = X;
+            PHLWINDOW APP = appOn(WS);
+            auto      modes = modesOf(APP);
+            for (const auto& [REF, MODES] : hosts)
+                if (const auto X = REF.lock(); X && (!APP || APP == X) && X != w && X->mapped() && X->m_workspace == WS) {
+                    APP   = X;
+                    modes = FullscreenCarry::hostMode(MODES, modes);
+                    break;
+                }
             if (!APP || APP == w || !APP->mapped())
                 return false;
             const auto MON = WS->m_monitor.lock();
@@ -1212,13 +1300,11 @@ namespace Hyprdrive::FullscreenDesktop {
             ++g_busy;
             (void)::Config::Actions::moveToWorkspace(SPACE, true, w);
             --g_busy;
-            // Hyprland took the app out of fullscreen for the arrival: back in.
-            if (APP->mapped() && !fullscreen(APP)) {
-                ++g_busy;
-                Fullscreen::controller()->setFullscreenMode(APP, Fullscreen::FSMODE_FULLSCREEN, Fullscreen::FSMODE_FULLSCREEN);
-                --g_busy;
-            }
-            if (MON->m_activeWorkspace == WS || MON->m_activeWorkspace == SPACE) {
+            if (w->m_workspace != SPACE)
+                return false;
+            if (APP->m_workspace == WS)
+                restoreModes(APP, modes);
+            if (!restoring && (MON->m_activeWorkspace == WS || MON->m_activeWorkspace == SPACE)) {
                 show(MON, SPACE);
                 Desktop::focusState()->fullWindowFocus(w, Desktop::FOCUS_REASON_OTHER);
             }
@@ -1239,13 +1325,13 @@ namespace Hyprdrive::FullscreenDesktop {
                 }
                 if (!DesktopOrder::ordinary(W->m_workspace) || othersOn(W->m_workspace, W) == 0)
                     continue;
-                if (!M.arrived && !fullscreen(W) && returnBeside(W, M.hosts))
+                if (!M.arrived && !dedicated(W) && returnBeside(W, M.hosts))
                     continue;
-                if (M.arrived && !maximized(W) && !fullscreen(W))
+                if (M.arrived && !dedicated(W))
                     arrivedOnFullscreen(W, M.hosts);
                 if (maximized(W)) {
                     trace(std::format("{} moved onto {} with other windows: un-maximized", W->metadata().appID(), Hyprdrive::Compat::id(W->m_workspace)));
-                    unmaximize(W);
+                    clearMode(W);
                     std::erase_if(g_unmaxed, [&](const SUnmaxed& u) { return !u.win || u.win.lock() == W; });
                     g_unmaxed.push_back({W, W->m_workspace, Time::steadyNow()});
                     continue;
@@ -1254,9 +1340,7 @@ namespace Hyprdrive::FullscreenDesktop {
                     continue;
                 trace(std::format("{} moved onto {} with other windows: out of fullscreen", W->metadata().appID(), Hyprdrive::Compat::id(W->m_workspace)));
                 std::erase_if(g_settled, [&](const PHLWINDOWREF& r) { return !r || r.lock() == W; });
-                ++g_busy;
-                Fullscreen::controller()->setFullscreenMode(W, Fullscreen::FSMODE_NONE, Fullscreen::FSMODE_NONE);
-                --g_busy;
+                clearMode(W);
                 holdOut(W);
             }
         }
@@ -1293,7 +1377,7 @@ namespace Hyprdrive::FullscreenDesktop {
                 const auto APP   = L.app.lock();
                 const auto SPACE = L.space.lock();
                 const auto MON   = L.mon.lock();
-                FullscreenBook::SLinkFacts f{.appAlive = APP && APP->mapped(), .appFullscreen = APP && fullscreen(APP) && APP->m_workspace == L.appSpace.lock(),
+                FullscreenBook::SLinkFacts f{.appAlive = APP && APP->mapped(), .appFullscreen = APP && dedicated(APP) && APP->m_workspace == L.appSpace.lock(),
                                              .spaceAlive = SPACE && DesktopOrder::ordinary(SPACE), .driving = anyDriving()};
                 std::string foreignOne;
                 if (f.spaceAlive)
@@ -1327,7 +1411,7 @@ namespace Hyprdrive::FullscreenDesktop {
                     trace(std::format("beside {} emptied: back to fullscreen {} on {}", placeOf(L), APP->metadata().appID(), Hyprdrive::Compat::id(APP->m_workspace)));
                     show(MON, APP->m_workspace);
                     Desktop::focusState()->fullWindowFocus(APP, Desktop::FOCUS_REASON_OTHER);
-                    if (FullscreenGuard::isGame(APP))
+                    if (fullscreen(APP) && FullscreenGuard::isGame(APP))
                         FullscreenGuard::resumePointerLock();
                 } else
                     trace(std::format("beside link at {} ends{}", placeOf(L), f.foreign ? ": a desktop of its own now (" + foreignOne + ")" : ""));
@@ -1404,10 +1488,10 @@ namespace Hyprdrive::FullscreenDesktop {
             Desktop::focusState()->fullWindowFocus(w, Desktop::FOCUS_REASON_OTHER);
         }
         void scratchpadFullscreen() {
-            const bool ON = Config::getValue<bool>("plugin:hyprdrive:general:scratchpad_fullscreen_desktop");
+            const bool ON = Config::getValue<bool>("plugin:hyprmosaic:general:scratchpad_fullscreen_desktop");
             for (const auto& REF : std::exchange(g_madeFullscreen, {})) {
                 const auto W = REF.lock();
-                if (!W || !W->mapped() || !fullscreen(W) || !Scratchpad::isScratchpad(W->m_workspace) || othersOn(W->m_workspace, W) == 0)
+                if (!W || !W->mapped() || !dedicated(W) || !Scratchpad::isScratchpad(W->m_workspace) || othersOn(W->m_workspace, W) == 0)
                     continue;
                 if (!ON) {
                     trace(std::format("{} fullscreen in scratchpad {} with others: stays (general:scratchpad_fullscreen_desktop off)", W->metadata().appID(), W->m_workspace->displayName()));
@@ -1420,6 +1504,17 @@ namespace Hyprdrive::FullscreenDesktop {
         int reconcile(void*) {
             if (!g_pCompositor || g_pCompositor->m_isShuttingDown)
                 return 0;
+            // A close or a manual move off the stash bypasses afterRestore.
+            std::erase_if(g_parked, [](const SParkedOwner& p) {
+                const auto W = p.win.lock();
+                if (W && W->mapped() && Minimize::isStash(W->m_workspace))
+                    return false;
+                // Closing a minimized owner must not pull a replacement
+                // window off the desktop or switch away from it.
+                if ((W && W->mapped()) || othersOn(p.space, W) > 0)
+                    detachParkedTrip(p);
+                return true;
+            });
             // TWO DESKTOPS ON ONE NUMBER (left by the old half-applied
             // renumber, or by anything else): pulled apart at load and when a
             // monitor comes or goes -- the fuller keeps the number, the other
@@ -1430,13 +1525,17 @@ namespace Hyprdrive::FullscreenDesktop {
             showBesides();
             movedOntoOthers();
             origins();
-            std::erase_if(g_settled, [](const PHLWINDOWREF& r) { const auto W = r.lock(); return !W || !W->mapped() || !fullscreen(W); });
+            std::erase_if(g_settled, [](const PHLWINDOWREF& r) { const auto W = r.lock(); return !W || !W->mapped() || !dedicated(W); });
             // Trips.
             for (auto it = g_trips.begin(); it != g_trips.end();) {
                 const STrip T     = *it;
                 const auto  W     = T.win.lock();
                 const auto  SPACE = T.space.lock();
-                if (W && W->mapped() && SPACE && W->m_workspace == SPACE && fullscreen(W)) {
+                if (W && W->mapped() && Minimize::isStash(W->m_workspace) && std::ranges::any_of(g_parked, [&](const auto& p) { return p.win.lock() == W; })) {
+                    ++it;
+                    continue;
+                }
+                if (W && W->mapped() && SPACE && W->m_workspace == SPACE && dedicated(W)) {
                     it->unmappedAt.reset();
                     ++it; // where it belongs
                     continue;
@@ -1475,13 +1574,15 @@ namespace Hyprdrive::FullscreenDesktop {
                     // exited from fullscreen and land in the desktop with
                     // windows that it was intended to go into"): it stays.
                     trace(std::format("{} sent to {}: it stays there", W->metadata().appID(), Hyprdrive::Compat::id(W->m_workspace)));
-                    ++g_busy;
-                    if (fullscreen(W) && othersOn(W->m_workspace, W) > 0) {
-                        Fullscreen::controller()->setFullscreenMode(W, Fullscreen::FSMODE_NONE, Fullscreen::FSMODE_NONE);
-                        holdOut(W);
+                    if (dedicated(W) && othersOn(W->m_workspace, W) > 0) {
+                        const bool MAXIMIZED = maximized(W);
+                        clearMode(W);
+                        if (MAXIMIZED && !Scratchpad::isScratchpad(W->m_workspace))
+                            g_unmaxed.push_back({W, W->m_workspace, Time::steadyNow()});
+                        else
+                            holdOut(W, MAXIMIZED ? HOLD_MAXIMIZE : HOLD_FULLSCREEN);
                     }
-                    --g_busy;
-                    if (fullscreen(W))
+                    if (dedicated(W))
                         g_settled.emplace_back(W);
                     // Into a scratchpad (Super+Alt+S) the view goes home, as when
                     // the app closes: show() takes a desktop number, and the
@@ -1489,7 +1590,7 @@ namespace Hyprdrive::FullscreenDesktop {
                     if (const auto MON = T.mon.lock(); MON && SPACE && MON->m_activeWorkspace == SPACE && Scratchpad::isScratchpad(W->m_workspace)) {
                         if (const auto BACK = backAfterClose(T.home.lock(), T.homeAt, MON, SPACE))
                             show(MON, BACK);
-                    } else if (const auto MON = T.mon.lock(); MON && SPACE && MON->m_activeWorkspace == SPACE && W->m_workspace->m_monitor.lock() == MON)
+                    } else if (const auto MON = T.mon.lock(); MON && SPACE && MON->m_activeWorkspace == SPACE && DesktopOrder::ordinary(W->m_workspace) && W->m_workspace->m_monitor.lock() == MON)
                         show(MON, W->m_workspace);
                 }
                 endTrip(T, W);
@@ -1498,7 +1599,7 @@ namespace Hyprdrive::FullscreenDesktop {
             scratchpadFullscreen();
             // New fullscreen windows.
             for (const auto& W : Desktop::windowState()->windows())
-                if (W && W->mapped() && fullscreen(W) && DesktopOrder::ordinary(W->m_workspace) && W->m_workspace->m_monitor.lock() && !tripOf(W) &&
+                if (W && W->mapped() && DesktopOrder::ordinary(W->m_workspace) && W->m_workspace->m_monitor.lock() && dedicated(W) && !tripOf(W) &&
                     std::ranges::none_of(g_settled, [&](const PHLWINDOWREF& r) { return r.lock() == W; }))
                     startTrip(W);
             // Beside links, before the debts they end in.
@@ -1643,6 +1744,80 @@ namespace Hyprdrive::FullscreenDesktop {
         return w && g_carrying.home == home && g_carrying.win.lock() == w;
     }
 
+    void beforeMinimize(const PHLWINDOW& w) {
+        if (!w || !DesktopOrder::ordinary(w->m_workspace))
+            return;
+        // The Dock has already captured its starting box. The desktop slide
+        // must stop writing to it, including when it is a travelling neighbour.
+        std::erase_if(g_travels, [&](const STravel& t) { return t.win.lock() == w; });
+        TripFrame::cancel(w);
+        const auto MODES = modesOf(w);
+        if (!FullscreenCarry::dedicated(MODES))
+            return;
+        std::erase_if(g_parked, [&](const SParkedOwner& p) { return !p.win || p.win.lock() == w; });
+        g_parked.push_back({w, w->m_workspace, MODES});
+        // Keep the client's fullscreen request while it is stashed. Hyprland
+        // stores a second copy in the old layout handler. Forget that copy
+        // before floating, or coming home from a new desktop resurrects the
+        // old client mode even after the user has left Max or fullscreen.
+        const auto algorithm = w->m_workspace->space()->algorithm();
+        WP<Fullscreen::IFullscreenHandler> handler;
+        if (w->isFloating())
+            handler = algorithm->floatingAlgo()->getFSHandler();
+        else if (Fullscreen::controller()->layoutManagedFS(w))
+            handler = algorithm->tiledAlgo()->getFSHandler();
+        else
+            handler = algorithm->tiledAlgo()->Layout::IModeAlgorithm::getFSHandler();
+        ++g_busy;
+        Fullscreen::controller()->setFullscreenMode(w, Fullscreen::FSMODE_NONE, std::nullopt, std::nullopt, Fullscreen::FULLSCREEN_MUTATION_TRANSFER);
+        if (handler && MODES.client != Fullscreen::FSMODE_NONE)
+            handler->setTargetFullscreenModeClient(w->windowTarget(), Fullscreen::FSMODE_NONE);
+        --g_busy;
+    }
+
+    void afterRestore(const PHLWINDOW& w, bool failedMinimize) {
+        if (!w || !w->mapped() || !DesktopOrder::ordinary(w->m_workspace))
+            return;
+        const auto IT = std::ranges::find_if(g_parked, [&](const SParkedOwner& p) { return p.win.lock() == w; });
+        if (failedMinimize) {
+            if (IT != g_parked.end()) {
+                const auto OWNER = *IT;
+                g_parked.erase(IT);
+                if (w->m_workspace == OWNER.space)
+                    restoreModes(w, OWNER.modes);
+            }
+            return;
+        }
+        // A restore is not a deliberate move onto another window. Resolve
+        // conflicts before focus can take a new owner out of its mode, and
+        // before the Dock asks the layout where its flight should land.
+        Hosts hosts;
+        std::erase_if(g_moved, [&](SMoved& move) {
+            if (move.win.lock() != w)
+                return false;
+            hosts = std::move(move.hosts);
+            return true;
+        });
+        if (IT == g_parked.end()) {
+            if (g_timer && !dedicated(w))
+                returnBeside(w, hosts, true);
+            return;
+        }
+        const auto OWNER = *IT;
+        g_parked.erase(IT);
+        std::erase_if(g_unmaxed, [&](const SUnmaxed& u) { return u.win.lock() == w; });
+        if (g_timer && (w->m_workspace != OWNER.space || othersOn(w->m_workspace, w) > 0)) {
+            detachParkedTrip(OWNER);
+            std::erase_if(g_settled, [&](const PHLWINDOWREF& r) { return r.lock() == w; });
+            if (w->m_workspace->m_monitor)
+                startTrip(w, true);
+        }
+        if (const auto COVER = appOn(w->m_workspace); !COVER || COVER == w)
+            restoreModes(w, OWNER.modes);
+        if (g_timer)
+            arm(1);
+    }
+
     PHLWINDOW fullscreenAppOn(const PHLWORKSPACE& ws) {
         return appOn(ws);
     }
@@ -1651,14 +1826,14 @@ namespace Hyprdrive::FullscreenDesktop {
         return besideFullscreen(w, prompted);
     }
 
-    void openedOn(const PHLWINDOW& w, bool prompted) {
+    bool openedOn(const PHLWINDOW& w, bool prompted) {
         if (!w || !w->m_workspace)
-            return;
+            return false;
         for (auto& L : g_links)
             if (L.space.lock() == w->m_workspace) {
                 join(L, w);
                 trace(std::format("{} opened on beside {}: joins it", w->metadata().appID(), Hyprdrive::Compat::id(w->m_workspace)));
-                return;
+                return false;
             }
         // OPENED ON A DESKTOP STILL OWED FOR A FULLSCREEN APP (the race the
         // 30-cycle gate found): the way back ended the link, and a window
@@ -1681,20 +1856,20 @@ namespace Hyprdrive::FullscreenDesktop {
             const auto HOME = it->home.lock();
             const auto MON  = it->mon.lock();
             if (!FullscreenBook::relink({.besideDebt    = true,
-                                         .appFullscreen = APP && APP->mapped() && fullscreen(APP) && HOME && APP->m_workspace == HOME,
+                                         .appFullscreen = APP && APP->mapped() && dedicated(APP) && HOME && APP->m_workspace == HOME,
                                          .sameMonitor   = MON && WS->m_monitor.lock() == MON}))
-                return;
+                return false;
             SLink l{.app = APP, .appSpace = HOME, .space = WS, .mon = MON, .at = Hyprdrive::Compat::id(WS), .owes = true, .wanted = prompted,
                     .wins = it->wins, .pids = it->pids, .classes = it->classes};
             g_debts.erase(it);
             join(l, w);
             g_links.push_back(std::move(l));
             trace(std::format("{} opened on owed beside {}: the link again{}", w->metadata().appID(), Hyprdrive::Compat::id(WS), prompted ? "" : " (unasked: not shown)"));
-            w->m_state |= Desktop::View::WINDOW_STATE_NO_INITIAL_FOCUS;
             (prompted ? g_asked : g_unasked).emplace_back(w);
             arm(1);
-            return;
+            return true;
         }
+        return false;
     }
 
     bool isFullscreenDesktop(const PHLWORKSPACE& ws) {
@@ -1702,7 +1877,7 @@ namespace Hyprdrive::FullscreenDesktop {
     }
 
     namespace {
-        constexpr const char* SAVED_ENV = "HYPRDRIVE_FSDESK_STATE";
+        constexpr const char* SAVED_ENV = "HYPRMOSAIC_FSDESK_STATE";
 
         template <class T>
         std::uintptr_t addr(const T& p) {
@@ -1832,11 +2007,12 @@ namespace Hyprdrive::FullscreenDesktop {
                     g_lastSpace.emplace_back(w, w->m_workspace);
                 else
                     LAST->second = w->m_workspace;
-                if (!tripOf(w)) {
+                if (!tripOf(w) && !Minimize::isStash(w->m_workspace)) {
                     SMoved m{.win = w, .arrived = ARRIVED};
                     for (const auto& X : Desktop::windowState()->windows())
-                        if (X && X != w && X->mapped() && X->m_workspace == w->m_workspace && (fullscreen(X) || maximized(X)))
-                            m.hosts.emplace_back(X, fullscreen(X));
+                        if (X && X != w && X->mapped() && X->m_workspace == w->m_workspace)
+                            if (const auto MODES = modesOf(X); FullscreenCarry::dedicated(MODES))
+                                m.hosts.emplace_back(X, MODES);
                     g_moved.push_back(std::move(m));
                 }
             }
@@ -1848,7 +2024,7 @@ namespace Hyprdrive::FullscreenDesktop {
                 arm(1);
         });
         g_closeHook = Event::bus()->m_events.window.close.listen([](PHLWINDOW) {
-            if (!g_trips.empty() || !g_debts.empty() || !g_heldOut.empty() || !g_origins.empty() || !g_links.empty())
+            if (!g_trips.empty() || !g_debts.empty() || !g_heldOut.empty() || !g_origins.empty() || !g_links.empty() || !g_parked.empty())
                 arm(1);
         });
     }
@@ -1898,6 +2074,9 @@ namespace Hyprdrive::FullscreenDesktop {
             g_timer = nullptr;
         }
         g_trips.clear();
+        // g_parked survives until Minimize::restoreAllForUnload() later in
+        // PLUGIN_EXIT, after the compositor has switched layouts.
+        std::erase_if(g_parked, [](const SParkedOwner& p) { return !p.win || !p.win->mapped() || !Minimize::isStash(p.win->m_workspace); });
         g_debts.clear();
         g_given.clear();
         g_settled.clear();

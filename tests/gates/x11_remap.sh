@@ -37,7 +37,7 @@ remap() { say unmap; wait_for 4 '! mapped'; for c in "$@"; do say "$c"; done; sa
 netstate() { SU env DISPLAY="$D" xprop -id "$XID" _NET_WM_STATE 2>&1 | head -1; }
 
 rig_start
-cfg '{plugin={hyprdrive={general={open_tiled=true}}}}'; sleep 0.3
+cfg '{plugin={hyprmosaic={general={open_tiled=true}}}}'; sleep 0.3
 trace_on
 wait_for 6 '[ -n "$(xdisplay)" ]' || { $R win env DISPLAY=:99 true >/dev/null 2>&1; wait_for 6 '[ -n "$(xdisplay)" ]'; }
 D=$(xdisplay); [ -n "$D" ] || skip "XWayland never announced a display"

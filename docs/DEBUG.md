@@ -1,4 +1,4 @@
-# The `hyprdrive:debug` dispatcher
+# The `hyprmosaic:debug` dispatcher
 
 Diagnostics and test hooks. They are permanent rather than probe builds because
 reading the answer out of the running compositor costs nothing when nobody asks.
@@ -9,18 +9,18 @@ text**, so `hyprctl dispatch` prints it (and it also goes to the Hyprland log).
 From a Lua config or `hyprctl` (Hyprland 0.57, Lua):
 
 ```sh
-hyprctl dispatch 'hl.plugin.hyprdrive.debug("frames")'
-hyprctl eval 'hl.dispatch(hl.plugin.hyprdrive.debug("gesture swipe 3 up 400"))'
+hyprctl dispatch 'hl.plugin.hyprmosaic.debug("frames")'
+hyprctl eval 'hl.dispatch(hl.plugin.hyprmosaic.debug("gesture swipe 3 up 400"))'
 ```
 
-From a hyprlang config: `hyprctl dispatch hyprdrive:debug frames`.
+From a hyprlang config: `hyprctl dispatch hyprmosaic:debug frames`.
 
 | topic | what it does |
 | --- | --- |
 | `frames` | why each monitor is repainting right now (cadence, open overview, previews) |
-| `mem` | what hyprdrive holds on the GPU, as far as it can count it |
+| `mem` | what hyprmosaic holds on the GPU, as far as it can count it |
 | `identity` | per mapped window, what AppIdentity's **fast tier** resolves (src/apps/identity/): the window's class, title, pid, X id, then key, name, icon (`theme:` / `file:`), family, confidence, which resolver answered, the dock group key it would use, NOT-PLACEABLE when it is, and the evidence. Built from Hyprland's in-memory window fields only, with whatever Steam/Lutris index is published -- no /proc, X property or disk read on the compositor thread, so a Wine or umu window shows today's class answer until the identity worker exists. Nothing consumes it yet |
-| `hooks` | every Hyprland function hyprdrive hooked, in creation order: owner, name, address, signature -- name and signature demangled, also for a hook asked for by its mangled symbol (FunctionHooks.hpp) |
+| `hooks` | every Hyprland function hyprmosaic hooked, in creation order: owner, name, address, signature -- name and signature demangled, also for a hook asked for by its mangled symbol (FunctionHooks.hpp) |
 | `motion` | which `animation:curve` preset is in use, sampled; then, per motion-blur site since the last `motion` read, how often it asked for a smear / got one / handed one to the renderer, the mean and longest trail (logical px), and the shutter factor (FlightBlur.hpp) |
 | `desktop` | Super+scroll and the per-cause desktop animations: the keys, what caused the last desktop switch and whether it snapped, the wheel's notch bank |
 | `dockmenu` | the dock's hover pane (its drawn box and each preview cell, with the window's title), the open dock menu: app or window scope, its plate, every row's kind/label/box with its buttons, and the row previews with their fade level, then each app icon (`icon <class> <box>`) and each location or stack (`location <uri> <box>`, the Trash's is `trash:///`) -- all in global logical px |
@@ -54,7 +54,7 @@ points real ones use:
   reaches `CTrackpadGestures`, which runs whichever gesture is bound for that
   finger count and direction: the overview, the workspace swipe with its
   detents, the scratchpad, fullscreen/close, or anything else bound with
-  `hl.plugin.hyprdrive.gesture{...}`. It ends at the pointer-gestures protocol.
+  `hl.plugin.hyprmosaic.gesture{...}`. It ends at the pointer-gestures protocol.
 - **`frame` steps** go to FingerSwipe's raw-finger handler, the one
   TouchpadRaw calls for each evdev frame. This is what `gestures:keep_swipe`
   and `gestures:swipe_while_dragging` act on.
@@ -68,7 +68,7 @@ points real ones use:
   lets a swipe that starts inside a cancelled hold's grace stop a click.
 
 Bind the gestures first, because a vanilla test config has none. For example:
-`hl.plugin.hyprdrive.gesture({ fingers = 3, direction = "up" })`.
+`hl.plugin.hyprmosaic.gesture({ fingers = 3, direction = "up" })`.
 
 ### The script
 
@@ -123,8 +123,8 @@ hl.sh gesture 'drag 3 up 12'
 hl.sh gesture 'pinch 4 out 0.4 15 10'
 
 # click gestures, bound with direction = "click":
-#   hl.plugin.hyprdrive.gesture({ fingers = 3, direction = "click", action = "overview" })
-#   hl.plugin.hyprdrive.gesture({ fingers = 4, direction = "click", action = "close" })
+#   hl.plugin.hyprmosaic.gesture({ fingers = 3, direction = "click", action = "overview" })
+#   hl.plugin.hyprmosaic.gesture({ fingers = 4, direction = "click", action = "close" })
 hl.sh gesture 'click 3'                               # overview opens (again: closes)
 hl.sh gesture 'click 4'                               # the focused window closes, 80 ms later
 # the 80 ms grace: a cancelled 4-finger hold is also how every 4-finger swipe
@@ -139,8 +139,8 @@ hl.sh gesture 'hold begin 4; wait 1000; hold end'     # nothing
 hl.sh gesture state
 ```
 
-Set `HYPRDRIVE_CLICK_LOG=1` in the compositor's environment to log every
-click-gesture decision to `hyprdrive-click.log` (see "Debug files" below).
+Set `HYPRMOSAIC_CLICK_LOG=1` in the compositor's environment to log every
+click-gesture decision to `hyprmosaic-click.log` (see "Debug files" below).
 
 What it does not cover: anything that needs libinput's own timing or
 acceleration. The deltas and hold durations are taken exactly as given.
@@ -160,17 +160,17 @@ headless harness, `$XDG_RUNTIME_DIR` is the instance's own `/tmp/hl-<name>/rt`.
 
 | file | what it is |
 | --- | --- |
-| `hyprdrive-compat.log` | each use of a pre-rename name, and the one warning. Truncated at plugin load |
-| `hyprdrive-click.log` | click-gesture decisions, written only with `HYPRDRIVE_CLICK_LOG=1` |
+| `hyprmosaic-compat.log` | each use of a pre-rename name, and the one warning. Truncated at plugin load |
+| `hyprmosaic-click.log` | click-gesture decisions, written only with `HYPRMOSAIC_CLICK_LOG=1` |
 | `ovdbg.log` | the dock's flight lifecycle, written only with `dock:flight_log = true` |
-| `hyprdrive-openprof.on` | if present, each overview open writes `hyprdrive-openprof.log` |
-| `hyprdrive-openprof.ab` | if present, the open profiler alternates `render:new_render_scheduling` |
-| `hyprdrive-profile.on` | if present at plugin load, the search profiler writes `hyprdrive-prof.log` (as do `HYPRDRIVE_PROFILE` / `SCROLLOVERVIEW_PROFILE`) |
-| `hyprdrive-stacklog.on` | if present, dock stacks write `hyprdrive-stack.log` |
-| `hyprdrive-mosaic.on` | if present (checked each second), Mosaic writes `hyprdrive-mosaic.log`; the overview grid writes `grid` lines there too: every reflow retarget (window, old -> new slot, from where, the frame) and every size change it heard (`pending`, then `adopted` or `rejected`), the follow of an adopted change's size animation (`follow-start`, `follow-end landed|capped|diverted`), and the hysteresis on a size flapping between two values (`latch-on`, `latch-off`) |
+| `hyprmosaic-openprof.on` | if present, each overview open writes `hyprmosaic-openprof.log` |
+| `hyprmosaic-openprof.ab` | if present, the open profiler alternates `render:new_render_scheduling` |
+| `hyprmosaic-profile.on` | if present at plugin load, the search profiler writes `hyprmosaic-prof.log` (as do `HYPRMOSAIC_PROFILE` / `SCROLLOVERVIEW_PROFILE`) |
+| `hyprmosaic-stacklog.on` | if present, dock stacks write `hyprmosaic-stack.log` |
+| `hyprmosaic-mosaic.on` | if present (checked each second), Mosaic writes `hyprmosaic-mosaic.log`; the overview grid writes `grid` lines there too: every reflow retarget (window, old -> new slot, from where, the frame) and every size change it heard (`pending`, then `adopted` or `rejected`), the follow of an adopted change's size animation (`follow-start`, `follow-end landed|capped|diverted`), and the hysteresis on a size flapping between two values (`latch-on`, `latch-off`) |
 
 One file lives elsewhere, because it has to outlive a reboot:
-`$XDG_STATE_HOME/hyprdrive/terminate.log` (`~/.local/state/hyprdrive/` without
+`$XDG_STATE_HOME/hyprmosaic/terminate.log` (`~/.local/state/hyprmosaic/` without
 it; `TerminateLog.hpp`). While the plugin is loaded, a `std::terminate` anywhere
 in the compositor -- the plugin's, Hyprland's or another plugin's -- appends the
 exception in flight (its type and `what()`) or that there was none, and a

@@ -91,6 +91,9 @@ Search::EPress Search::onPointerPress(CSession& S, MONITORID monitor, const Vect
         S.pointer.uiPress = true;
         return EPress::Pill;
     }
+    const auto& WINDOWS = S.layoutOn(monitor).windowRegion;
+    if (!WINDOWS.empty() && WINDOWS.containsPoint(point))
+        return EPress::None;
     if (S.layoutOn(monitor).containerBox.width > 1.F && S.layoutOn(monitor).containerBox.containsPoint(point)) {
         S.pointer.uiPress = true;
         return EPress::Pane;

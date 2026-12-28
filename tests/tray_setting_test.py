@@ -23,7 +23,7 @@ import tempfile
 from importlib.machinery import SourceFileLoader
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-KEY = "plugin:hyprdrive:general:tray_icon"
+KEY = "plugin:hyprmosaic:general:tray_icon"
 fails = checks = 0
 
 
@@ -38,7 +38,7 @@ def check(name, ok, detail=""):
 tmp = pathlib.Path(tempfile.mkdtemp(prefix="hd-tray-setting-"))
 atexit.register(shutil.rmtree, str(tmp), True)
 os.environ["XDG_STATE_HOME"] = str(tmp / "state")
-os.environ["HYPRDRIVE_FRAGMENTS"] = str(tmp / "frag")
+os.environ["HYPRMOSAIC_FRAGMENTS"] = str(tmp / "frag")
 os.environ["XDG_RUNTIME_DIR"] = str(tmp / "run")
 os.environ["HYPRLAND_INSTANCE_SIGNATURE"] = "__none__"
 (tmp / "frag").mkdir(mode=0o700)
@@ -78,7 +78,7 @@ n = reloads()
 hd.set_keys([(KEY, "true")])
 check("set true: one reload", reloads() - n == 1, CALLS)
 n = reloads()
-hd.set_keys([("plugin:hyprdrive:general:scratchpad_bar_exit", "false")])
+hd.set_keys([("plugin:hyprmosaic:general:scratchpad_bar_exit", "false")])
 check("another General switch: no reload", reloads() - n == 0, CALLS)
 
 hd.set_keys([(KEY, "false")])

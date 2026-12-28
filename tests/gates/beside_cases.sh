@@ -30,7 +30,7 @@
 # 2026-11-11 on a4d6892: control FAILS as it must.
 source "$(dirname "$0")/lib.sh"
 gate_begin bsc
-control_build "a4d6892, e.g. /home/dragos/Projects/hyprdrive-native/hyprdrive.so"
+control_build "a4d6892, e.g. /home/dragos/Projects/hyprmosaic-native/hyprmosaic.so"
 source "$(dirname "$0")/blocks.lib"
 cc -O2 -o "$GOUT/x_place" "$ROOT/tests/rig/xstate/x_place.c" $(pkg-config --cflags --libs xcb) || skip "cannot build x_place (xcb headers?)"
 chmod 755 "$GOUT" "$GOUT/x_place"
@@ -117,7 +117,7 @@ xclose orphan; sleep 1; go 1; sleep 1.2; settle 3 ids
 check "D: then the dialog: no desktop left behind" "$(is "$(ids)" "1:1")" "$(ids)"
 
 # ---------------------------------------------------------------- E (stay)
-cfg '{plugin={hyprdrive={general={fullscreen_desktop="stay"}}}}'
+cfg '{plugin={hyprmosaic={general={fullscreen_desktop="stay"}}}}'
 kw s2; S2=$(addr_of s2); focus "$S2"; fs "$S2" set; sleep 1.2; settle 3 ids; START=$(ids)
 asked dialog stayed; sleep 0.9; settle 3 ids
 check "E: stay: no Beside -- the dialog opens on the app's desktop, nothing moves" "$(is "$(win stayed .workspace.id)/$(ids)" "1/1:3")" "stayed on $(win stayed .workspace.id), $(ids) (was $START)"

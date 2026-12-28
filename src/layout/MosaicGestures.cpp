@@ -107,7 +107,7 @@ namespace Hyprdrive::Mosaic {
                 Desktop::viewState()->hitTest().windowAt(p, Desktop::View::RESERVED_EXTENTS | Desktop::View::INPUT_EXTENTS | Desktop::View::ALLOW_FLOATING);
             const bool TOPFLOATS = TOP && TOP->layoutTarget() && TOP->layoutTarget()->floating();
             const auto TRY       = [&](const PHLWINDOW& w) -> Layout::eRectCorner {
-                if (!w || !w->mapped() || w->isHidden() || !w->m_workspace || !w->m_workspace->visible() || Fullscreen::controller()->isFullscreen(w) ||
+                if (!w || !w->mapped() || w->isHidden() || !w->m_workspace || !w->m_workspace->visible() || miniatureBox(w) || Fullscreen::controller()->isFullscreen(w) ||
                     (w->backend().isX11() && w->backend().traits().overrideRedirect) || !w->layoutTarget())
                     return Layout::CORNER_NONE;
                 if (TOPFLOATS && TOP != w)
@@ -182,7 +182,7 @@ namespace Hyprdrive::Mosaic {
 
         // THE TITLES FADE (user, 2026-11-01: "those labels should adopt the
         // same fade in/out animations as the rest of the labels in
-        // hyprdrive"): the dock tooltip's clock and curves (Dock.cpp
+        // hyprmosaic"): the dock tooltip's clock and curves (Dock.cpp
         // TOOLTIP_FADE_MS / _OUT_MS, houseEase), one per window. A title wanted
         // again mid-exit turns around from the alpha it had, no dip to zero.
         constexpr float LABEL_FADE_MS     = Hyprdrive::Motion::LABEL_FADE_IN_MS;  // MotionTimings.hpp
@@ -379,7 +379,7 @@ namespace Hyprdrive::Mosaic {
         // The windows that want a title this frame. None once Super is let go:
         // the titles still up fade out below.
         std::vector<PHLWINDOW> want;
-        const auto             MODE = Hyprdrive::Config::getValue<std::string>("plugin:hyprdrive:mosaic:zoom_labels");
+        const auto             MODE = Hyprdrive::Config::getValue<std::string>("plugin:hyprmosaic:mosaic:zoom_labels");
         if (g_superLabels && g_super != ESuper::IDLE && g_super != ESuper::SPENT && !openScrollOverviewForMonitor(monitor) && (MODE == "hover" || MODE == "all")) {
             // Looked up fresh, not g_labelHover (that only asks for the redraws):
             // a desktop switch under a still pointer changes the window under it.
@@ -551,10 +551,17 @@ namespace Hyprdrive::Mosaic {
             if (const auto M = Desktop::focusState()->monitor(); M && M->m_activeSpecialWorkspace)
                 trace(std::format("click zoom skipped in {}: blocked={} mods={} drag={}", M->m_activeSpecialWorkspace->m_name, blocked, modsNow(),
                                   g_layoutManager && g_layoutManager->dragController()->target() ? 1 : 0));
-        if (PRESSED && !blocked && e.button == BTN_LEFT && modsNow() == 0 && !(g_layoutManager && g_layoutManager->dragController()->target()) &&
-            clickZoomStart()) {
-            g_swallowRelease = true;
-            return true;
+        if (PRESSED && !blocked && e.button == BTN_LEFT && modsNow() == 0 && !(g_layoutManager && g_layoutManager->dragController()->target())) {
+            const auto P = g_pInputManager->getMouseCoordsInternal();
+            if (const auto W = miniatureAt(P); W && !pickerOpen() && !pointerOnChrome(P)) {
+                Desktop::focusState()->fullWindowFocus(W, Desktop::FOCUS_REASON_CLICK);
+                g_swallowRelease = true;
+                return true;
+            }
+            if (clickZoomStart()) {
+                g_swallowRelease = true;
+                return true;
+            }
         }
         // A plain left click on a canvas window pans it into view (clickReveal).
         if (PRESSED && !blocked && e.button == BTN_LEFT && modsNow() == 0 && !(g_layoutManager && g_layoutManager->dragController()->target()))
@@ -623,6 +630,7 @@ namespace Hyprdrive::Mosaic {
         for (auto* A : std::vector<CMosaicAlgorithm*>{g_instances})
             busy |= A->tick(NOW);
         busy |= edgeTick(NOW);
+        busy |= tickMiniatures(NOW);
         if (busy && g_canvasTimer)
             wl_event_source_timer_update(g_canvasTimer, CANVAS_TICK_MS);
         return 0;
@@ -630,6 +638,8 @@ namespace Hyprdrive::Mosaic {
 
     namespace MosaicDetail {
     void armCanvasTick() {
+        if (g_stopping || !g_pCompositor || !g_pCompositor->m_wlEventLoop)
+            return;
         if (!g_canvasTimer)
             g_canvasTimer = wl_event_loop_add_timer(g_pCompositor->m_wlEventLoop, canvasTickCb, nullptr);
         if (g_canvasTimer)
@@ -838,7 +848,7 @@ namespace Hyprdrive::Mosaic {
                 trace(std::format("click zoom refused at {:.0f},{:.0f} in {}: {}", WP.x, WP.y, WM->m_activeSpecialWorkspace->m_name, reason));
             return false;
         };
-        static auto& ON = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:mosaic:click_zoom");
+        static auto& ON = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:mosaic:click_zoom");
         if (!*ON || g_super != ESuper::IDLE || g_fingerZoom || g_pInputManager->isConstrained())
             return why("off/super/finger/constrained");
         if (Hyprdrive::Stacks::isOpen() || Hyprdrive::Dock::menuOpen() || pickerOpen())
@@ -976,7 +986,7 @@ namespace Hyprdrive::Mosaic {
         // holding super and moving mouse also enables zoomed out mode so i can
         // see all my infinite canvas windows"). A shown scratchpad on the
         // canvas is the canvas zoomed; the desktop under it never is.
-        static auto& SCRATCH_ZOOM = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:general:scratchpad_super_zoom");
+        static auto& SCRATCH_ZOOM = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:general:scratchpad_super_zoom");
         if (MON->m_activeSpecialWorkspace && (!*SCRATCH_ZOOM || !Hyprdrive::Scratchpad::isScratchpad(MON->m_activeSpecialWorkspace)))
             return;
         auto*      A = canvasOf(MON->m_activeSpecialWorkspace ? MON->m_activeSpecialWorkspace : MON->m_activeWorkspace);
@@ -1015,30 +1025,20 @@ namespace Hyprdrive::Mosaic {
         }
     }
 
-    // THE PANEL TURNS THE CANVAS ON OR OFF LIVE (user, 2026-10-26: "when
-    // turning off infinite canvas in settings, it should immediately go back
-    // to regular mosaic"): the panel applies a key with `hyprctl eval
-    // hl.config(...)`, which is no config reload, so the reload hook never
-    // heard it. Two cached reads per pointer motion (the hand that just
-    // clicked the switch moves on) see the change instead.
-    static void watchCanvasKeys() {
+    // The settings panel applies keys live through hl.config(...), without a
+    // reload event. Notice changes on the next pointer motion.
+    static void watchLayoutKeys() {
         if (!Hyprdrive::Config::g_pluginKeysRegistered)
             return;
-        static auto&       ON   = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:mosaic:infinite_canvas");
-        static auto&       DIRS = Hyprdrive::Config::valueRef<std::string>("plugin:hyprdrive:mosaic:canvas_directions");
-        static int64_t     lastOn   = -1;
-        static std::string lastDirs;
-        const int64_t      NOWON    = *ON;
-        const std::string& NOWDIRS  = *DIRS;
-        if (NOWON == lastOn && NOWDIRS == lastDirs)
+        static auto&       ON   = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:mosaic:infinite_canvas");
+        static auto&       DIRS = Hyprdrive::Config::valueRef<std::string>("plugin:hyprmosaic:mosaic:canvas_directions");
+        const auto settings = std::tuple{*ON, *DIRS, Config::getMosaicAdaptive(), Config::getMosaicMiniatureSize(), Config::getMosaicRestoreMargin()};
+        static auto previous = settings;
+        if (settings == previous)
             return;
-        const bool FIRST = lastOn < 0;
-        lastOn           = NOWON;
-        lastDirs         = NOWDIRS;
-        if (FIRST)
-            return;
+        previous = settings;
         for (auto* A : std::vector<CMosaicAlgorithm*>{g_instances})
-            A->canvasSettingsChanged();
+            A->layoutSettingsChanged();
     }
 
     // THE ZOOMED CANVAS OWNS THE POINTER (user, 2026-10-27: "when I hold super
@@ -1213,7 +1213,8 @@ namespace Hyprdrive::Mosaic {
     }
 
     void onMove(bool blocked) {
-        watchCanvasKeys();
+        hoverMiniature(blocked);
+        watchLayoutKeys();
         hoverRefresh(blocked);
         superMove(blocked);
         updateEdgePush();

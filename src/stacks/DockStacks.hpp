@@ -27,7 +27,7 @@
 // OUTSIDE any anonymous namespace in DockStacks.cpp, or the first click on a
 // stack is a lazy-bind SIGSEGV in the compositor.
 //
-// THE PIN ROUTES. `hyprdrive:stack pin|unpin|toggle|view|sort <path>`
+// THE PIN ROUTES. `hyprmosaic:stack pin|unpin|toggle|view|sort <path>`
 // dispatchers (scriptable, what the gates drive); dragging a FOLDER from any
 // file manager onto the dock (DockDrop.hpp, sub-project B); and, for moving a
 // file into a stack, either dropping it from the file manager onto the stack
@@ -114,8 +114,8 @@ namespace Hyprdrive::Stacks {
     void abandonItemDrag();
     bool isOpen();
     // Stack event log for diagnosis: written only while
-    // $XDG_RUNTIME_DIR/hyprdrive-stacklog.on exists (touch it / rm it, no
-    // reload), to $XDG_RUNTIME_DIR/hyprdrive-stack.log (DebugPaths.hpp).
+    // $XDG_RUNTIME_DIR/hyprmosaic-stacklog.on exists (touch it / rm it, no
+    // reload), to $XDG_RUNTIME_DIR/hyprmosaic-stack.log (DebugPaths.hpp).
     void traceEvent(const std::string& what);
     // Pointer motion: a pressed fan item pulled far enough becomes a real drag.
     void onPointerMove();
@@ -144,8 +144,8 @@ namespace Hyprdrive::Stacks {
     // touchpad drives the fan by distance rather than one row per event.
     void noteAxis(double delta, bool wheel);
     // The open fan's scroll and filter, without the pointer or the keyboard:
-    // `hyprdrive:stack scroll <rows>` (positive = up, toward the bottom rows
-    // dropping into the cell) and `hyprdrive:stack filter [text]` (none
+    // `hyprmosaic:stack scroll <rows>` (positive = up, toward the bottom rows
+    // dropping into the cell) and `hyprmosaic:stack filter [text]` (none
     // clears). For keybinds and for the gates. False: no fan is open.
     bool scrollBy(float rows);
     bool setQuery(const std::string& query);

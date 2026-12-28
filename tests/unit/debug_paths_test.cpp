@@ -74,16 +74,16 @@ int main() {
     CHECK(DebugPaths::privateDir(st, ME) && !DebugPaths::privateDir(st, OTHER));
 
     ::umask(022);
-    const auto FLAG = DIR + "/hyprdrive-test.on";
-    CHECK(!DebugPaths::flagOnIn(DIR, "hyprdrive-test.on"));
+    const auto FLAG = DIR + "/hyprmosaic-test.on";
+    CHECK(!DebugPaths::flagOnIn(DIR, "hyprmosaic-test.on"));
     std::fclose(std::fopen(FLAG.c_str(), "w")); // `touch`: 0644 under umask 022
-    CHECK(DebugPaths::flagOnIn(DIR, "hyprdrive-test.on"));
-    CHECK(!DebugPaths::flagOnIn(DIR, "hyprdrive-test.on", OTHER)); // as seen by another uid's check
+    CHECK(DebugPaths::flagOnIn(DIR, "hyprmosaic-test.on"));
+    CHECK(!DebugPaths::flagOnIn(DIR, "hyprmosaic-test.on", OTHER)); // as seen by another uid's check
     ::chmod(FLAG.c_str(), 0666);
-    CHECK(!DebugPaths::flagOnIn(DIR, "hyprdrive-test.on"));
+    CHECK(!DebugPaths::flagOnIn(DIR, "hyprmosaic-test.on"));
     ::unlink(FLAG.c_str());
     ::symlink((DIR + "/a-file").c_str(), FLAG.c_str());
-    CHECK(!DebugPaths::flagOnIn(DIR, "hyprdrive-test.on")); // a symlink is not a switch
+    CHECK(!DebugPaths::flagOnIn(DIR, "hyprmosaic-test.on")); // a symlink is not a switch
 
     // Logs: created 0600 even under umask 022; an existing wider log narrowed
     // before anything is written; never through a symlink.
@@ -120,7 +120,7 @@ int main() {
     {
         const auto OLDDIR = DIR + "/oldtmp";
         std::filesystem::create_directory(OLDDIR);
-        const auto PROF = OLDDIR + "/hyprdrive-prof.log", STACK = OLDDIR + "/hyprdrive-stack.log";
+        const auto PROF = OLDDIR + "/hyprmosaic-prof.log", STACK = OLDDIR + "/hyprmosaic-stack.log";
         for (const auto& P : {PROF, STACK}) {
             FILE* F = std::fopen(P.c_str(), "w");
             std::fputs("q=secret query\n", F);
@@ -131,11 +131,11 @@ int main() {
         std::fclose(std::fopen(TARGET.c_str(), "w"));
         ::chmod(TARGET.c_str(), 0644);
         ::symlink(TARGET.c_str(), (OLDDIR + "/ovdbg.log").c_str());
-        std::filesystem::create_directory(OLDDIR + "/hyprdrive-click.log");
+        std::filesystem::create_directory(OLDDIR + "/hyprmosaic-click.log");
         CHECK(DebugPaths::removeLegacyIn(OLDDIR) == 2);
         CHECK(!std::filesystem::exists(PROF) && !std::filesystem::exists(STACK));
         CHECK(std::filesystem::is_symlink(OLDDIR + "/ovdbg.log") && modeOf(TARGET) == 0644 && std::filesystem::exists(TARGET));
-        CHECK(std::filesystem::is_directory(OLDDIR + "/hyprdrive-click.log"));
+        CHECK(std::filesystem::is_directory(OLDDIR + "/hyprmosaic-click.log"));
         // Another account's old log: its stat never qualifies.
         struct stat other{};
         other.st_mode = S_IFREG | 0644;
@@ -149,7 +149,7 @@ int main() {
 
     // The cached one follows the environment it was first asked under.
     ::setenv("XDG_RUNTIME_DIR", DIR.c_str(), 1);
-    CHECK(DebugPaths::path("hyprdrive-compat.log") == DIR + "/hyprdrive-compat.log");
+    CHECK(DebugPaths::path("hyprmosaic-compat.log") == DIR + "/hyprmosaic-compat.log");
 
     std::filesystem::remove_all(DIR);
     std::printf("debug_paths_test: %d checks, %d failed\n", g_checks, g_failed);

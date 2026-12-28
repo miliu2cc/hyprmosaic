@@ -3,7 +3,7 @@
 # Protects (owner, 2026-11-26, after testing 1.9.70): "the way the context menu
 # in dock vs context menu in desktop strip is diff, make desktop strip context
 # menu animate the same way" -- and the search result's menu with it.
-# Read from `hyprdrive:debug menutrace` (every frame a menu drew: anim-clock ms
+# Read from `hyprmosaic:debug menutrace` (every frame a menu drew: anim-clock ms
 # since it opened / closed, the drawn box, the plate's full box, its anchor,
 # the plate's and rows' fade), anim_scale 16 so each open is ~170 frames at 60 Hz.
 # Per frame, against the plate's full box F and the anchor A (the dock's icon,
@@ -38,7 +38,7 @@ control_build "a build of 0dfc902 (1.9.70 with debug menutrace), the overview me
 source "$GATES_DIR/search.lib"
 SHEETS=${SHEETS:-$GOUT}
 search_start
-cfg '{plugin={hyprdrive={dock={autohide=false, menu_anim_ms=180}, anim_scale=16}}}'
+cfg '{plugin={hyprmosaic={dock={autohide=false, menu_anim_ms=180}, anim_scale=16}}}'
 for n in 1 2 3; do go $n; kw "w$n" 900 600; done
 kw appa 700 450; kw gsalpha 700 450
 go 1; sleep 1

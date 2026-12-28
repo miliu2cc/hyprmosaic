@@ -105,7 +105,7 @@ namespace Hyprdrive::DebugGesture {
             for (const auto& O : scrollOverviews())
                 if (O && !O->isClosing())
                     ++open;
-            return std::format("hyprdrive gesture: finger model {}, trackpad gesture {}, {} step(s) queued, {} played, {} overview(s) open, mods {}",
+            return std::format("hyprmosaic gesture: finger model {}, trackpad gesture {}, {} step(s) queued, {} played, {} overview(s) open, mods {}",
                                FingerSwipe::debugMode(), GestureDrive::active() ? "ACTIVE" : "none", g_queue.size(), g_played, open,
                                g_pInputManager ? static_cast<uint32_t>(g_pInputManager->getModsFromAllKBs()) : 0);
         }
@@ -119,11 +119,11 @@ namespace Hyprdrive::DebugGesture {
 
         auto steps = DebugGestureScript::parse(script);
         if (!steps)
-            return "hyprdrive:debug gesture: " + steps.error();
+            return "hyprmosaic:debug gesture: " + steps.error();
         if (!g_timer)
             g_timer = wl_event_loop_add_timer(g_pCompositor->m_wlEventLoop, pump, nullptr);
         if (!g_timer)
-            return "hyprdrive:debug gesture: no event-loop timer";
+            return "hyprmosaic:debug gesture: no event-loop timer";
         g_queue.insert(g_queue.end(), steps->begin(), steps->end());
         // Not played inside the dispatcher: from the loop, 1 ms on, like input.
         // Already playing (a wait pending): the new steps follow it.

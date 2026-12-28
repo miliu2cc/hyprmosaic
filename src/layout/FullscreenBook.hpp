@@ -63,10 +63,16 @@ namespace Hyprdrive::FullscreenBook {
         return TO > 0 ? TO : kept;
     }
 
+    // In next mode an empty number before a populated desktop is a gap
+    // in the user's row. Insert before the gap so removal restores it.
+    // A trip started again before payback reuses its existing insertion.
+    constexpr bool reuseEmpty(std::string_view mode, bool occupiedAfter, bool alreadyOwed) {
+        return mode != "next" || !occupiedAfter || alreadyOwed;
+    }
+
     // GOING FULLSCREEN with others on its desktop (`home`):
     //   stay, or alone      -> settle: it keeps its desktop
-    //   next (the default)  -> home + 1: that place if it is free, else room is
-    //                          made there (owed back)
+    //   next (the default)  -> insert at home + 1, unless reusable (reuseEmpty)
     //   free                -> the first free place after home; nothing moves
     struct SStart {
         bool settle   = false;

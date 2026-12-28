@@ -40,7 +40,7 @@
 //   moveToWorkspace                   Super+Shift+N, and the move to a monitor
 //                                     (Lua's window.move{monitor=}); a hovered
 //                                     window is moved silently (moveSilently)
-// and the plugin's own `hyprdrive:minimize` (Super+H, Dispatchers.cpp) asks
+// and the plugin's own `hyprmosaic:minimize` (Super+N, Dispatchers.cpp) asks
 // target() for the window to minimize.
 //
 // One limit: a bind's "set"/"unset" (not "toggle") is decided by Hyprland
@@ -58,7 +58,7 @@ namespace Hyprdrive::HoverActions {
     std::optional<PHLWINDOW> target(const std::optional<PHLWINDOW>& w, bool* swapped = nullptr);
 
     // THE PLUGIN'S OWN CODE IS RUNNING: no action it calls is retargeted
-    // (plugin code names the window it means). Held around every hyprdrive
+    // (plugin code names the window it means). Held around every hyprmosaic
     // dispatcher (Config::registerDispatcher) and around each hooked action's
     // original, so a move or a fullscreen that action makes in turn is not
     // swapped a second time.

@@ -3,6 +3,7 @@
 #include "AppSearch.hpp"
 #include "BuiltinIcons.hpp"
 #include "Minimize.hpp"
+#include "PluginPaths.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -11,7 +12,6 @@
 #include <fstream>
 #include <iterator>
 
-#include <dlfcn.h>
 #include <string_view>
 
 #define private public
@@ -140,18 +140,13 @@ std::string iconName() {
     // lighter than Adwaita's go-up-symbolic, heavier than Yaru's hairline
     // pan-up-large -- so no installed theme icon matched it.
     //
-    // `make install` puts it beside hyprdrive.so, and it is found from the .so's
+    // `make install` puts it beside hyprmosaic.so, and it is found from the .so's
     // OWN load path rather than a hardcoded prefix, so it follows the plugin
     // wherever it is installed. resolveIconPath takes an absolute path as-is.
     static const std::string BUNDLED = [] {
-        static const char ANCHOR = 0;
-        Dl_info           info{};
-        if (!dladdr(&ANCHOR, &info) || !info.dli_fname)
-            return std::string{};
-
         std::error_code ec;
-        const auto      PATH = std::filesystem::path(info.dli_fname).parent_path() / "scratchpad-symbolic.svg";
-        return std::filesystem::exists(PATH, ec) ? PATH.string() : std::string{};
+        const auto      PATH = PluginPaths::sibling("scratchpad-symbolic.svg");
+        return std::filesystem::exists(PATH, ec) ? PATH : std::string{};
     }();
 
     if (!BUNDLED.empty())
@@ -159,7 +154,7 @@ std::string iconName() {
 
     // NO SIDE FILE: a hyprpm install builds the .so in a temp checkout and
     // copies only the .so. The chevron is embedded (BuiltinIcons::SCRATCHPAD),
-    // and written ONCE to $XDG_CACHE_HOME/hyprdrive/ so the dock draws it down
+    // and written ONCE to $XDG_CACHE_HOME/hyprmosaic/ so the dock draws it down
     // the very same path as the side file -- a FILE, tinted white like every
     // symbolic dock icon. Handing the dock the builtin name instead would take
     // OverviewRender's builtin path, which neither tints nor pads. Rewritten
@@ -170,8 +165,8 @@ std::string iconName() {
             return std::string{};
         const char* const CACHE = std::getenv("XDG_CACHE_HOME");
         const char* const HOME  = std::getenv("HOME");
-        const std::filesystem::path DIR = (CACHE && *CACHE) ? std::filesystem::path(CACHE) / "hyprdrive" :
-            (HOME && *HOME)                                 ? std::filesystem::path(HOME) / ".cache/hyprdrive" :
+        const std::filesystem::path DIR = (CACHE && *CACHE) ? std::filesystem::path(CACHE) / "hyprmosaic" :
+            (HOME && *HOME)                                 ? std::filesystem::path(HOME) / ".cache/hyprmosaic" :
                                                               std::filesystem::path{};
         if (DIR.empty())
             return std::string{};
@@ -269,8 +264,8 @@ void moveWindowTo(const PHLWINDOW& window, const PHLWORKSPACE& workspace) {
     // A stashed window comes off the stash FIRST, or Minimize goes on believing
     // it owns it and a later restore would pull it back out of the scratchpad
     // onto a normal desktop -- silently emptying the shelf the user just filled.
-    if (Minimize::isMinimized(window))
-        Minimize::restore(window);
+    if (Minimize::isMinimized(window) && !Minimize::restore(window))
+        return;
 
     Desktop::globalWindowController()->moveWindowToWorkspace(window, workspace);
 }

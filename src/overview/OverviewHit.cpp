@@ -11,9 +11,19 @@ PHLWINDOW COverview::windowAtOverviewPoint(const Vector2D& point, size_t* hovere
     if (!MONITOR)
         return nullptr;
 
+    const bool SPATIAL = Hyprdrive::Config::getSpatialOverview();
+    const bool PANE = SPATIAL && overviewSearchPaneUp(m_search);
+    if (PANE) {
+        const auto& REGION = searchLayoutHere().windowRegion;
+        if (REGION.empty() || !REGION.containsPoint(point))
+            return nullptr;
+    }
+
     const auto WORKSPACEPITCH = getWorkspaceRenderedPitch(MONITOR, scale->value(), layout);
     for (size_t workspaceIdx = 0; workspaceIdx < images.size(); ++workspaceIdx) {
         const auto& wimg = images[workspaceIdx];
+        if (SPATIAL && !PANE && !spatialCard(workspaceIdx).containsPoint(point))
+            continue;
         const auto  offset = workspaceOverviewOffset(workspaceIdx, activeIdx, WORKSPACEPITCH);
 
         const auto selectWindow = [&](const PHLWINDOW& window) -> PHLWINDOW {
@@ -87,6 +97,8 @@ CBox COverview::tileBox(const PHLWINDOW& window) const {
         }
     }
 
+    if (workspaceIdx >= images.size() && overviewGridPromotable(m_search, window, MONITOR))
+        workspaceIdx = activeWorkspaceIndex();
     if (workspaceIdx >= images.size())
         return {};
 
@@ -577,6 +589,17 @@ PHLWORKSPACE COverview::workspaceAtOverviewDropPoint(const Vector2D& point, size
     if (Hyprdrive::Dock::pillContains(MONITOR, point))
         return nullptr;
 
+    if (Hyprdrive::Config::getSpatialOverview() && spatialZoom->goal() > 0.F) {
+        for (size_t i = 0; i < images.size(); ++i) {
+            if (!images[i] || !images[i]->pWorkspace || !spatialCard(i).containsPoint(point))
+                continue;
+            if (hoveredWorkspaceIdx)
+                *hoveredWorkspaceIdx = i;
+            return images[i]->pWorkspace;
+        }
+        return nullptr;
+    }
+
     const auto ACTIVEIDX       = activeWorkspaceIndex();
     const auto WORKSPACEPITCH = getWorkspaceRenderedPitch(MONITOR, scale->value(), layout);
 
@@ -685,6 +708,11 @@ void COverview::performPrimaryClickAction() {
     // so the viewport slide starts before the close animation takes over.
     lastMousePosLocal = getOverviewMousePosLocal(pMonitor.lock());
     size_t stripIdx   = viewportCurrentWorkspace;
+    if (Hyprdrive::Config::getSpatialOverview() && overviewSearchPaneUp(S)) {
+        if (const auto W = windowAtOverviewCursor())
+            selectAndClose(W);
+        return;
+    }
 
     // The detached scratchpad cell, tested before the strip: workspaceAtStripPoint
     // cannot answer for it (which is exactly what keeps a swipe off it), so a

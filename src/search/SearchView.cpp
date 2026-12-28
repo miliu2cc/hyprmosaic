@@ -56,7 +56,7 @@ SSearchLayout layoutSearch(const SSearchLayoutInputs& IN, const std::vector<SSea
     const float ROWHL       = PILLHL + 2.F * MARGINL;                                       // 48 + 8 + 8 at the reference
     const CBox  PILLLOGICAL = {
         sc<float>(MONITOR->m_position.x) + (sc<float>(MONITOR->m_size.x) - PILLWL * UI.type) / 2.F,
-        sc<float>(MONITOR->m_position.y) + MARGINL,
+        sc<float>(MONITOR->m_position.y) + IN.topL + MARGINL,
         PILLWL * UI.type,
         PILLHL,
     };
@@ -140,7 +140,7 @@ SSearchLayout layoutSearch(const SSearchLayoutInputs& IN, const std::vector<SSea
     // this evaluates to 8 + 48 + 8 = the full 64px row, so the un-queried
     // layout is unchanged by construction rather than by a special case.
     const float PILLFOOTL = PILLLOGICAL.y + PILLHL + ((sc<float>(pill.y) - PILLUNDOCKEDY) / std::max(0.001F, CARDSCALE));
-    out.rowL              = std::clamp(PILLFOOTL - sc<float>(MONITOR->m_position.y) + MARGINL, 0.F, ROWHL);
+    out.rowL              = IN.topL + std::clamp(PILLFOOTL - sc<float>(MONITOR->m_position.y) - IN.topL + MARGINL, 0.F, ROWHL);
 
     // THE NUDGE, applied only AFTER rowL: the strip, the results and the grid
     // all hang off rowL, so lifting the pill before it would lift the strip too
@@ -192,7 +192,7 @@ SSearchLayout layoutSearch(const SSearchLayoutInputs& IN, const std::vector<SSea
         return out;
 
     const float CONTAINER_XL = sc<float>(MONITOR->m_position.x) + ((sc<float>(MONITOR->m_size.x) - CONTAINER_WL) / 2.F);
-    const float CONTAINER_YL = sc<float>(MONITOR->m_position.y) + out.rowL + PANELGAP;
+    const float CONTAINER_YL = sc<float>(MONITOR->m_position.y) + (Hyprdrive::Config::getSpatialOverview() ? sc<float>(spatialScene(MONITOR).contentTop) : out.rowL + PANELGAP);
     const float CONTAINER_HL = BANDHL - (PANELGAP * 2.F);
 
     const CBox CONTAINER_LOGICAL{CONTAINER_XL, CONTAINER_YL, CONTAINER_WL, CONTAINER_HL};
@@ -431,11 +431,8 @@ SSearchLayout layoutSearch(const SSearchLayoutInputs& IN, const std::vector<SSea
             } else if (o.kind == SearchBackend::EItemKind::Agent) {
                 out.inspector.detail1      = o.description;
                 out.inspector.shortcutHint = "Enter  Launch agent";
-                // Same "Key x2  Action" form as the app card's Shift x2 hint.
                 if (SearchBackend::isDefaultAgent(o))
                     out.inspector.shortcutHint2 = "Default agent";
-                else if (SearchBackend::canBeDefaultAgent(o))
-                    out.inspector.shortcutHint2 = "Ctrl×2  Set as default";
             } else if (o.kind == SearchBackend::EItemKind::Calculator) {
                 out.inspector.detail1      = o.description;
                 out.inspector.detail2      = "Enter copies " + o.actionCommand + " to the clipboard";
@@ -452,12 +449,12 @@ SSearchLayout layoutSearch(const SSearchLayoutInputs& IN, const std::vector<SSea
                 out.inspector.subtitle = ROW.app->generic;
             if (LIVE) {
                 out.inspector.status = "Open";
-                if (!LIVE->metadata().title().empty())
+                if (!OverviewWindow::previewProtected(LIVE) && !LIVE->metadata().title().empty())
                     out.inspector.detail1 = LIVE->metadata().title();
-                if (LIVE->m_workspace)
-                    out.inspector.detail2 = "Workspace " + Hyprdrive::Rows::label(LIVE->m_workspace);
+                if (const auto HOME = overviewGridHomeWorkspace(LIVE); HOME > 0)
+                    out.inspector.detail2 = "Workspace " + std::to_string(HOME);
                 out.inspector.shortcutHint  = "Enter  Switch to window";
-                out.inspector.shortcutHint2 = "Shift×2  New window";
+                out.inspector.shortcutHint2 = "Shift+Enter  New window";
             } else {
                 out.inspector.status       = "Not running";
                 out.inspector.detail1      = ROW.app->generic;
@@ -531,7 +528,7 @@ bool searchHoverEasing() {
 }
 }
 
-// THE RESULTS' TEXT AS LAST DRAWN, per monitor, for `hyprdrive:debug search`
+// THE RESULTS' TEXT AS LAST DRAWN, per monitor, for `hyprmosaic:debug search`
 // (tests/gates/search_results_text.sh): every heading, row name, description
 // and preview line with the box it was drawn in -- which is what "a heading
 // meets its first row" and "the preview loses lines" are measured from.
@@ -817,7 +814,7 @@ void drawSearch(Search::CSession& S, const SSearchLayout& L, bool pillLit, bool 
             if (SearchBackend::isGlyphIcon(ITEM.icon)) {
                 const int         GLYPHPX = std::max(1, sc<int>(std::round(16.F * BSCALE)));
                 // The entry's own family when it names an installed one, else
-                // the detected icon font, else hyprdrive's SVG -- never a box.
+                // the detected icon font, else hyprmosaic's SVG -- never a box.
                 const auto GLYPHTEX = OverviewRender::glyph(ITEM.icon, ITEM.selected ? Hyprdrive::Config::themeSelectedText() : Hyprdrive::Config::themeForeground(),
                                                             GLYPHPX, 400, ITEM.iconFont);
                 if (GLYPHTEX && GLYPHTEX->ok()) {
@@ -1162,7 +1159,7 @@ void drawSearch(Search::CSession& S, const SSearchLayout& L, bool pillLit, bool 
     // A pill opened at rest does not type itself in: those letters are set as
     // already arrived.
     NOTECARET(FIELDX);
-    if (L.placeholder) {
+    if (L.placeholder && !Hyprdrive::Config::getSpatialOverview()) {
         static const std::string FULL = "Search, calculate or run", HINT = "Just type something!";
         const float              SPACING = std::max(1.F, SCALE);
         const float              FADEPX  = std::max(1.F, OVERVIEW_PILL_FADEL * SCALE);
@@ -1351,7 +1348,7 @@ void drawSearch(Search::CSession& S, const SSearchLayout& L, bool pillLit, bool 
     ADDTEX(TEX, textBox.round());
 }
 
-// `hyprdrive:debug search` (tests/gates/search*.sh). READ-ONLY: it reads the
+// `hyprmosaic:debug search` (tests/gates/search*.sh). READ-ONLY: it reads the
 // session, the layouts the last frames published (find, never layoutOn/fieldOn,
 // which would create a slot) and the ranked rows the render step memoises --
 // asked for only while the pane is up, the same condition the render step asks
@@ -1472,7 +1469,7 @@ std::string overviewSearchReport() {
     const auto& N    = S.nav;
     const bool  PANE = overviewSearchPaneUp(S);
     const auto  ROWS = PANE ? overviewSearchRows(S) : std::vector<SSearchRow>{};
-    std::string out  = std::format("hyprdrive search: overviews={} q={} active={} windowsOnly={} pane={} menuBack={} zone={} sel={} explicit={} firstPending={} "
+    std::string out  = std::format("hyprmosaic search: overviews={} q={} active={} windowsOnly={} pane={} menuBack={} zone={} sel={} explicit={} firstPending={} "
                                    "intent={} hover={} kbTile={} drag={} ask={} rows={}",
                                    scrollOverviews().size(), searchQuoted(Q.text), Q.active ? 1 : 0, Q.windowsOnly ? 1 : 0, PANE ? 1 : 0,
                                    SearchBackend::canNavigateMenuBack() ? 1 : 0, searchZoneName(N.zone), N.selection, N.explicitSelection ? 1 : 0,

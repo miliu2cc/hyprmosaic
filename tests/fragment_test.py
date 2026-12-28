@@ -46,9 +46,9 @@ with tempfile.TemporaryDirectory() as tmp:
     os.environ["HOME"] = str(home)
     os.environ["XDG_CONFIG_HOME"] = str(home / ".config")
     os.environ["XDG_STATE_HOME"] = str(home / ".local/state")
-    frags = home / ".config/hypr/hyprdrive"
+    frags = home / ".config/hypr/hyprmosaic"
     frags.mkdir(parents=True)
-    os.environ["HYPRDRIVE_FRAGMENTS"] = str(frags)
+    os.environ["HYPRMOSAIC_FRAGMENTS"] = str(frags)
     fr = load("fragment", ROOT / "scripts/fragment.py")
     hd = load("hdpanel", ROOT / "ui/bin/hdpanel")
     hd.hyprctl = lambda *a, **k: (0, "")  # never the live session
@@ -114,18 +114,18 @@ with tempfile.TemporaryDirectory() as tmp:
     dots = home / "dotfiles"
     dots.mkdir()
     real = dots / "hyprland.lua"
-    real.write_text("-- mine\n  require('hypr.hyprdrive')\nother = 1\n")
+    real.write_text("-- mine\n  require('hypr.hyprmosaic')\nother = 1\n")
     link = home / ".config/hypr/hyprland.lua"
     link.symlink_to(real)
     env = dict(os.environ, PREFIX=str(home / ".local"))
     r = subprocess.run(["bash", str(ROOT / "scripts/uninstall.sh")], env=env, capture_output=True, text=True)
     after = real.read_text()
     expect(r.returncode == 0, "uninstall.sh ran (%s)" % r.stderr.strip()[-200:])
-    expect("hyprdrive" not in after and "other = 1" in after and "-- mine" in after,
+    expect("hyprmosaic" not in after and "other = 1" in after and "-- mine" in after,
            "uninstall removes a single-quoted, indented require and keeps the rest (%r)" % after)
     expect(link.is_symlink() and link.resolve() == real.resolve(), "uninstall keeps a symlinked hyprland.lua a symlink")
-    bak = link.parent / "hyprland.lua.hyprdrive-bak"
-    expect(bak.exists() and "require('hypr.hyprdrive')" in bak.read_text(),
+    bak = link.parent / "hyprland.lua.hyprmosaic-bak"
+    expect(bak.exists() and "require('hypr.hyprmosaic')" in bak.read_text(),
            "uninstall keeps a backup of the original beside the hyprland.lua it was given")
 
 # misc:size_limits_tiled clamps EVERY tiled window's position into the screen's

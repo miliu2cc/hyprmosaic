@@ -18,6 +18,6 @@ known = set(re.findall(r'_k\(PLUGIN \+ "([^"]+)"', hdpanel))
 missing = sorted(shown - known)
 if missing:
     for k in missing:
-        print("schema_keys_test: the panel shows plugin:hyprdrive:%s, which hdpanel cannot write (add it to KEY_META)" % k)
+        print("schema_keys_test: the panel shows plugin:hyprmosaic:%s, which hdpanel cannot write (add it to KEY_META)" % k)
     sys.exit(1)
 print("schema_keys_test: OK -- all %d panel keys are writable" % len(shown))

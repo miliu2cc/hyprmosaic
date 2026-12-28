@@ -1,4 +1,4 @@
-// text_scale_test: Omarchy's [font] base-size -> Hyprdrive's text scale (#8).
+// text_scale_test: Omarchy's [font] base-size -> HyprMosaic's text scale (#8).
 #include "../../src/core/TextScale.hpp"
 #include <cstdio>
 

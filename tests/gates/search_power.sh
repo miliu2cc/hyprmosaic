@@ -12,7 +12,7 @@
 # appends the argv it got to $HOME/canary/<name>.log and exits -- except
 # hyprctl, which hands anything that is NOT Hyprland's exit to the real
 # /usr/bin/hyprctl. Before every press the gate reads the row's `bin=` (the
-# absolute program the plugin would run NOW, from `hyprdrive:debug search`)
+# absolute program the plugin would run NOW, from `hyprmosaic:debug search`)
 # and STOPS (RESULT FAIL, nothing pressed) unless it is one of those stubs.
 #
 # Asserts:
@@ -25,7 +25,7 @@
 #   4. Escape while asking: the question goes (ask=none), the overview and the
 #      query stay; the next Enter asks again, nothing ran
 #   5. typing while asking cancels it; nothing ran
-#   6. moving the selection off the row (Tab, to the tiles) cancels it; nothing ran
+#   6. moving the selection off the row (Up to the search field) cancels it; nothing ran
 #   7. the timeout (4 s) cancels it by itself; the next Enter asks again
 #   8. a click asks, a second click runs ("reboot" -> systemctl reboot)
 #   9. "lock", Enter: runs at once (hyprlock, or loginctl lock-session with an idle daemon
@@ -40,8 +40,8 @@
 # (the question never asked). Its checks that FAIL: 2 (the first Enter runs and
 # closes the overview), then "the row is up before the next press" -- where the
 # gate stops, pressing nothing more (recorded 2026-11-26, both lines).
-#   git apply tests/gates/search_controls/power_confirm_off.patch && make hyprdrive.so \
-#     && cp hyprdrive.so /tmp/ctl-power_confirm_off.so && git apply -R tests/gates/search_controls/power_confirm_off.patch
+#   git apply tests/gates/search_controls/power_confirm_off.patch && make hyprmosaic.so \
+#     && cp hyprmosaic.so /tmp/ctl-power_confirm_off.so && git apply -R tests/gates/search_controls/power_confirm_off.patch
 #   tests/gates/run.sh --control --control-so /tmp/ctl-power_confirm_off.so search_power
 source "$(dirname "$0")/lib.sh"
 gate_begin sp
@@ -62,7 +62,7 @@ SU chmod 755 "$FH/.local/bin/"*
 STUB_DIR=$FH/.local/bin
 
 search_start --home "$FH"
-cfg '{plugin={hyprdrive={search={power_actions=true}}}}'
+cfg '{plugin={hyprmosaic={search={power_actions=true}}}}'
 M=HEADLESS-1
 # The Omarchy line's build prefers Omarchy's commands (their stubs are here
 # too); the native build, started without Omarchy, runs systemctl / hyprctl /
@@ -148,10 +148,8 @@ close_all
 # 6. moving the selection cancels
 open_with "shut down"; guard "Shut Down"; N0=$(nran)
 $R tap Return >/dev/null; until_s 2 '[ "$(sk ask)" != none ]'
-# Tab: the keyboard leaves the results for the tiles (Down would stay put:
-# Shut Down is the only row of its column here).
-$R tap Tab >/dev/null; sleep 0.4; snap
-check "6: Tab moves the selection off the row and cancels; nothing ran" "$(is "$(sk ask) $(sk zone) $(nran)" "none tile $N0")" "$(line) runs=$(nran)"
+$R tap Up >/dev/null; sleep 0.4; snap
+check "6: Up moves the selection off the row and cancels; nothing ran" "$(is "$(sk ask) $(sk zone) $(nran)" "none search $N0")" "$(line) runs=$(nran)"
 close_all
 
 # 7. the timeout
@@ -242,11 +240,11 @@ check "12: a Hibernate row exactly when CanHibernate is yes (logind: ${CAN:-?})"
 close_all
 
 # 13. the setting off
-cfg '{plugin={hyprdrive={search={power_actions=false}}}}'; sleep 0.3
+cfg '{plugin={hyprmosaic={search={power_actions=false}}}}'; sleep 0.3
 open_with shutdown
 check "13: power_actions off: no power row" "$(is "$(echo "$SN" | grep -c '^  row [0-9]* c[0-9] power ')" 0)" "$(echo "$SN" | grep '^  row' | head -8 | tr '\n' ' ')"
 close_all
-cfg '{plugin={hyprdrive={search={power_actions=true}}}}'
+cfg '{plugin={hyprmosaic={search={power_actions=true}}}}'
 
 check "every stub record is one of the presses above (records: $(nran))" "$(is "$(SU cat "$FH/canary/"*.log 2>/dev/null | grep -vxFc -e "$E_SHUT" -e "$E_REBOOT" -e "$E_LOGOUT" -e "$E_LOCK1" -e "$E_LOCK2")" 0)" "$(SU cat "$FH/canary/"*.log 2>/dev/null | tr '\n' ' ')"
 gate_end

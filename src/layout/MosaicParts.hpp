@@ -9,6 +9,7 @@
 #include "Intent.hpp"
 #include "DesktopStrip.hpp"
 #include "MosaicPack.hpp"
+#include "MosaicAdaptive.hpp"
 #include "MosaicCanvas.hpp"
 #include "MosaicDrive.hpp"
 #include "MosaicTripHold.hpp"
@@ -57,6 +58,7 @@
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/desktop/view/LayerSurface.hpp>
 #include <hyprland/src/protocols/LayerShell.hpp>
+#include <hyprutils/utils/ScopeGuard.hpp>
 #include "Config.hpp"
 #include <linux/input-event-codes.h>
 #include <algorithm>
@@ -76,14 +78,15 @@ namespace Hyprdrive::Mosaic {
     class CMosaicAlgorithm;
     namespace MosaicDetail {
         extern std::vector<CMosaicAlgorithm*> g_instances;
+        extern bool g_stopping;
         extern std::unordered_map<std::string, Vector2D> g_sizes;
         extern bool g_sizesLoaded;
 
         // A WINDOW'S MOSAIC SIZE, for as long as the window lives (user,
         // 2026-10-15: "when I toggle out of mosaic into dwindle ... windows
         // remember their sizes during pure mosaic"). The layout's own list
-        // dies with it: Super+L to dwindle destroys this desktop's mosaic, and
-        // the one Super+L builds again was handed every window at its DWINDLE
+        // dies with it: Super+Shift+R to dwindle destroys this desktop's mosaic, and
+        // the one Super+Shift+R builds again was handed every window at its DWINDLE
         // tile (desiredGeometry() is the window's current size) -- 941x1056,
         // 941x616, 941x521 for three windows that had been 900x600, 380x636 and
         // 595x442 -- which no longer fit, so it came back tiled and stayed so.
@@ -158,6 +161,7 @@ namespace Hyprdrive::Mosaic {
         // round trip (STripHold) brings it home into its stack.
         long long           stack      = 0;
         double              stackOrder = 0;
+        uint64_t            lastUsed   = 0;
 
         // The size it is packed at: its natural one -- or, PSEUDOTILED
         // (Hyprland's pseudo, SUPER+P), the size Hyprland will draw it at,
@@ -200,6 +204,14 @@ namespace Hyprdrive::Mosaic {
     // edge): an event-loop timer, never a request from inside the render pass.
     void armCanvasTick();
         extern void drawWindowLabel(const PHLMONITOR& monitor, const PHLWINDOW& w, float alpha);
+        // The miniature timeline shares the canvas timer. These functions
+        // all operate on visible content boxes in global logical coordinates.
+        bool        tickMiniatures(std::chrono::steady_clock::time_point now);
+        void        prepareMiniatures(const PHLMONITOR& monitor);
+        void        hoverMiniature(bool blocked);
+        void        releaseMiniature(const PHLWINDOW& window);
+        void        clearMiniatures(CMosaicAlgorithm* owner);
+        void        restoreRecentMiniature();
     }
 
     // The slide tail's curve (CMosaicAlgorithm::startSlideTail).
@@ -223,6 +235,18 @@ namespace Hyprdrive::Mosaic {
                 if (w && holds(w) && w != FROM) {
                     m_prevFocus = m_lastFocus;
                     m_lastFocus = w;
+                }
+                if (w && w->m_workspace == workspace()) {
+                    const int index = indexOf(w->layoutTarget());
+                    if (index >= 0) {
+                        auto& entry = m_entries[sc<size_t>(index)];
+                        if (entry.lastUsed != m_recency)
+                            entry.lastUsed = ++m_recency;
+                        // Reconsider the old focus after a map. Passive pointer
+                        // motion must never rearrange the scene under the hand.
+                        if (reason != Desktop::FOCUS_REASON_FFM && m_adaptive && !m_resize)
+                            recalculate();
+                    }
                 }
                 // HOVER PANS TOO (user, 2026-10-26: "when I
                 // mouseover a window in this mode it should refocus me"): the
@@ -251,22 +275,34 @@ namespace Hyprdrive::Mosaic {
             // one in the tiles goes onto the canvas when it was just turned on.
             m_reloadHook = Event::bus()->m_events.config.reloaded.listen([this] {
                 // Stacks switched off: every stack here dissolves, at once.
-                if (!stacksOn() && dissolveStacks())
-                    recalculate();
-                canvasSettingsChanged();
+                if (!stacksOn())
+                    dissolveStacks();
+                m_revealPending = true;
+                recalculate();
+            });
+            m_rulesHook = Event::bus()->m_events.window.updateRules.listen([this](PHLWINDOW w) {
+                if (!w || w->m_workspace != workspace() || !miniatureBox(w) || !w->m_ruleApplicator->noScreenShare().valueOrDefault())
+                    return;
+                // A fullscreen cover or an in-progress drag can defer the
+                // repack. Give the client its own box and input immediately.
+                releaseMiniature(w);
+                recalculate();
             });
         }
         ~CMosaicAlgorithm() override {
+            clearMiniatures(this);
             std::erase(g_instances, this);
         }
 
-        // The canvas settings changed: a desktop on the canvas re-arranges at
-        // once (off: back to the plain mosaic, or the tiles if they do not
-        // fit), and one in the tiles goes onto the canvas when it was turned on.
-        void canvasSettingsChanged() {
-            if (m_asCanvas || (!m_asMosaic && !m_entries.empty() && canvasOn())) {
-                m_revealPending = true;
-                recalculate();
+        void layoutSettingsChanged() {
+            m_revealPending = true;
+            recalculate();
+        }
+
+        void restoreLanded() {
+            if (m_adaptive && m_entries.size() > 1) {
+                m_settleRestore = true;
+                armCanvasTick();
             }
         }
 
@@ -538,7 +574,7 @@ namespace Hyprdrive::Mosaic {
         // window wholly past that edge, and only after a firm push
         // (PUSH_PRESSURE): a light touch is the dock's.
         bool pushThrough(const Vector2D& lost) {
-            if (!Hyprdrive::Config::getValue<bool>("plugin:hyprdrive:mosaic:edge_push"))
+            if (!Hyprdrive::Config::getValue<bool>("plugin:hyprmosaic:mosaic:edge_push"))
                 return false;
             // A dock menu or fan is up: the push is not the canvas's.
             if (Hyprdrive::Stacks::isOpen() || Hyprdrive::Dock::menuOpen())
@@ -758,6 +794,8 @@ namespace Hyprdrive::Mosaic {
         std::string dropListeners() {
             m_focusHook.reset();
             m_reloadHook.reset();
+            m_rulesHook.reset();
+            clearMiniatures(this);
             const auto WS = workspace();
             return WS ? std::format("{}, monitor {}, {} windows", WS->displayName(), WS->m_monitor ? WS->m_monitor->m_name : std::string{"none"}, m_entries.size()) :
                         std::string{"no workspace"};
@@ -805,10 +843,17 @@ namespace Hyprdrive::Mosaic {
             const Vector2D N = IT->second;
             // The box is the window with its border; the client gets the inside.
             const Vector2D BORDER = Vector2D{2.0, 2.0} * w->presentation().borderSize();
-            auto sizes = stackItems(entrySizes(true), true).sizes; // a stack is one item
+            auto items = stackItems(entrySizes(true), true); // a stack is one item
+            auto& sizes = items.sizes;
             sizes.push_back({0, 0, N.x, N.y});
             const MosaicPack::SRect AREAR{AREA->x, AREA->y, AREA->w, AREA->h};
-            if (canvasOn() || MosaicPack::packEased(sizes, AREAR, looseArea(), innerGap(), nullptr))
+            if (adaptiveEnabled()) {
+                items.who.push_back({items.itemOf.size()});
+                if (const auto plan = adaptivePlan(items, AREAR, nullptr, w)) {
+                    const auto& newcomer = plan->boxes.back();
+                    return Vector2D{newcomer.w, newcomer.h} - BORDER;
+                }
+            } else if (canvasOn() || MosaicPack::packEased(sizes, AREAR, looseArea(), innerGap(), nullptr))
                 return N - BORDER;
             // The tiles: the leaf it will be (syncTree), worked out on a copy.
             const long long PROBE = m_nextId + 1;
@@ -964,7 +1009,7 @@ namespace Hyprdrive::Mosaic {
         // this desktop's screen; the tiles keep dwindle's own rule
         // (placeInTiles), and the first window still centres.
         void placeAtCursor(const SP<Layout::ITarget>& target) {
-            if (!Hyprdrive::Config::getValue<bool>("plugin:hyprdrive:mosaic:spawn_at_cursor") || !m_tree.empty() || m_entries.size() < 2)
+            if (!Hyprdrive::Config::getValue<bool>("plugin:hyprmosaic:mosaic:spawn_at_cursor") || !m_tree.empty() || m_entries.size() < 2)
                 return;
             const auto AREA = area();
             if (!AREA || indexOf(target) < 0)
@@ -1150,18 +1195,12 @@ namespace Hyprdrive::Mosaic {
             arrive(target, Vector2D{N.size.w, N.size.h}, N.trusted);
         }
 
-        // A WINDOW ARRIVES (user, 2026-10-14: "opening new windows ... seems to
-        // continue shrinking mosaic windows ... I said this should never
-        // happen. Existing windows should not be resized"). Nobody already
-        // there changes size -- and NEITHER DOES THE NEWCOMER (user,
-        // 2026-10-15: "it should never spawn a window smaller than my default
-        // - at that point it should go into dwindle"; it used to come in down
-        // to half its size to fit). It keeps its size; if it does not fit, the
-        // desktop tiles. The eased margin and any-order rows/columns
-        // (MosaicPack) are what keep the tiles from coming too easily.
+        // Compression is transient. Reuse this preference when a neighbour
+        // closes, the workspace grows or the same target leaves and returns.
         void arrive(const SP<Layout::ITarget>& target, Vector2D want, bool trusted = true) {
             m_entries.push_back({target, want, ++m_nextId, trusted});
-            trace(std::format("arrive {} want={}x{}{}", appOf(target ? target->window() : PHLWINDOW{}), want.x, want.y, fits() ? "" : " -> tiles"));
+            m_entries.back().lastUsed = ++m_recency;
+            trace(std::format("arrive {} want={}x{}", appOf(target ? target->window() : PHLWINDOW{}), want.x, want.y));
         }
 
         // Does everyone fit as a mosaic at their own sizes?
@@ -1173,6 +1212,8 @@ namespace Hyprdrive::Mosaic {
         }
 
         void removeTarget(SP<Layout::ITarget> target) override {
+            if (target)
+                releaseMiniature(target->window());
             if (m_resize) {
                 setDim(false, *m_resize);
                 m_resize.reset();
@@ -1451,18 +1492,13 @@ namespace Hyprdrive::Mosaic {
                 if (m_tiledHold && fits())
                     m_tiledHold = false;
             } else {
-                // Everyone keeps the size they were frozen at, so the next pass
-                // finds the arrangement the limit already proved exists.
-                for (size_t k = 0; k < m_entries.size(); ++k) {
-                    const auto T = m_entries[k].target.lock();
-                    for (const auto& [WT, BOX] : SESSION.frozen)
-                        if (WT.lock() == T && T)
-                            m_entries[k].natural = Vector2D{std::max(MIN_SIDE, BOX.w), std::max(MIN_SIDE, BOX.h)};
-                }
+                // Only an explicit resize changes a preference. A neighbour's
+                // frozen box can be compressed or a miniature's logical slot.
                 if (I >= 0) {
                     // The mosaic keeps the size the window had when the tiles
                     // took over -- its limit -- so it comes back exactly so.
                     m_entries[sc<size_t>(I)].natural = SESSION.shown;
+                    m_entries[sc<size_t>(I)].lastUsed = ++m_recency;
                     // The user sized it in the mosaic: that is its size now.
                     m_entries[sc<size_t>(I)].trusted = true;
                     // Past the limit: tiles, until shrinking a tile (or a window
@@ -1481,6 +1517,10 @@ namespace Hyprdrive::Mosaic {
 
         void recalculate(Layout::eRecalculateReason reason = Layout::RECALCULATE_REASON_UNKNOWN) override {
             (void)reason;
+            if (m_arranging || g_stopping)
+                return;
+            m_arranging = true;
+            Hyprutils::Utils::CScopeGuard reset([this] { m_arranging = false; });
             // Whatever comes next is laid out for real: the zoom lets go first --
             // unless a drag in the zoomed-out view is what re-arranged it, or a
             // screenshot's region picker opening (a new layer re-lays out the
@@ -1492,13 +1532,16 @@ namespace Hyprdrive::Mosaic {
             for (const auto& E : m_entries)
                 if (const auto T = E.target.lock())
                     rememberWindow(T->window(), E.natural, E.trusted);
-            if (m_entries.empty() || !m_parent || !m_parent->space())
+            if (m_entries.empty() || !m_parent || !m_parent->space()) {
+                clearMiniatures(this);
                 return;
+            }
 
             // A fullscreen window owns the desktop: everything else is the
             // fullscreen handler's to place, as in every built-in layout.
             const auto SPACE = m_parent->space();
             if (Fullscreen::controller()->hasFullscreen(SPACE->workspace(), true)) {
+                releaseMiniature(Fullscreen::controller()->getFullscreenWindow(SPACE->workspace()));
                 m_defaultFullscreenHandler->syncTargetSizeAndPosition();
                 return;
             }
@@ -1538,11 +1581,21 @@ namespace Hyprdrive::Mosaic {
             if (m_dropAt)
                 if (const int I = indexOf(m_dropAt->target.lock()); I >= 0)
                     hint = MosaicPack::PackHint{.idx = ITEMS.itemOf[sc<size_t>(I)], .x = m_dropAt->at.x, .y = m_dropAt->at.y};
+            m_adaptive = adaptiveEnabled();
+            if (m_adaptive && !m_tiledHold) {
+                if (auto plan = adaptivePlan(ITEMS, AREAR, hint ? &*hint : nullptr)) {
+                    m_asMosaic = true;
+                    m_tree.clear();
+                    placeAdaptive(*plan, ITEMS, SIZES);
+                    return;
+                }
+            }
+            clearMiniatures(this);
             // m_entries stays in ARRIVAL order. pack() is any-order but not
             // order-blind (ties), so the same list in the same order is the same
             // cluster on every pass; re-sorting it by what came back (the old
             // regrouped order) made a different cluster in 139 of 348 bench sets.
-            auto PLACED = m_tiledHold ? std::nullopt : MosaicPack::packEased(ITEMS.sizes, AREAR, looseArea(), innerGap(), hint ? &*hint : nullptr);
+            auto PLACED = m_tiledHold || m_adaptive ? std::nullopt : MosaicPack::packEased(ITEMS.sizes, AREAR, looseArea(), innerGap(), hint ? &*hint : nullptr);
             if (PLACED && ITEMS.any)
                 PLACED = MosaicStack::expand(ITEMS, *PLACED, SIZES, innerGap());
             traceEntries(PLACED ? "mosaic" : "tiles");
@@ -1777,6 +1830,13 @@ namespace Hyprdrive::Mosaic {
         // One frame of whatever is moving; false when nothing is.
         bool tick(std::chrono::steady_clock::time_point now) {
             bool busy = false;
+            // FlightController signals inside renderFlights, before removing
+            // the finished flight. Defer the shared reflow to the event loop.
+            if (std::exchange(m_settleRestore, false) && !std::ranges::any_of(m_entries, [](const SMosaicEntry& entry) {
+                    const auto target = entry.target.lock();
+                    return target && Flight::isRestoreFlight(target->window());
+                }))
+                recalculate();
             // THE PUSH IS OVER (user, 2026-11-09: "I push into an app and for
             // me to actually focus it I need to either click it or move my
             // cursor"): the window it focused comes wholly into view, as a
@@ -2458,7 +2518,7 @@ namespace Hyprdrive::Mosaic {
             for (const auto& E : m_entries) {
                 const auto T = E.target.lock();
                 const auto W = T ? T->window() : PHLWINDOW{};
-                if (!T || T == old || !W || !W->mapped() || W->isHidden())
+                if (!T || T == old || !W || !W->mapped() || W->isHidden() || miniatureBox(W))
                     continue;
                 const CBox   B  = T->position();
                 const double DX = std::max({B.x - at.x, 0.0, at.x - (B.x + B.w)});
@@ -3036,6 +3096,14 @@ namespace Hyprdrive::Mosaic {
         long long               m_nextStack = 0; // stack ids (MosaicStack::join)
 
         std::vector<SMosaicEntry> m_entries;
+        uint64_t                  m_recency = 0;
+        bool                      m_adaptive = false;
+        bool                      m_arranging = false;
+        bool                      m_settleRestore = false;
+        bool                      adaptiveEnabled() const;
+        std::optional<MosaicAdaptive::SPlan> adaptivePlan(const MosaicStack::SItems& items, const MosaicPack::SRect& area,
+                                                         const MosaicPack::PackHint* hint, const PHLWINDOW& newcomer = {}) const;
+        void                      placeAdaptive(const MosaicAdaptive::SPlan& plan, const MosaicStack::SItems& items, const std::vector<MosaicPack::SRect>& sizes);
         bool                      m_asMosaic  = false; // the last arrangement was the mosaic, not its tiles
         bool                      m_tiledHold = false; // a resize went past its limit: tiles until the mosaic fits unshrunk
         bool                      m_asCanvas  = false; // the last arrangement was the infinite canvas
@@ -3123,6 +3191,7 @@ namespace Hyprdrive::Mosaic {
         std::chrono::steady_clock::time_point m_rearrangedAt{}; // the canvas's last new arrangement (revealWindow)
         CHyprSignalListener       m_focusHook;
         CHyprSignalListener       m_reloadHook;
+        CHyprSignalListener       m_rulesHook;
         // THE USER'S ARRANGEMENT (2026-10-16): a drop (or a swap) put a window
         // where it is -- it keeps to that point (MosaicPack::PackHint) until a
         // window arrives or leaves; then the mosaic regroups tight.
@@ -3274,6 +3343,17 @@ namespace Hyprdrive::Mosaic {
                 m_resize.reset();
                 return;
             }
+            if (m_adaptive && !m_resize->tiled && adaptiveEnabled()) {
+                const auto W = TARGET->window();
+                const auto reserved = W ? W->getFullWindowReservedArea() : SBoxExtents{};
+                const auto inset = reserved.topLeft + reserved.bottomRight;
+                const Vector2D low = (TARGET->minSize().value_or(Vector2D{}) + inset).clamp({MIN_SIDE, MIN_SIDE});
+                const Vector2D high = TARGET->maxSize().value_or(AREA->size());
+                const Vector2D limit{high.x > 0 ? std::min(high.x + inset.x, AREA->w) : AREA->w, high.y > 0 ? std::min(high.y + inset.y, AREA->h) : AREA->h};
+                m_resize->shown = m_resize->requested.clamp(low, limit.clamp(low));
+                applyResize();
+                return;
+            }
             // In the layout's own order: the arrangement the limit proves is the
             // one recalculate() will build from the same sizes on release.
             std::vector<MosaicPack::SRect> sizes;
@@ -3325,7 +3405,7 @@ namespace Hyprdrive::Mosaic {
                 return;
             const Vector2D R = m_resize->reach;
             for (const auto& [WT, BOX] : m_resize->frozen)
-                if (const auto T = WT.lock()) {
+                if (const auto T = WT.lock(); T && !miniatureBox(T->window())) {
                     const CBox AT{BOX.x - R.x, BOX.y - R.y, BOX.w, BOX.h};
                     T->setPositionGlobal(Layout::STargetBox{.logicalBox = AT, .visualBox = AT});
                     if (R.x != 0 || R.y != 0)

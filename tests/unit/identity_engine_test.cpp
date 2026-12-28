@@ -178,15 +178,15 @@ int main() {
         CHECK(awaitIndexed(e));
         e.enqueue({.addr = 10, .serial = 1, .w = win("crashpad_handler.exe", 501)});
         auto first = await(e, 1);
-        CHECK(first.size() == 1 && first[0].id.key != "hyprdrive-wine-alpha.exe");
+        CHECK(first.size() == 1 && first[0].id.key != "hyprmosaic-wine-alpha.exe");
         CHECK(!first.empty() && first[0].session == "wine:/home/user/Games/umu/umu-default|77");
         e.enqueue({.addr = 11, .serial = 1, .w = win("steam_app_default", 502)});
         auto two = await(e, 2);
         CHECK(two.size() == 2);
         bool app = false, helper = false;
         for (const auto& r : two) {
-            app    = app || (r.addr == 11 && r.id.key == "hyprdrive-wine-alpha.exe");
-            helper = helper || (r.addr == 10 && r.id.key == "hyprdrive-wine-alpha.exe" && r.id.resolver == "HelperOfSession");
+            app    = app || (r.addr == 11 && r.id.key == "hyprmosaic-wine-alpha.exe");
+            helper = helper || (r.addr == 10 && r.id.key == "hyprmosaic-wine-alpha.exe" && r.id.resolver == "HelperOfSession");
         }
         CHECK(app && helper);
         CHECK(e.stop());

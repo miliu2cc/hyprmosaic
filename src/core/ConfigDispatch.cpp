@@ -58,29 +58,14 @@ SDispatcher* findDispatcher(const std::string_view name) {
         },
         {
             .name            = "minimize",
-            .argPattern      = std::regex{"^(window|restore)$"},
+            .argPattern      = std::regex{"^(window|only|restore( [0-9a-f]+)?)$"},
             .defaultArg      = "window",
             .typeArgError    = "expected an optional string argument; did you forget quotes around it?",
-            .invalidArgError = "expected one of: window, restore",
+            .invalidArgError = "expected one of: window, only, restore [stable_id]",
             .luaFunction     = [](lua_State* L) { return dispatcherFactoryLua(L, "minimize"); },
             .luaLegacy       = [](lua_State* L) {
                 Hyprdrive::Compat::noteLegacyUse(Hyprdrive::Compat::ELegacy::LUA, "hl.plugin.scrolloverview.minimize");
                 return dispatcherFactoryLua(L, "minimize");
-            },
-        },
-        {
-            // X34. `1`..`10` are the reference's SLOT numbers, not the digits on
-            // the keys -- `<Super>0` is the tenth app and so binds `10`. One
-            // dispatcher for all thirty accelerators, because the reference has
-            // one callback for all thirty and the modifier is an argument to it.
-            .name            = "hotkey",
-            .argPattern      = std::regex{"^(overlay|((shift|ctrl) )?([1-9]|10))$"},
-            .typeArgError    = "expected a string argument",
-            .invalidArgError = "expected overlay, or 1-10 optionally prefixed with 'shift ' or 'ctrl '",
-            .luaFunction     = [](lua_State* L) { return dispatcherFactoryLua(L, "hotkey"); },
-            .luaLegacy       = [](lua_State* L) {
-                Hyprdrive::Compat::noteLegacyUse(Hyprdrive::Compat::ELegacy::LUA, "hl.plugin.scrolloverview.hotkey");
-                return dispatcherFactoryLua(L, "hotkey");
             },
         },
         {
@@ -119,6 +104,15 @@ SDispatcher* findDispatcher(const std::string_view name) {
             },
         },
         {
+            .name            = "restore_miniature",
+            .argPattern      = std::regex{"^recent$"},
+            .defaultArg      = "recent",
+            .typeArgError    = "expected an optional string argument",
+            .invalidArgError = "expected recent",
+            .luaFunction     = [](lua_State* L) { return dispatcherFactoryLua(L, "restore_miniature"); },
+            .luaLegacy       = [](lua_State* L) { return dispatcherFactoryLua(L, "restore_miniature"); },
+        },
+        {
             // Mosaic.cpp: focus by direction, mosaic-aware (Super+arrows).
             .name            = "focus",
             .argPattern      = std::regex{"^(l|r|u|d|left|right|up|down)$"},
@@ -140,7 +134,7 @@ SDispatcher* findDispatcher(const std::string_view name) {
             // SettingsApp.hpp: open the settings -- the Omarchy panel or the
             // standalone app, whichever this desktop has. Lua reaches a
             // dispatcher only through this table, so a bindable "open settings"
-            // has to be here (native port B1): hl.plugin.hyprdrive.settings().
+            // has to be here (native port B1): hl.plugin.hyprmosaic.settings().
             .name            = "settings",
             .argPattern      = std::regex{R"(^(open|toggle|close|pane [a-z_]+|icons [^ \t]+)$)"},
             .defaultArg      = "open",
@@ -162,7 +156,7 @@ SDispatcher* findDispatcher(const std::string_view name) {
         {
             // ShowDesktop.hpp: Super+D's slide of the desktop's windows out of
             // view and back (the Keybinds switch binds it, on by default):
-            // hl.plugin.hyprdrive.show_desktop().
+            // hl.plugin.hyprmosaic.show_desktop().
             .name            = "show_desktop",
             .argPattern      = std::regex{"^(toggle|on|off)$"},
             .defaultArg      = "toggle",
@@ -442,10 +436,10 @@ void registerLuaFunctions() {
 
     HyprlandAPI::addLuaFunction(HYPRDRIVE_HANDLE, Compat::NAME, "_dispatch", ::runDispatcherActionLua);
     HyprlandAPI::addLuaFunction(HYPRDRIVE_HANDLE, Compat::NAME, "configure", ::configureLua);
-    // hl.plugin.hyprdrive.integration() -> "omarchy"|"none", reason. New name
+    // hl.plugin.hyprmosaic.integration() -> "omarchy"|"none", reason. New name
     // only: nothing written for the old namespace ever asked it.
     HyprlandAPI::addLuaFunction(HYPRDRIVE_HANDLE, Compat::NAME, "integration", Integration::luaIntegration);
-    // hl.plugin.hyprdrive.workspace_blocks(slots): Omarchy's per-monitor
+    // hl.plugin.hyprmosaic.workspace_blocks(slots): Omarchy's per-monitor
     // workspace blocks are on (slots > 0) or off (0); 00-plugin.lua says it
     // on every parse (Rows.hpp).
     HyprlandAPI::addLuaFunction(HYPRDRIVE_HANDLE, Compat::NAME, "workspace_blocks", Rows::luaWorkspaceBlocks);
@@ -481,7 +475,7 @@ std::optional<std::pair<std::string, std::string>> boundAction(const std::string
         if (!std::exchange(warned, true)) {
             const int RUN = sc<int>(lua_version(g_bindLua));
             HyprlandAPI::addNotification(HYPRDRIVE_HANDLE,
-                                         std::format("[hyprdrive] built against Lua {}.{}, but Hyprland runs Lua {}.{}: rebuild hyprdrive (make) to list Lua binds",
+                                         std::format("[hyprmosaic] built against Lua {}.{}, but Hyprland runs Lua {}.{}: rebuild hyprmosaic (make) to list Lua binds",
                                                      LUA_VERSION_NUM / 100, LUA_VERSION_NUM % 100, RUN / 100, RUN % 100),
                                          CHyprColor{1.0, 0.6, 0.2, 1.0}, 8000);
         }

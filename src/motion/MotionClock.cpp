@@ -21,7 +21,7 @@ namespace Hyprdrive::Motion::Clock {
             if (!Config::g_pluginKeysRegistered)
                 return 1.F;
             static auto& ENABLED = Config::valueRef<Hyprlang::INT>("animations:enabled");
-            static auto& SCALE   = Config::valueRef<Hyprlang::FLOAT>("plugin:hyprdrive:anim_scale");
+            static auto& SCALE   = Config::valueRef<Hyprlang::FLOAT>("plugin:hyprmosaic:anim_scale");
             return effectiveScale(sc<float>(*SCALE), *ENABLED != 0);
         }
 

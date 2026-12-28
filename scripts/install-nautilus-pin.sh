@@ -11,7 +11,7 @@
 # Every member that would let a non-surface claim an offer is private, with
 # `friend` limited to CSeatManager. The full finding is in DockStacks.hpp.
 #
-# So the pin is reachable two honest ways instead: the `hyprdrive:stack`
+# So the pin is reachable two honest ways instead: the `hyprmosaic:stack`
 # dispatcher, and this -- a right-click away in the file manager's own menu,
 # which is as close to the asked-for gesture as the platform allows.
 set -eu
@@ -27,7 +27,7 @@ set -eu
 while IFS= read -r p; do
     [ -n "$p" ] || continue
     case "$p" in *']]'*) continue ;; esac
-    hyprctl dispatch "hl.plugin.hyprdrive.stack([[toggle $p]])" >/dev/null 2>&1 || true
+    hyprctl dispatch "hl.plugin.hyprmosaic.stack([[toggle $p]])" >/dev/null 2>&1 || true
 done <<< "${NAUTILUS_SCRIPT_SELECTED_FILE_PATHS:-}"
 SCRIPT
 chmod 755 "$DIR/Pin to Dock"

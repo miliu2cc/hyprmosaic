@@ -7,7 +7,7 @@
 # loses the focus, and misc:focus_on_activate took the user straight back.
 #
 # Fixture: an X11 window of class "gate.exe" (a Windows program under
-# XWayland, as Hyprdrive tells a game) that sends _NET_ACTIVE_WINDOW for itself
+# XWayland, as HyprMosaic tells a game) that sends _NET_ACTIVE_WINDOW for itself
 # every 250 ms (more insistent than Wine, which asks on each focus loss), on
 # desktop 1; a kitty on desktop 2.
 #   0. the game is focused on desktop 1
@@ -55,7 +55,7 @@ check "2: the game did ask for the focus" "$(ge "$(grep -c activate "$GOUT/asks.
 go 1; sleep 0.5; focus "$(addr_of Gate.exe)"; sleep 0.6
 check "3: on its desktop, focusing the game still works" "$(is "$(J activewindow | jq -r .class)" Gate.exe)" "focus $(J activewindow | jq -r .class)"
 
-cfg '{plugin={hyprdrive={general={games_stay_put=false}}}}'; sleep 0.3
+cfg '{plugin={hyprmosaic={general={games_stay_put=false}}}}'; sleep 0.3
 go 2; sleep 1.2
 check "4: games_stay_put off: the game pulls the view back to desktop 1" "$(is "$(shown)" 1)" "shown $(shown)"
 

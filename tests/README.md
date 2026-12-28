@@ -17,8 +17,8 @@ designed behaviour to its gate, or says why it has none.
 source ~/sdk/hyprland-0.56.2/env.sh && make     # the gates test the .so already built
 make gates                                       # every gate, one line each
 make gates GATES="fs_trip mosaic"               # some
-tests/gates/run.sh --so /abs/other/hyprdrive.so  # another build (e.g. a known-bad one)
-tests/gates/run.sh --control --control-so /abs/8bb258c/hyprdrive.so   # every CONTROL: all must "fail as they must"
+tests/gates/run.sh --so /abs/other/hyprmosaic.so  # another build (e.g. a known-bad one)
+tests/gates/run.sh --control --control-so /abs/8bb258c/hyprmosaic.so   # every CONTROL: all must "fail as they must"
 tests/gates/run.sh --list
 ```
 

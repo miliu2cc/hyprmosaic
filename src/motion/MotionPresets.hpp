@@ -1,6 +1,6 @@
 #pragma once
 
-// THE CURVE PRESETS behind plugin:hyprdrive:animation:curve (see Motion.hpp),
+// THE CURVE PRESETS behind plugin:hyprmosaic:animation:curve (see Motion.hpp),
 // and their bakes. Pure -- hyprutils' CBezierCurve, no compositor, no config --
 // so tests/unit/motion_math_test.cpp can hold the baked table to the bakes it
 // replaced.
@@ -31,7 +31,7 @@ namespace Hyprdrive::Motion::Presets {
         SCurve           decel, accel, pop;
     };
 
-    // "hyprdrive" is the house pair (hyprdriveOpen / hyprdriveClose, the
+    // "hyprmosaic" is the house pair (hyprdriveOpen / hyprdriveClose, the
     // rice's appleDecel / appleAccel) -- the numbers the constructor has
     // always registered. Its POP is only read when another preset is on:
     // with the house preset every hand-rolled site keeps its own ease.
@@ -46,7 +46,7 @@ namespace Hyprdrive::Motion::Presets {
     inline constexpr SCurve SERP_EXIT{0.33F, 0.F, 0.67F, 0.F};      // InCubic
     inline constexpr SCurve SERP_POP{0.33F, 1.39F, 0.66F, 1.F};     // OutBack, overshoot 1.2
     inline constexpr std::array<SPreset, 9> PRESETS{{
-        {"hyprdrive", {0.16F, 1.F, 0.3F, 1.F}, {0.7F, 0.F, 0.84F, 0.F}, {0.34F, 1.56F, 0.64F, 1.F}},
+        {"hyprmosaic", {0.16F, 1.F, 0.3F, 1.F}, {0.7F, 0.F, 0.84F, 0.F}, {0.34F, 1.56F, 0.64F, 1.F}},
         // myBezier, compositors/hyprland/config/settings.lua -- used in
         // and out alike, so the exit is the same curve.
         {"serpantinum", {0.05F, 0.9F, 0.1F, 1.05F}, {0.05F, 0.9F, 0.1F, 1.05F}, SERP_POP},

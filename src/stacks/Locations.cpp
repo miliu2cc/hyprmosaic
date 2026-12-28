@@ -34,11 +34,11 @@ namespace Hyprdrive::Locations {
 
 namespace {
 
-    constexpr const char* KEY_SHOW_TRASH  = "plugin:hyprdrive:dock:show_trash";
-    constexpr const char* KEY_SHOW_MOUNTS = "plugin:hyprdrive:dock:show_mounts";
-    constexpr const char* KEY_MOUNTS_NET  = "plugin:hyprdrive:dock:show_mounts_network";
-    constexpr const char* KEY_MOUNTS_ONLY_MOUNTED = "plugin:hyprdrive:dock:show_mounts_only_mounted";
-    constexpr const char* KEY_MOUNT_SORT          = "plugin:hyprdrive:dock:mount_sort";
+    constexpr const char* KEY_SHOW_TRASH  = "plugin:hyprmosaic:dock:show_trash";
+    constexpr const char* KEY_SHOW_MOUNTS = "plugin:hyprmosaic:dock:show_mounts";
+    constexpr const char* KEY_MOUNTS_NET  = "plugin:hyprmosaic:dock:show_mounts_network";
+    constexpr const char* KEY_MOUNTS_ONLY_MOUNTED = "plugin:hyprmosaic:dock:show_mounts_only_mounted";
+    constexpr const char* KEY_MOUNT_SORT          = "plugin:hyprmosaic:dock:mount_sort";
 
     constexpr const char* TRASH_URI = "trash:///";
 
@@ -89,7 +89,7 @@ namespace {
     // Measured 2026-08-03: the guest stopped answering hyprctl entirely.
     //
     // EVERY TRASH (user, 2026-11-06: "i still have items in the trash but
-    // hyprdrive showing trash as empty"): files deleted on another disk live
+    // hyprmosaic showing trash as empty"): files deleted on another disk live
     // in `<mount>/.Trash-1000`, and the home trash alone read empty while an
     // NTFS drive's trash held three. trashRoots() lists them all.
     // $XDG_DATA_HOME/Trash/files -- the spec's home trash, which every file
@@ -654,15 +654,15 @@ bool openWindows(const std::string& uri) {
 }
 
 // THE FILE MANAGER (user, 2026-11-04: "Clement changed his default file manager
-// but hyprdrive still opens nautilus for him from the dock stacks and
-// folders"). plugin:hyprdrive:general:file_manager names a desktop entry
+// but hyprmosaic still opens nautilus for him from the dock stacks and
+// folders"). plugin:hyprmosaic:general:file_manager names a desktop entry
 // ("org.kde.dolphin.desktop", Settings > General); empty, it is the system's
 // default for folders -- xdg-mime's inode/directory, what `xdg-mime default`
 // and every desktop's "default apps" setting change. Nautilus only when
 // neither names anything.
 namespace {
     GAppInfo* fileManagerApp() {
-        std::string id = Config::getValue<std::string>("plugin:hyprdrive:general:file_manager");
+        std::string id = Config::getValue<std::string>("plugin:hyprmosaic:general:file_manager");
         if (id == "[[EMPTY]]")
             id.clear();
         if (!id.empty()) {

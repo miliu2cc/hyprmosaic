@@ -10,7 +10,7 @@
 # a strip label, capped at that line, was 0 -- the label squeezed both its gaps
 # to nothing. The owner (2026-11-19): docking never moves the pill below where
 # it rests; the lift is whatever the label needs, even off the screen.
-# State from `hyprdrive:debug search` (search.lib).
+# State from `hyprmosaic:debug search` (search.lib).
 # Fixtures: HEADLESS-1 at MODE (default 1920x1200@60), scale SCL (default
 # 1.0666667); a one-line kitty panel on the top edge; gsalpha on desktop 2,
 # gsbeta on desktop 1, focused; overview scale 0.84, horizontal, the mosaic on.
@@ -28,7 +28,7 @@ gate_begin ss
 source "$GATES_DIR/search.lib"
 cell1() { local P I; P=$(dbg stripclean | grep -m1 -o 'plate=[0-9]*,[0-9]* [0-9]*x[0-9]*' | tr '=,x' '   '); I=$(dbg stripclean | grep -m1 -o 'images=[0-9]*' | cut -d= -f2); set -- $P; echo $(( $2 + $4 / (2 * ${I:-3}) )) $(( $3 + $5 / 2 )); }
 search_start
-cfg "{plugin={hyprdrive={scale=0.84,layout=\"horizontal\",workspace_gap=40,anim_scale=1.053,mosaic={infinite_canvas=true,zoom_labels=\"hover\",default=true}}}}" >/dev/null
+cfg "{plugin={hyprmosaic={scale=0.84,layout=\"horizontal\",workspace_gap=40,anim_scale=1.053,mosaic={infinite_canvas=true,zoom_labels=\"hover\",default=true}}}}" >/dev/null
 $R eval "hl.monitor({ output = 'HEADLESS-1', mode = '${MODE:-1920x1200@60}', position = '0x0', scale = ${SCL:-1.0666667} })" >/dev/null; sleep 1
 $R win kitty +kitten panel --edge=top --lines=1 sleep 9999 >/dev/null; sleep 2
 go 2; kw gsalpha 700 450; go 1; kw gsbeta 700 450; sleep 0.5

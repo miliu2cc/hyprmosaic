@@ -37,7 +37,7 @@ fi
 [ -n "$BUS" ] || skip "no session bus address for the rig's Hyprland"
 cfg '{ general = { layout = "mosaic", border_size = 2, col = { active_border = "rgb(ff2000)", inactive_border = "rgb(ff2000)" } } }'
 cfg '{ decoration = { shadow = { enabled = false } } }'
-cfg '{plugin={hyprdrive={dock={autohide=false}}}}'   # the Trash in the report from the start
+cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'   # the Trash in the report from the start
 S=1
 dm() { dbg dockmenu; }
 P() { python3 -c "print(round($1*$S), round($2*$S))"; }   # the rig pointer's space: output pixels

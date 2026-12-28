@@ -47,9 +47,9 @@ namespace Hyprdrive::OwnSizeTile {
         CHyprSignalListener       g_close;
 
         void trace(const std::string& s) {
-            if (!DebugPaths::flagOn("hyprdrive-mosaic.on"))
+            if (!DebugPaths::flagOn("hyprmosaic-mosaic.on"))
                 return;
-            if (FILE* const F = DebugPaths::openLog("hyprdrive-mosaic.log")) {
+            if (FILE* const F = DebugPaths::openLog("hyprmosaic-mosaic.log")) {
                 std::fprintf(F, "ownsize %s\n", s.c_str());
                 std::fclose(F);
             }

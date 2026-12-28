@@ -5,7 +5,7 @@
 # repainted. The click asked for no frame (main.cpp's button hook); with motion
 # on, the tooltip fade or the hover lean happened to be pumping frames anyway.
 # The menu's rows are laid out by the frame that draws it, so a row with a real
-# size in `hyprdrive:debug dockmenu` -- read BEFORE any screenshot (a grim
+# size in `hyprmosaic:debug dockmenu` -- read BEFORE any screenshot (a grim
 # forces a frame on the rig) and with no pointer motion after the click -- is a
 # frame that was drawn on its own.
 # Asserts, anim_scale = 0, then Hyprland's animations off (anim_scale 1):
@@ -27,7 +27,7 @@ source "$(dirname "$0")/lib.sh"
 gate_begin dms
 control_build "a build of 2326491 (1.9.60), whose click asks for no frame"
 rig_start
-cfg '{plugin={hyprdrive={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
 kw appa 700 450; kw appa 600 400; sleep 1
 dm() { dbg dockmenu; }
 centre() { set -- $(echo "$1" | tr ',x' '  '); echo "$(( $1 + $3 / 2 )) $(( $2 + $4 / 2 ))"; }
@@ -92,6 +92,6 @@ run_steps() {
     fi
     esc
 }
-MODE="anim_scale 0"; cfg '{plugin={hyprdrive={anim_scale=0}}}'; sleep 0.5; run_steps
-MODE="animations off"; cfg '{plugin={hyprdrive={anim_scale=1}}, animations={enabled=false}}'; sleep 0.5; run_steps
+MODE="anim_scale 0"; cfg '{plugin={hyprmosaic={anim_scale=0}}}'; sleep 0.5; run_steps
+MODE="animations off"; cfg '{plugin={hyprmosaic={anim_scale=1}}, animations={enabled=false}}'; sleep 0.5; run_steps
 gate_end

@@ -7,6 +7,7 @@
 #include "globals.hpp"
 #include "SearchField.hpp"
 #include "SearchRowRefModel.hpp"
+#include "SpatialOverview.hpp"
 
 #include <hyprland/src/desktop/DesktopTypes.hpp>
 #include <hyprland/src/helpers/time/Time.hpp>
@@ -72,6 +73,11 @@ inline constexpr float G12_HOLD_MS = 200.F;
 // earlier: that shifts the grid's climb one frame ahead of the pill it is
 // following, which is a pixel change to X50's travel.
 struct SSearchLayout {
+    // One projection per output, published once per drawn frame. Input reads
+    // this exact frame even when a zoom or an edge scroll is still moving.
+    Hyprdrive::Spatial::SScene scene;
+    CBox                      windowRegion;
+
     // X21/X23/X60: the results band, EASED. The panel is part of the layout
     // stack, not an overlay -- a growing list pushes the strip down and shrinks
     // the grid instead of covering them.

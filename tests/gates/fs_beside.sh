@@ -15,7 +15,7 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin fsb
 rig_start
-[ "$CONTROL" = 1 ] && cfg '{plugin={hyprdrive={general={fullscreen_desktop="stay"}}}}'
+[ "$CONTROL" = 1 ] && cfg '{plugin={hyprmosaic={general={fullscreen_desktop="stay"}}}}'
 trace_on
 go 1; kw a; kw b; go 2; kw c; go 3; kw d; go 1; sleep 0.5
 A=$(addr_of a); START=$(ids)

@@ -85,7 +85,7 @@ namespace Hyprdrive::SettingsApp {
                                LIGHT ? "true" : "false");
         }
 
-        // The Omarchy shell's IPC for the dragos.hyprdrive panel (Panel.qml's
+        // The Omarchy shell's IPC for the local.hyprmosaic panel (Panel.qml's
         // IpcHandler), for an Omarchy install, which has no standalone app to
         // fall back to. `qs ipc call` exits non-zero when no Omarchy shell
         // answers (or it has no such panel); that is said in a notification
@@ -104,7 +104,7 @@ namespace Hyprdrive::SettingsApp {
             return out;
         }
 
-        // `hyprctl hyprdrive-binds [-j]`: every bind that calls a hyprdrive
+        // `hyprctl hyprmosaic-binds [-j]`: every bind that calls a hyprmosaic
         // dispatcher, as Hyprland holds it right now -- what the settings'
         // Keybinds pane lists. `hyprctl binds` cannot say it: under Lua each
         // bind is an opaque `__lua` ref (Config::boundAction resolves ours).
@@ -125,7 +125,7 @@ namespace Hyprdrive::SettingsApp {
                                            jsonEscape(MODS), jsonEscape(KEY), jsonEscape(KB->metadata().submap), KB->hasFlag(Keybinds::BIND_FLAG_MOUSE) ? "true" : "false", jsonEscape(KB->metadata().description.value_or("")),
                                            jsonEscape(ACTION->first), jsonEscape(ACTION->second));
                     } else
-                        out += std::format("{}{}{} -> hyprdrive:{} {}{}\n", MODS, MODS.empty() ? "" : " + ", KEY, ACTION->first, ACTION->second,
+                        out += std::format("{}{}{} -> hyprmosaic:{} {}{}\n", MODS, MODS.empty() ? "" : " + ", KEY, ACTION->first, ACTION->second,
                                            KB->metadata().submap.empty() ? "" : " (submap " + KB->metadata().submap + ")");
                     first = false;
                 }
@@ -137,9 +137,9 @@ namespace Hyprdrive::SettingsApp {
 
         bool omarchyCall(std::vector<std::string> args) {
             static constexpr const char* SCRIPT =
-                R"(/usr/bin/qs -p /usr/share/omarchy/shell ipc call dragos.hyprdrive "$@" >/dev/null 2>&1 ||)"
-                R"( exec hyprctl notify 3 8000 0 "Hyprdrive settings: the Omarchy shell did not answer, so its settings panel could not open")";
-            args.insert(args.begin(), {"-c", SCRIPT, "hyprdrive-settings"});
+                R"(/usr/bin/qs -p /usr/share/omarchy/shell ipc call local.hyprmosaic "$@" >/dev/null 2>&1 ||)"
+                R"( exec hyprctl notify 3 8000 0 "HyprMosaic settings: the Omarchy shell did not answer, so its settings panel could not open")";
+            args.insert(args.begin(), {"-c", SCRIPT, "hyprmosaic-settings"});
             Hyprutils::OS::CProcess("/bin/sh", args).runAsync();
             return true;
         }
@@ -148,7 +148,7 @@ namespace Hyprdrive::SettingsApp {
             std::string bin = launcher();
             if (bin.empty())
                 return false;
-            // Its own app scope under uwsm, like every other app hyprdrive starts
+            // Its own app scope under uwsm, like every other app hyprmosaic starts
             // (Launch.hpp) -- the settings window is an app, not the compositor.
             Launch::wrap(bin, args);
             Hyprutils::OS::CProcess(bin, args).runAsync();
@@ -163,7 +163,7 @@ namespace Hyprdrive::SettingsApp {
             const auto       COLON = rest.find(':');
             std::string_view dir   = rest.substr(0, COLON);
             if (!dir.empty()) {
-                const std::string CAND = std::string{dir} + "/hyprdrive-settings";
+                const std::string CAND = std::string{dir} + "/hyprmosaic-settings";
                 if (executable(CAND))
                     return CAND;
             }
@@ -172,7 +172,7 @@ namespace Hyprdrive::SettingsApp {
             rest.remove_prefix(COLON + 1);
         }
         if (const char* HOME = std::getenv("HOME"); HOME && *HOME) {
-            const std::string LOCAL = std::string{HOME} + "/.local/bin/hyprdrive-settings";
+            const std::string LOCAL = std::string{HOME} + "/.local/bin/hyprmosaic-settings";
             if (executable(LOCAL))
                 return LOCAL;
         }
@@ -181,7 +181,7 @@ namespace Hyprdrive::SettingsApp {
 
     // ON OMARCHY the launcher, when it is installed, is still the way in: it
     // hands over to the panel and opens the standalone app itself when the
-    // panel does not answer (hyprdrive-settings, "ON OMARCHY"). Only without
+    // panel does not answer (hyprmosaic-settings, "ON OMARCHY"). Only without
     // it is the panel called directly.
     static bool viaPanelOnly() {
         return Integration::omarchy() && launcher().empty();
@@ -221,7 +221,7 @@ namespace Hyprdrive::SettingsApp {
     SDispatchResult dispatch(std::string arg) {
         // The argument was already matched against Config.cpp's pattern
         // (open|toggle|close|pane <id>|icons <id>) for Lua; a hyprlang
-        // `hyprdrive:settings` dispatch arrives unchecked, so this stays strict.
+        // `hyprmosaic:settings` dispatch arrives unchecked, so this stays strict.
         if (arg.empty())
             arg = "open";
         bool ok = false;
@@ -239,13 +239,13 @@ namespace Hyprdrive::SettingsApp {
         else
             return {.success = false, .error = "settings: expected open, toggle, close, pane <section> or icons <desktop-id>"};
         if (!ok)
-            return {.success = false, .error = "settings: hyprdrive-settings is not installed (make install puts it in $PREFIX/bin)"};
+            return {.success = false, .error = "settings: hyprmosaic-settings is not installed (make install puts it in $PREFIX/bin)"};
         return {};
     }
 
     void init() {
-        g_hyprctl = HyprlandAPI::registerHyprCtlCommand(HYPRDRIVE_HANDLE, IPC::Socket1::SCommand{.name = "hyprdrive-theme", .match = IPC::Socket1::COMMAND_MATCH_EXACT, .handler = [](const IPC::Socket1::SRequest& r) { return IPC::Socket1::SResponse{themeReply(r.format)}; }});
-        g_hyprctlBinds = HyprlandAPI::registerHyprCtlCommand(HYPRDRIVE_HANDLE, IPC::Socket1::SCommand{.name = "hyprdrive-binds", .match = IPC::Socket1::COMMAND_MATCH_EXACT, .handler = [](const IPC::Socket1::SRequest& r) { return IPC::Socket1::SResponse{bindsReply(r.format)}; }});
+        g_hyprctl = HyprlandAPI::registerHyprCtlCommand(HYPRDRIVE_HANDLE, IPC::Socket1::SCommand{.name = "hyprmosaic-theme", .match = IPC::Socket1::COMMAND_MATCH_EXACT, .handler = [](const IPC::Socket1::SRequest& r) { return IPC::Socket1::SResponse{themeReply(r.format)}; }});
+        g_hyprctlBinds = HyprlandAPI::registerHyprCtlCommand(HYPRDRIVE_HANDLE, IPC::Socket1::SCommand{.name = "hyprmosaic-binds", .match = IPC::Socket1::COMMAND_MATCH_EXACT, .handler = [](const IPC::Socket1::SRequest& r) { return IPC::Socket1::SResponse{bindsReply(r.format)}; }});
         // The Lua state the bind refs live in is rebuilt by every reload.
         g_preReload = Event::bus()->m_events.config.preReload.listen([] { Config::forgetBindActions(); });
     }

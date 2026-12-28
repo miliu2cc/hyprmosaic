@@ -91,10 +91,10 @@ int main() {
         const double C = coverage(SVG);
         CHECK(C > 0.6 && C < 0.9);
     }
-    CHECK(BuiltinIcons::svg("hyprdrive-agent-claude", "#000") != BuiltinIcons::svg("hyprdrive-agent-codex", "#000"));
-    CHECK(BuiltinIcons::svg("hyprdrive-nope", "#fff").empty());
-    CHECK(BuiltinIcons::trashName(true, "x", "y") == "hyprdrive-trash-empty-light-white");
-    CHECK(BuiltinIcons::trashName(false, "dark", "color") == "hyprdrive-trash-full-dark-color");
+    CHECK(BuiltinIcons::svg("hyprmosaic-agent-claude", "#000") != BuiltinIcons::svg("hyprmosaic-agent-codex", "#000"));
+    CHECK(BuiltinIcons::svg("hyprmosaic-nope", "#fff").empty());
+    CHECK(BuiltinIcons::trashName(true, "x", "y") == "hyprmosaic-trash-empty-light-white");
+    CHECK(BuiltinIcons::trashName(false, "dark", "color") == "hyprmosaic-trash-full-dark-color");
     CHECK(BuiltinIcons::svg(BuiltinIcons::trashName(true, "light", "white"), "#fff").find("<!--PAPERS-->") == std::string::npos);
     CHECK(BuiltinIcons::svg(BuiltinIcons::trashName(false, "light", "white"), "#fff").find("iri)\"") == std::string::npos ||
           BuiltinIcons::svg(BuiltinIcons::trashName(false, "light", "white"), "#fff").find("<!--COLOR") == std::string::npos);

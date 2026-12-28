@@ -3,7 +3,7 @@
 # Protects the per-monitor split of the search state (src/search/SearchSession.hpp:
 # query and navigation are per SESSION, one keyboard; the published layout and
 # the live field are PER MONITOR) -- the split the refactor must keep exactly.
-# State from `hyprdrive:debug search` (search.lib).
+# State from `hyprmosaic:debug search` (search.lib).
 # Fixtures: HEADLESS-2 added at 1920x0 (hl.sh mon2) before anything opens;
 # gsalpha on desktop 2 (HEADLESS-2), gsbeta on desktop 1 (HEADLESS-1), gsbeta
 # focused; the overview opened with the dispatcher on both outputs.

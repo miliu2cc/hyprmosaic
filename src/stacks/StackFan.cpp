@@ -111,7 +111,7 @@ namespace StacksDetail {
     // stand in a straight column over the icon. Read through a handle -- these
     // run per row per frame.
     bool fanStraight() {
-        static auto& VAL = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:dock:stack_fan_straight");
+        static auto& VAL = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:dock:stack_fan_straight");
         return *VAL != 0;
     }
     float fanShiftK() {
@@ -129,7 +129,7 @@ namespace StacksDetail {
         // compared in place -- no hash, no copy.
         if (!Hyprdrive::Config::g_pluginKeysRegistered)
             return SERP;
-        static auto& VAL = Hyprdrive::Config::valueRef<std::string>("plugin:hyprdrive:dock:stack_motion");
+        static auto& VAL = Hyprdrive::Config::valueRef<std::string>("plugin:hyprmosaic:dock:stack_motion");
         return *VAL == "extension" ? EXT : SERP;
     }
     std::string popupState() {
@@ -255,7 +255,7 @@ namespace StacksDetail {
     void tick(SPopup& p) {
         const auto NOW = Time::steadyNow();
         // The animation clock's step (MotionClock.hpp), like every other
-        // hyprdrive animation: 10 = ten times slower. A snapping clock hands out
+        // hyprmosaic animation: 10 = ten times slower. A snapping clock hands out
         // SNAP_MS from the very first tick, so the popup is open (or gone) on
         // the frame it was asked for; the springs below settle on it.
         const bool SNAP = !Hyprdrive::Motion::Clock::enabled();

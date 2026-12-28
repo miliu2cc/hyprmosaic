@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# ime -- an input method (fcitx5 pinyin) types into Hyprdrive's own fields through the hyprdrive-ime helper; with none running, typing is unchanged.
-# Protects hyprdrive-omarchy#20 (src/core/Ime.hpp): "Hyprdrive's text fields
+# ime -- an input method (fcitx5 pinyin) types into HyprMosaic's own fields through the hyprmosaic-ime helper; with none running, typing is unchanged.
+# Protects hyprdrive-omarchy#20 (src/core/Ime.hpp): "HyprMosaic's text fields
 # never reach an input method, so fcitx5 cannot type Chinese into the search".
-# State from `hyprdrive:debug ime` (the helper, the field, the preedit, who has
-# the seat's keyboard) and `hyprdrive:debug search` (the query); the window
+# State from `hyprmosaic:debug ime` (the helper, the field, the preedit, who has
+# the seat's keyboard) and `hyprmosaic:debug search` (the query); the window
 # behind is tests/gates/lockclient.py (a "game" that logs the keys and the
 # keyboard focus it gets, fullscreen, holding a pointer lock).
 # Skips when fcitx5 or its pinyin engine is not installed.
@@ -11,7 +11,7 @@
 #   1. CONTROL, no input method running: "nihao" types nihao into the search,
 #      no helper is started; Escape twice closes
 #   2. fcitx5 running: the overview's field opens the helper (a layer
-#      hyprdrive-ime with the keyboard and the text input); "nihao" is a preedit
+#      hyprmosaic-ime with the keyboard and the text input); "nihao" is a preedit
 #      ("ni hao"), not in the query; Space commits 你好 into the query
 #   3. Backspace during a preedit edits the preedit, not the query
 #   4. arrows still walk (Down into the results, Up back to the field)
@@ -40,10 +40,10 @@ command -v fcitx5 >/dev/null 2>&1 || skip "fcitx5 is not installed"
 ls /usr/lib*/fcitx5/libpinyin.so >/dev/null 2>&1 || skip "fcitx5's pinyin engine (fcitx5-chinese-addons) is not installed"
 
 # The helper beside the loaded .so (run.sh copies it there), else the tree's.
-HELPER=$(dirname "$SO")/hyprdrive-ime
+HELPER=$(dirname "$SO")/hyprmosaic-ime
 if [ ! -x "$HELPER" ]; then
-    [ -x "$ROOT/.build/hyprdrive-ime" ] || skip "no hyprdrive-ime built (make)"
-    install -m755 "$ROOT/.build/hyprdrive-ime" "$GOUT/hyprdrive-ime"; HELPER=$GOUT/hyprdrive-ime
+    [ -x "$ROOT/.build/hyprmosaic-ime" ] || skip "no hyprmosaic-ime built (make)"
+    install -m755 "$ROOT/.build/hyprmosaic-ime" "$GOUT/hyprmosaic-ime"; HELPER=$GOUT/hyprmosaic-ime
 fi
 
 # An interrupted run leaves fcitx5's files behind, owned by the rig user.
@@ -67,18 +67,18 @@ chmod -R a+rX "$GOUT/data"
 # Its own state dir: launching the fixture teaches the search a lesson, which
 # must not reach the rig user's real one (search_activate reads it).
 mkdir -p "$EV/state"; chmod 777 "$EV/state"
-rig_start --env "HYPRDRIVE_IME_HELPER=$HELPER" --env "XDG_DATA_DIRS=$GOUT/data:/usr/local/share:/usr/share" --env "XDG_STATE_HOME=$EV/state"
-cfg '{general={layout="dwindle"}, plugin={hyprdrive={dock={autohide=false}}}}'
+rig_start --env "HYPRMOSAIC_IME_HELPER=$HELPER" --env "XDG_DATA_DIRS=$GOUT/data:/usr/local/share:/usr/share" --env "XDG_STATE_HOME=$EV/state"
+cfg '{general={layout="dwindle"}, plugin={hyprmosaic={dock={autohide=false}}}}'
 
-ime() { dbg ime | grep -o 'hyprdrive ime:.*'; }
+ime() { dbg ime | grep -o 'hyprmosaic ime:.*'; }
 ik() { echo "$IM" | grep -o " $1=[^ ]*" | head -1 | cut -d= -f2-; }   # a key of the last ime snap
 ipre() { echo "$IM" | sed -n 's/.* preedit="\([^"]*\)" preeditField=.*/\1/p'; }
 itext() { echo "$IM" | sed -n 's/.* text="\(.*\)" seatKb=.*/\1/p'; }
 isnap() { IM=$(ime); }
-srch() { dbg search | sed 's/^.*debug: hyprdrive search:/hyprdrive search:/' | head -1; }
+srch() { dbg search | sed 's/^.*debug: hyprmosaic search:/hyprmosaic search:/' | head -1; }
 sq() { srch | sed -n 's/.* q="\(.*\)" active=.*/\1/p'; }
 sk() { srch | grep -o " $1=[^ ]*" | head -1 | cut -d= -f2-; }
-layers_ime() { J layers | grep -c '"namespace": "hyprdrive-ime"'; }
+layers_ime() { J layers | grep -c '"namespace": "hyprmosaic-ime"'; }
 iwait() { local end=$(( $(date +%s%N) + ${1%.*} * 1000000000 )); while [ "$(date +%s%N)" -lt $end ]; do isnap; eval "$2" 2>/dev/null && return 0; sleep 0.1; done; return 1; }
 ov_open() { $R overview >/dev/null; wait_for 4 '[ "$(sk overviews)" = 1 ]'; sleep 0.4; }
 ov_closed() { wait_for 4 '[ "$(sk overviews)" = 0 ]'; }
@@ -181,12 +181,12 @@ $R tap Super >/dev/null
 route_check super
 
 # ---- 7. the setting off
-cfg '{plugin={hyprdrive={general={input_method=false}}}}'
+cfg '{plugin={hyprmosaic={general={input_method=false}}}}'
 ov_open; sleep 0.5
 $R type nihao >/dev/null; wait_for 3 '[ "$(sq)" = nihao ]'; isnap
 check "7: input_method off: the old path (nihao typed, no helper surface)" "$(is "$(sq) $(ik open) $(layers_ime)" "nihao 0 0")" "q=$(sq) | $IM"
 $R tap Escape >/dev/null; sleep 0.3; $R tap Escape >/dev/null; ov_closed
-cfg '{plugin={hyprdrive={general={input_method=true}}}}'
+cfg '{plugin={hyprmosaic={general={input_method=true}}}}'
 
 # ---- 8. the helper killed mid-composition
 ov_open; ime_ready; $R type ni >/dev/null; iwait 3 '[ -n "$(ipre)" ]'
@@ -231,9 +231,9 @@ fi
 $R tap Escape >/dev/null; sleep 0.3; $R tap Escape >/dev/null; sleep 0.3; $R tap Escape >/dev/null; ov_closed; sleep 0.5
 # a result menu's Add Tag… field (search tags, 2026-12-01): the shared field,
 # so the input method composes in it; the CJK tag is stored and found
-cfg '{plugin={hyprdrive={search={browse_on_click=true}}}}' # a click on the pill lists the folder shortcuts
+cfg '{plugin={hyprmosaic={search={browse_on_click=true}}}}' # a click on the pill lists the folder shortcuts
 ov_open; ime_ready
-full() { dbg search | sed 's/^.*debug: hyprdrive search:/hyprdrive search:/'; }
+full() { dbg search | sed 's/^.*debug: hyprmosaic search:/hyprmosaic search:/'; }
 PB=$(full | grep -o ' pill=[0-9]*,[0-9]*,[0-9]*,[0-9]*' | head -1 | cut -d= -f2)
 [ -n "$PB" ] && { set -- $(echo "$PB" | tr ',' ' '); $R ptr move $(( $1 + $3 / 2 )) $(( $2 + $4 / 2 )) >/dev/null; $R ptr click left >/dev/null; sleep 1; }
 FROW=$(full | sed -n 's/^  row \([0-9]*\) c1 [a-z-]* "\(Downloads\|Documents\|Projects\|Pictures\|Videos\|Desktop\)".*/\1 \2/p' | head -1)
@@ -250,7 +250,7 @@ if [ -n "$FROW" ]; then
         iwait 3 '[ "$(itext)" = 你好 ]'
         check "9 fields: a result menu's Add Tag… field composes and commits 你好" "$(is "$(ik field) $(itext)" "dockrename 你好")" "$IM"
         $R tap Return >/dev/null; sleep 2
-        check "9 fields: ... Enter stores the tag 你好 on $TAGGED" "$(SU grep -qP "^tag\t[0-9]+\tfile:.*/$TAGGED\t你好$" "$EV/state/hyprdrive/search" && echo 1)" "$(SU cat "$EV/state/hyprdrive/search" 2>&1 | tr '\t\n' ' |')"
+        check "9 fields: ... Enter stores the tag 你好 on $TAGGED" "$(SU grep -qP "^tag\t[0-9]+\tfile:.*/$TAGGED\t你好$" "$EV/state/hyprmosaic/search" && echo 1)" "$(SU cat "$EV/state/hyprmosaic/search" 2>&1 | tr '\t\n' ' |')"
         $R type nihao >/dev/null; iwait 3 '[ -n "$(ipre)" ]'; $R tap space >/dev/null; wait_for 3 '[ "$(sq)" = 你好 ]'; sleep 1
         check "9 fields: ... and typing 你好 finds $TAGGED by it" "$(full | grep -q "^  row [0-9]* c1 [a-z-]* \"$TAGGED\" tag=\"你好\"" && echo 1)" "$(full | grep '^  row' | head -5)"
     else
@@ -260,7 +260,7 @@ else
     subskip "9 fields: Add Tag…" "no folder shortcut row in the browse"
 fi
 $R tap Escape >/dev/null; sleep 0.3; $R tap Escape >/dev/null; sleep 0.3; $R tap Escape >/dev/null; ov_closed; sleep 0.5
-cfg '{plugin={hyprdrive={search={browse_on_click=false}}}}'
+cfg '{plugin={hyprmosaic={search={browse_on_click=false}}}}'
 # two monitors
 $R mon2 >/dev/null 2>&1; sleep 2
 ov_open; ime_ready

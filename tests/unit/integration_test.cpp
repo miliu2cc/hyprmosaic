@@ -1,5 +1,5 @@
 // Host test for IntegrationRule.hpp -- the "is this Omarchy?" rule -- and for
-// its shell twin, scripts/hyprdrive-integration, which `make install` and
+// its shell twin, scripts/hyprmosaic-integration, which `make install` and
 // hdpanel use when no compositor is there to ask. Two implementations of one
 // rule is a drift waiting to happen, so the second half of this test runs the
 // shell script (offline) over EVERY combination of inputs and requires it to
@@ -87,7 +87,7 @@ int main() {
     {
         const auto D = decide(P(false, "Omarchy", "", true, true));
         CHECK(D.desktop == EDesktop::Omarchy && D.source == ESource::Auto);
-        CHECK(D.reason.find("HYPRDRIVE_INTEGRATION=\"Omarchy\"") != std::string::npos);
+        CHECK(D.reason.find("HYPRMOSAIC_INTEGRATION=\"Omarchy\"") != std::string::npos);
     }
 
     // ---- the shell twin ---------------------------------------------------
@@ -120,7 +120,7 @@ int main() {
                             for (const bool OPENV : {false, true}) {
                         const auto  WANT = decide(P(OFF, ENV, CFG, PATH_, STATE, INST, OPENV));
                         // env -i: nothing of the test runner's own environment
-                        // (a real HYPRDRIVE_* or an Omarchy PATH) leaks in. The
+                        // (a real HYPRMOSAIC_* or an Omarchy PATH) leaks in. The
                         // offline path uses only shell builtins, so a PATH of
                         // just the fake bin dir (or an empty one) is enough.
                         std::string cmd = "env -i HOME=" + (INST ? sq((TMP / "home").string()) : std::string{"/nonexistent"}) +
@@ -128,10 +128,10 @@ int main() {
                         if (OPENV)
                             cmd += " OMARCHY_PATH=" + sq((TMP / "home/.local/share/omarchy").string());
                         if (OFF)
-                            cmd += " HYPRDRIVE_NO_OMARCHY=1";
+                            cmd += " HYPRMOSAIC_NO_OMARCHY=1";
                         if (!ENV.empty())
-                            cmd += " HYPRDRIVE_INTEGRATION=" + sq(ENV);
-                        cmd += " /bin/sh scripts/hyprdrive-integration --offline --why --config " + sq(CFG) + " 2>&1";
+                            cmd += " HYPRMOSAIC_INTEGRATION=" + sq(ENV);
+                        cmd += " /bin/sh scripts/hyprmosaic-integration --offline --why --config " + sq(CFG) + " 2>&1";
 
                         std::string out;
                         if (FILE* PIPE = popen(cmd.c_str(), "r")) {
@@ -151,11 +151,11 @@ int main() {
     // -q speaks through the exit status only.
     {
         const std::string BASE = "env -i HOME=/nonexistent PATH=" + sq((TMP / "bin").string()) + " XDG_STATE_HOME=" + sq((TMP / "state").string()) +
-            " /bin/sh scripts/hyprdrive-integration --offline -q";
+            " /bin/sh scripts/hyprmosaic-integration --offline -q";
         CHECK(WEXITSTATUS(std::system(BASE.c_str())) == 0);
-        CHECK(WEXITSTATUS(std::system(("HYPRDRIVE_NO_OMARCHY=1 " + BASE).c_str())) == 0); // env -i drops it: still omarchy
-        const std::string OFFQ = "env -i HOME=/nonexistent HYPRDRIVE_NO_OMARCHY=1 PATH=" + sq((TMP / "bin").string()) + " XDG_STATE_HOME=" +
-            sq((TMP / "state").string()) + " /bin/sh scripts/hyprdrive-integration --offline -q";
+        CHECK(WEXITSTATUS(std::system(("HYPRMOSAIC_NO_OMARCHY=1 " + BASE).c_str())) == 0); // env -i drops it: still omarchy
+        const std::string OFFQ = "env -i HOME=/nonexistent HYPRMOSAIC_NO_OMARCHY=1 PATH=" + sq((TMP / "bin").string()) + " XDG_STATE_HOME=" +
+            sq((TMP / "state").string()) + " /bin/sh scripts/hyprmosaic-integration --offline -q";
         CHECK(WEXITSTATUS(std::system(OFFQ.c_str())) == 1);
     }
 

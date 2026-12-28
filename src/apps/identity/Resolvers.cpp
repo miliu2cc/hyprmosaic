@@ -70,9 +70,9 @@ namespace Hyprdrive::AppIdentity::Resolvers {
         std::optional<Identity> hyprdriveOwn(const Ctx& c) {
             if (!c.w.hyprdriveOwn)
                 return std::nullopt;
-            Identity i    = hitOf("HyprdriveOwn", 100, "a Hyprdrive surface");
-            i.key         = "hyprdrive-own";
-            i.displayName = "Hyprdrive";
+            Identity i    = hitOf("HyprdriveOwn", 100, "a HyprMosaic surface");
+            i.key         = "hyprmosaic-own";
+            i.displayName = "HyprMosaic";
             i.family      = Family::Native;
             i.placeable   = false;
             return i;
@@ -311,7 +311,7 @@ namespace Hyprdrive::AppIdentity::Resolvers {
             if (!procOk(c) || !c.wine || c.exePath.empty() || !endsWithExe(c.exePath) || isHelper(c.exe) || isWineSystemPath(lower(c.exePath)))
                 return std::nullopt;
             const bool  PROTON = !c.p.getenv("PROTONPATH").empty() || !c.p.getenv("GAMEID").empty() || !c.p.getenv("STEAM_COMPAT_DATA_PATH").empty();
-            std::string key    = "hyprdrive-wine-" + c.exe;
+            std::string key    = std::string{WINE_KEY_PREFIX} + c.exe;
             std::string why    = "wine exe " + c.exePath;
             // The same key from another prefix or path (launcher.exe of two
             // games): this one gets @hash8 of its prefix and path.
@@ -343,7 +343,7 @@ namespace Hyprdrive::AppIdentity::Resolvers {
                         i.confidence  = 75;
                         i.evidence += ", PE name";
                     }
-                    const std::string ICONNAME = "wine-" + key.substr(15);
+                    const std::string ICONNAME = "wine-" + key.substr(WINE_KEY_PREFIX.size());
                     if (auto have = IO.storedIcon(ICONNAME); !have.empty())
                         i.icon = Icon::of(have);
                     else if (const auto IMG = WinExe::iconImage(PE))

@@ -37,7 +37,7 @@ namespace Hyprdrive::QuickLook {
 
         using clock = std::chrono::steady_clock;
 
-        // What Hyprdrive asked for.
+        // What HyprMosaic asked for.
         std::string         g_path;               // shown (or on its way); "" = nothing
         EApp                g_app = EApp::None;   // the previewer g_path went to
         std::optional<CBox> g_from;               // the item it grows out of / shrinks into
@@ -61,19 +61,19 @@ namespace Hyprdrive::QuickLook {
         std::vector<const void*> g_fadeoutsBefore; // the fadeouts there were as it unmapped
 
         void trace(const std::string& what) {
-            if (!getenv("HYPRDRIVE_QUICKLOOK_TRACE"))
+            if (!getenv("HYPRMOSAIC_QUICKLOOK_TRACE"))
                 return;
-            if (FILE* f = std::fopen((std::string(getenv("XDG_RUNTIME_DIR") ? getenv("XDG_RUNTIME_DIR") : "/tmp") + "/hyprdrive-quicklook.log").c_str(), "a")) {
+            if (FILE* f = std::fopen((std::string(getenv("XDG_RUNTIME_DIR") ? getenv("XDG_RUNTIME_DIR") : "/tmp") + "/hyprmosaic-quicklook.log").c_str(), "a")) {
                 std::fprintf(f, "%s\n", what.c_str());
                 std::fclose(f);
             }
         }
 
         bool keepsPointer() {
-            return Hyprdrive::Config::getValue<bool>("plugin:hyprdrive:quick_look_keeps_pointer");
+            return Hyprdrive::Config::getValue<bool>("plugin:hyprmosaic:quick_look_keeps_pointer");
         }
         bool fromItem() {
-            return Hyprdrive::Config::getValue<bool>("plugin:hyprdrive:quick_look_from_item");
+            return Hyprdrive::Config::getValue<bool>("plugin:hyprmosaic:quick_look_from_item");
         }
 
         bool sushiInstalled() {
@@ -191,7 +191,7 @@ namespace Hyprdrive::QuickLook {
                 return false;
             if (w->metadata().appID() == FOLIO_CLASS)
                 return std::ranges::find(g_folioPids, sc<pid_t>(w->backend().pid())) != g_folioPids.end();
-            // Sushi: one window, swapped in place. Ours while Hyprdrive is the
+            // Sushi: one window, swapped in place. Ours while HyprMosaic is the
             // one previewing and asked for it lately.
             return g_app == EApp::Sushi && !g_path.empty() && clock::now() - g_askedAt < std::chrono::seconds(10);
         }
@@ -293,7 +293,7 @@ namespace Hyprdrive::QuickLook {
     }
 
     EApp app() {
-        const auto WANT = Hyprdrive::Config::getValue<std::string>("plugin:hyprdrive:quick_look_app");
+        const auto WANT = Hyprdrive::Config::getValue<std::string>("plugin:hyprmosaic:quick_look_app");
         if (WANT == "sushi")
             return sushiInstalled() ? EApp::Sushi : EApp::None;
         if (WANT == "folio")

@@ -18,7 +18,7 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin spzx
 rig_start
-cfg '{general={layout="mosaic"}, plugin={hyprdrive={mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
+cfg '{general={layout="mosaic"}, plugin={hyprmosaic={mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
 go 1
 
 cat > "$GOUT/bar.qml" <<'EOF'
@@ -40,7 +40,7 @@ chmod 644 "$GOUT/bar.qml"
 $R win qs -n -p "$GOUT/bar.qml" >/dev/null 2>&1; sleep 1.5
 
 sp() { J monitors | jq -r '.[0].specialWorkspace.name'; }
-ov() { hq dispatch "hl.plugin.hyprdrive.overview(\"$1\")" >/dev/null 2>&1; }
+ov() { hq dispatch "hl.plugin.hyprmosaic.overview(\"$1\")" >/dev/null 2>&1; }
 nov() { dbg gesture state | grep -o '[0-9] overview(s) open' | cut -c1; }
 toggle() { ev 'hl.dispatch(hl.dsp.workspace.toggle_special("scratchpad"))'; }
 drawn() { dbg windows | awk -v C="$1" '$1==C {for(i=1;i<=NF;i++){if($i=="pos")p=$(i+1); if($i=="size")s=$(i+1)}; split(p,a,"/"); split(s,b,"/"); split(a[1],xy,","); split(b[1],wh,"x"); print xy[1], xy[2], wh[1], wh[2]; exit}'; }
@@ -74,7 +74,7 @@ check "4: overview open, the scratchpad's bind closes it and shows the scratchpa
 toggle; sleep 0.8
 
 # ---- 5. the setting off
-cfg '{plugin={hyprdrive={general={scratchpad_closes_overview=false}}}}'; sleep 0.3
+cfg '{plugin={hyprmosaic={general={scratchpad_closes_overview=false}}}}'; sleep 0.3
 ov toggle; sleep 1.2; toggle; sleep 1.4
 check "5: scratchpad_closes_overview off: the overview stays open" "$(is "$(nov)" 1)" "open=$(nov) sp=$(sp)"
 ov toggle; sleep 1

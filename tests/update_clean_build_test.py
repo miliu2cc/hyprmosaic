@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""ui/bin/hyprdrive: an update builds the commit it installs and nothing else
+"""ui/bin/hyprmosaic: an update builds the commit it installs and nothing else
 (marketplace review, 2026-12-03: "builds in a reused checkout that can contain
 untracked files", and the Makefile compiles every src/*/*.cpp it finds).
 
 A local fixture: a repository whose Makefile "builds" by listing the sources
-it sees and the content of its one tracked source into hyprdrive.so, and a
+it sees and the content of its one tracked source into hyprmosaic.so, and a
 checkout of it holding an untracked source, an ignored one and a stale .build/
 from an older build. The update -- a release fetched and checked out, and a
 --rebuild -- runs the real make, offline, and the result must name the
@@ -18,7 +18,7 @@ is selected (update) or after the rebuild started -- the commit selected is
 still the one built, and the move is reported, not a silent success.
 
 THE README'S INSTALL (same review: the Marketplace section built in the
-existing checkout): <checkout>/ui/bin/hyprdrive install, run for real, builds
+existing checkout): <checkout>/ui/bin/hyprmosaic install, run for real, builds
 the commit checked out from an export -- no untracked header or source, no
 ignored file, no older .build/ -- refuses an edited tracked file, holds
 against the same race, and README.md's install blocks run it, never make in a
@@ -30,15 +30,15 @@ before the final commit check"): a checkout moved to another commit before
 the install is reported and nothing is installed; one moved while make runs
 is still reported after it. scripts/install-fragments.sh, run for real from
 an export of this tree for a marketplace checkout whose hdpanel,
-hd-layout-cycle and hyprdrive write a marker when run -- at one commit, and
+hd-layout-cycle and hyprmosaic write a marker when run -- at one commit, and
 then moved to another whose hdpanel rewrites 40-panel.lua -- runs none of
 them: 40-panel.lua binds the hd-layout-cycle installed from the export, the
-hyprdrive link is the copy installed from it, install.json names the
+hyprmosaic link is the copy installed from it, install.json names the
 checkout, and nothing points into the checkout or the export. The CLI's
 shell-stale question goes to the installed hdpanel, not the one beside it.
 
 Control (the CLI, README and install before the fix):
-UPDATE_BUILD_TEST_CLI=/path/to/old/hyprdrive UPDATE_BUILD_TEST_README=/path/to/old/README.md
+UPDATE_BUILD_TEST_CLI=/path/to/old/hyprmosaic UPDATE_BUILD_TEST_README=/path/to/old/README.md
 UPDATE_BUILD_TEST_EXPORT_REV=<old commit> python3 tests/update_clean_build_test.py -- it must fail."""
 import contextlib
 import importlib.machinery
@@ -60,9 +60,9 @@ import realpython  # noqa: E402
 realpython.pin()
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SRC = pathlib.Path(os.environ.get("UPDATE_BUILD_TEST_CLI") or ROOT / "ui/bin/hyprdrive")
+SRC = pathlib.Path(os.environ.get("UPDATE_BUILD_TEST_CLI") or ROOT / "ui/bin/hyprmosaic")
 README = pathlib.Path(os.environ.get("UPDATE_BUILD_TEST_README") or ROOT / "README.md")
-os.environ["HYPRDRIVE_HYPRLAND_VERSION"] = "0.56"
+os.environ["HYPRMOSAIC_HYPRLAND_VERSION"] = "0.56"
 os.environ.pop("HYPRLAND_INSTANCE_SIGNATURE", None)  # nothing is reloaded here
 os.environ.pop("SCROLLOVERVIEW_BUILD_VERSION", None)
 failed = checks = 0
@@ -102,21 +102,21 @@ def g(repo, *args):
 # The fixture's build: what it saw, and what the one tracked source says. It
 # fails when an older build's .build/ is there (it must never be), and an
 # older build's .d file, which make reads, would leave evil-dep.txt. Its
-# install step writes into the checkout it is told of (HYPRDRIVE_CHECKOUT) and
+# install step writes into the checkout it is told of (HYPRMOSAIC_CHECKOUT) and
 # names it, as scripts/install-fragments.sh records it in install.json.
 MAKEFILE = """\
 -include .build/*.d
 all:
 \t@[ ! -e .build/stale.o ] || { echo "a stale .build/ in the build tree"; exit 1; }
-\t@ls src/*/*.cpp | sort > hyprdrive.so
-\t@ls src/*/*.hpp 2>/dev/null | sort >> hyprdrive.so
-\t@cat src/core/good.cpp >> hyprdrive.so
-\t@echo "version=$$SCROLLOVERVIEW_BUILD_VERSION" >> hyprdrive.so
+\t@ls src/*/*.cpp | sort > hyprmosaic.so
+\t@ls src/*/*.hpp 2>/dev/null | sort >> hyprmosaic.so
+\t@cat src/core/good.cpp >> hyprmosaic.so
+\t@echo "version=$$SCROLLOVERVIEW_BUILD_VERSION" >> hyprmosaic.so
 clean:
-\trm -rf .build hyprdrive.so
+\trm -rf .build hyprmosaic.so
 install: all
-\t@cp hyprdrive.so "$${HYPRDRIVE_CHECKOUT:-$$PWD}/installed.so"
-\t@echo "source=$${HYPRDRIVE_CHECKOUT:-$$PWD}" >> "$${HYPRDRIVE_CHECKOUT:-$$PWD}/installed.so"
+\t@cp hyprmosaic.so "$${HYPRMOSAIC_CHECKOUT:-$$PWD}/installed.so"
+\t@echo "source=$${HYPRMOSAIC_CHECKOUT:-$$PWD}" >> "$${HYPRMOSAIC_CHECKOUT:-$$PWD}/installed.so"
 """
 
 shown = io.StringIO()
@@ -193,7 +193,7 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
         rc = m.install("", "x", True, info, rebuild=True)
         m.run = real_run
         expect(rc == 1 and not (co / "installed.so").exists(), "%s: a failed build installs nothing (rc %s)" % (flavor, rc))
-        cache = home / ".cache/hyprdrive"
+        cache = home / ".cache/hyprmosaic"
         left = sorted(p.name for p in cache.glob("update-build-*")) if cache.is_dir() else []
         expect(left == [], "%s: no build directory is left behind (%r)" % (flavor, left))
 
@@ -259,15 +259,15 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
                "%s: race: moved while make runs, the commit selected is built and the move said (rc %s, %r)" % (flavor, rc, out))
         g(co, "checkout", "-q", "--detach", SHA2)
 
-        # 3d. THE README'S INSTALL, run for real: <checkout>/ui/bin/hyprdrive
+        # 3d. THE README'S INSTALL, run for real: <checkout>/ui/bin/hyprmosaic
         # install in a checkout of the release holding an untracked header and
         # source, an ignored source and an older .build/.
         ico = home / ("install-" + flavor)
         subprocess.run(["git", "clone", "-q", str(origin), str(ico)], check=True)
         g(ico, "checkout", "-q", "--detach", "v2.0.0")
         (ico / "ui/bin").mkdir(parents=True)
-        (ico / "ui/bin/hyprdrive").write_text(flavored(flavor))
-        (ico / "ui/bin/hyprdrive").chmod(0o755)
+        (ico / "ui/bin/hyprmosaic").write_text(flavored(flavor))
+        (ico / "ui/bin/hyprmosaic").chmod(0o755)
         (ico / "src/core/evil.cpp").write_text("EVIL-UNTRACKED\n")
         (ico / "src/core/evil.hpp").write_text("EVIL-HEADER\n")
         (ico / "src/ignored").mkdir()
@@ -280,7 +280,7 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ, HOME=str(ihome))
 
         def run_install(*args):
-            r = subprocess.run([sys.executable, str(ico / "ui/bin/hyprdrive"), "install", *args], env=env,
+            r = subprocess.run([sys.executable, str(ico / "ui/bin/hyprmosaic"), "install", *args], env=env,
                                capture_output=True, text=True, stdin=subprocess.DEVNULL)
             return r.returncode, r.stdout + r.stderr
 
@@ -357,13 +357,13 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
         # plugin answers, about the panel the shell loads -- never the hdpanel
         # beside the CLI, which run from a checkout is the checkout's.
         mark = home / ("ran-%s.txt" % flavor)
-        for where, tag in ((home / "hdpanel", "BESIDE"), (home / ".local/lib/hyprdrive/hdpanel", "INSTALLED")):
+        for where, tag in ((home / "hdpanel", "BESIDE"), (home / ".local/lib/hyprmosaic/hdpanel", "INSTALLED")):
             where.parent.mkdir(parents=True, exist_ok=True)
-            where.write_text("#!/bin/sh\necho %s \"$HYPRDRIVE_UI_DIR\" \"$@\" >> %s\nexit 0\n" % (tag, shlex.quote(str(mark))))
+            where.write_text("#!/bin/sh\necho %s \"$HYPRMOSAIC_UI_DIR\" \"$@\" >> %s\nexit 0\n" % (tag, shlex.quote(str(mark))))
             where.chmod(0o755)
-        panel_ui = home / ".config/omarchy/plugins/dragos.hyprdrive/ui"
+        panel_ui = home / ".config/omarchy/plugins/local.hyprmosaic/ui"
         panel_ui.mkdir(parents=True, exist_ok=True)
-        (panel_ui / "HyprdrivePanel.qml").write_text("")
+        (panel_ui / "HyprMosaicPanel.qml").write_text("")
         mark.unlink(missing_ok=True)
         stale = m.shell_stale()
         ran = mark.read_text() if mark.is_file() else ""
@@ -401,11 +401,11 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
     (stubs / "omarchy-restart-shell").write_text("#!/bin/sh\nexit 0\n")  # never the real one
     (stubs / "omarchy-restart-shell").chmod(0o755)
     fenv = {k: v for k, v in os.environ.items()
-            if not k.startswith(("HYPRLAND_", "WAYLAND_", "DBUS_", "XDG_", "HYPRDRIVE_", "OMARCHY_"))}
-    fenv.update(HOME=str(fhome), PATH="%s:/usr/bin:/bin" % stubs, HYPRDRIVE_INTEGRATION="omarchy")
-    checkout = fhome / ".config/omarchy/plugins/dragos.hyprdrive"
-    libdir = fhome / ".local/lib/hyprdrive"
-    frag = fhome / ".config/hypr/hyprdrive/40-panel.lua"
+            if not k.startswith(("HYPRLAND_", "WAYLAND_", "DBUS_", "XDG_", "HYPRMOSAIC_", "OMARCHY_"))}
+    fenv.update(HOME=str(fhome), PATH="%s:/usr/bin:/bin" % stubs, HYPRMOSAIC_INTEGRATION="omarchy")
+    checkout = fhome / ".config/omarchy/plugins/local.hyprmosaic"
+    libdir = fhome / ".local/lib/hyprmosaic"
+    frag = fhome / ".config/hypr/hyprmosaic/40-panel.lua"
 
     def helper(tag, rewrite=False):
         body = "#!/bin/sh\necho \"%s $0 $*\" >> %s\n" % (tag, shlex.quote(str(mark)))
@@ -415,21 +415,21 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
         return body
 
     (checkout / "ui/bin").mkdir(parents=True)
-    (checkout / "ui/HyprdrivePanel.qml").write_text("// the panel the shell loads\n")
-    for f in ("hdpanel", "hd-layout-cycle", "hyprdrive", "hdicons"):
+    (checkout / "ui/HyprMosaicPanel.qml").write_text("// the panel the shell loads\n")
+    for f in ("hdpanel", "hd-layout-cycle", "hyprmosaic", "hdicons"):
         (checkout / "ui/bin" / f).write_text(helper("A"))
         (checkout / "ui/bin" / f).chmod(0o755)
     g(checkout, "init", "-q")
     g(checkout, "add", "-A")
     g(checkout, "commit", "-q", "-m", "A")
-    # Mosaic on, so 40-panel.lua binds Super+L to hd-layout-cycle.
-    (fhome / ".local/state/hyprdrive").mkdir(parents=True)
-    (fhome / ".local/state/hyprdrive/panel.json").write_text(json.dumps({"keys": {"plugin:hyprdrive:mosaic:enabled": True}}))
+    # Mosaic on, so 40-panel.lua binds Super+Shift+R to hd-layout-cycle.
+    (fhome / ".local/state/hyprmosaic").mkdir(parents=True)
+    (fhome / ".local/state/hyprmosaic/panel.json").write_text(json.dumps({"keys": {"plugin:hyprmosaic:mosaic:enabled": True}}))
 
     def install_fragments(what):
         mark.unlink(missing_ok=True)
         frag.unlink(missing_ok=True)
-        r = subprocess.run(["bash", str(export / "scripts/install-fragments.sh")], env=dict(fenv, HYPRDRIVE_CHECKOUT=str(checkout)),
+        r = subprocess.run(["bash", str(export / "scripts/install-fragments.sh")], env=dict(fenv, HYPRMOSAIC_CHECKOUT=str(checkout)),
                            capture_output=True, text=True, stdin=subprocess.DEVNULL)
         log = r.stdout + r.stderr
         ran = mark.read_text() if mark.is_file() else ""
@@ -444,12 +444,12 @@ with contextlib.redirect_stdout(shown), tempfile.TemporaryDirectory() as tmp:
         same = all((libdir / f).is_file() and (libdir / f).read_bytes() == (export / "ui/bin" / f).read_bytes()
                    for f in ("hdpanel", "hd-layout-cycle"))
         expect(same, "%s: install-fragments (%s): hdpanel and hd-layout-cycle are installed copies of the export's" % (FLAV, what))
-        cli = fhome / ".local/bin/hyprdrive"
+        cli = fhome / ".local/bin/hyprmosaic"
         target = pathlib.Path(os.path.realpath(cli)) if cli.is_symlink() else None
-        expect(target == libdir / "hyprdrive" and target.read_bytes() == (export / "ui/bin/hyprdrive").read_bytes(),
-               "%s: install-fragments (%s): the hyprdrive command is the copy installed from the export (%s)" % (FLAV, what, target))
+        expect(target == libdir / "hyprmosaic" and target.read_bytes() == (export / "ui/bin/hyprmosaic").read_bytes(),
+               "%s: install-fragments (%s): the hyprmosaic command is the copy installed from the export (%s)" % (FLAV, what, target))
         try:
-            source = json.loads((fhome / ".local/state/hyprdrive/install.json").read_text()).get("source")
+            source = json.loads((fhome / ".local/state/hyprmosaic/install.json").read_text()).get("source")
         except (OSError, ValueError):
             source = None
         expect(source == str(checkout), "%s: install-fragments (%s): install.json names the checkout (%r)" % (FLAV, what, source))
@@ -489,9 +489,9 @@ for sec, b in blocks:
         if re.search(r"(^|&&|;)\s*make\s+(clean|install)\b", line) and "git clone" not in b.split(line)[0]:
             bad.append((sec, line.strip()))
 expect(blocks and not bad, "README: no install block runs make in a reused checkout (%r)" % bad)
-named = [sec for sec, b in blocks if "ui/bin/hyprdrive install" in b]
+named = [sec for sec, b in blocks if "ui/bin/hyprmosaic install" in b]
 want = "Install / From the Omarchy plugin marketplace" if 'FLAVOR = "omarchy"' in SRC.read_text() else "Install / From source (recommended)"
-expect(want in named, "README: the %s block runs ui/bin/hyprdrive install (blocks naming it: %r)" % (want, named))
+expect(want in named, "README: the %s block runs ui/bin/hyprmosaic install (blocks naming it: %r)" % (want, named))
 
 if failed:
     sys.stdout.write(shown.getvalue())

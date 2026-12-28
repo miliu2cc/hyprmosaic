@@ -20,7 +20,7 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin spzm
 rig_start
-cfg '{general={layout="mosaic"}, plugin={hyprdrive={mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
+cfg '{general={layout="mosaic"}, plugin={hyprmosaic={mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
 go 1
 F=$GOUT/frames; mkdir -p "$F"; chmod 755 "$F"
 
@@ -54,7 +54,7 @@ alldrawn
 check "3: Super let go: the scratchpad still shown, zoomed back in (a window off screen again)" "$([ "$(sp)" = special:scratchpad ] && [ $zin = 0 ] && echo 1)" "sp=$(sp) $Z"
 
 # ---- 4. the setting off
-cfg '{plugin={hyprdrive={general={scratchpad_super_zoom=false}}}}'; sleep 0.3
+cfg '{plugin={hyprmosaic={general={scratchpad_super_zoom=false}}}}'; sleep 0.3
 zoom_out
 alldrawn
 check "4: scratchpad_super_zoom off: no zoom (a window still off screen)" "$(is $zin 0)" "$Z"

@@ -9,6 +9,11 @@
 // clicks will drive once it does.
 namespace Hyprdrive::Minimize {
 
+// Client and taskbar requests must outlive removal from the tiled layout.
+void                   startRequests();
+void                   watchWindow(const PHLWINDOW& window);
+void                   forgetWindow(const PHLWINDOW& window);
+void                   stopRequests();
 bool                   isMinimized(PHLWINDOW window);
 // Whether this workspace IS the stash. Scratchpad.hpp needs the question asked
 // in exactly one place: every OTHER special workspace is a scratchpad, and
@@ -88,10 +93,8 @@ class CRestoreSlots {
     std::vector<std::pair<PHLWINDOWREF, CBox>> m_slots;
 };
 
-// Z6. Recreate-if-reaped and SWITCH to the desktop a stashed window came from,
-// so a cross-workspace restore flight lands where the user is looking instead
-// of flying off the edge and snapping desktops at touchdown.
-bool                   showOriginalWorkspace(PHLWINDOW window);
+// The stash itself can be on a different output from the restore destination.
+PHLMONITOR             originalMonitor(PHLWINDOW window);
 
 // Z4/first-maximize. The GLOBAL LOGICAL box the window had when it was
 // minimized. The restore flight aims here: reading the stashed window itself

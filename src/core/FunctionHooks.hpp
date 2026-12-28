@@ -2,7 +2,7 @@
 
 // The one place that finds a Hyprland function and puts a hook on it. Every
 // CFunctionHook the plugin owns is created here and recorded, in creation
-// order, so `hyprdrive:debug hooks` can say exactly what the plugin hooks.
+// order, so `hyprmosaic:debug hooks` can say exactly what the plugin hooks.
 //
 // Only the find-and-create step lives here. Each module still decides WHEN it
 // hooks, calls hook() itself, keeps its own pointer and trampoline, says in its
@@ -29,7 +29,7 @@ namespace Hyprdrive::FunctionHooks {
     // exactly one whose demangled signature contains any needle; none or more
     // than one -> throw. Every throw first shows the load-failure toast; the
     // exception is std::runtime_error with the text the plugin always used.
-    // HYPRDRIVE_TEST_MISSING_HOOK=<name> makes `name` read as missing (A15).
+    // HYPRMOSAIC_TEST_MISSING_HOOK=<name> makes `name` read as missing (A15).
     CFunctionHook* required(const char* owner, const std::string& name, std::initializer_list<std::string_view> demangledNeedles, void* destination);
 
     // The FIRST function found by `name` (a mangled name finds exactly its

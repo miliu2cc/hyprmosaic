@@ -10,7 +10,7 @@
 # The trigger on the reporters' machines is unknown; this gate forces one: an X11
 # client (tests/rig/xstate/size_flicker.c, floating) that resizes itself 15 px
 # smaller and back 30 ms later, every 100-600 ms, beside a kitty.
-# Asserts (pointer still in a corner, overview open, `hyprdrive:debug tile` sampled
+# Asserts (pointer still in a corner, overview open, `hyprmosaic:debug tile` sampled
 # ~60 Hz from one hyprctl loop):
 #   1. 2 s before the flickering starts: each tile has ONE box (the sampler and
 #      the rig are quiet)
@@ -55,8 +55,8 @@ sample() {
     SU env XDG_RUNTIME_DIR="$RT" HYPRLAND_INSTANCE_SIGNATURE="$SIG" sh -c '
         end=$(( $(date +%s%3N) + '"$1"' ))
         while [ $(date +%s%3N) -lt $end ]; do
-            a=$(hyprctl dispatch "hl.plugin.hyprdrive.debug(\"tile k1\")" 2>&1 | grep -o "tile k1 [0-9 -]*")
-            b=$(hyprctl dispatch "hl.plugin.hyprdrive.debug(\"tile size_flicker\")" 2>&1 | grep -o "tile size_flicker [0-9 -]*")
+            a=$(hyprctl dispatch "hl.plugin.hyprmosaic.debug(\"tile k1\")" 2>&1 | grep -o "tile k1 [0-9 -]*")
+            b=$(hyprctl dispatch "hl.plugin.hyprmosaic.debug(\"tile size_flicker\")" 2>&1 | grep -o "tile size_flicker [0-9 -]*")
             echo "$(date +%s%3N) $a| $b"
         done' > "$2"
 }

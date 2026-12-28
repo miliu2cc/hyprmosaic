@@ -1,7 +1,7 @@
 #pragma once
 
 // A PALETTE FILE, READ (native port, docs/native/OMARCHY-AUDIT.md A12 / P2-8).
-// What plugin:hyprdrive:theme:palette_file points at, and Omarchy's
+// What plugin:hyprmosaic:theme:palette_file points at, and Omarchy's
 // colors.toml, become one SPalette here. Pure -- no Hyprland, no file I/O (the
 // caller reads the file; Config.cpp caches it on path and mtime) -- so
 // tests/unit/palette_file_test.cpp checks every shape on the host.

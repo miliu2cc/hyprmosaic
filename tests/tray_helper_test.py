@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ui/tray/hyprdrive-tray, with no compositor: a private session bus
+"""ui/tray/hyprmosaic-tray, with no compositor: a private session bus
 (dbus-run-session with a config of our own: no service directories, so nothing
 on it can activate a real service), a stub StatusNotifierWatcher and
 notification daemon (tests/tray/stub_watcher.c) and stub commands that record
@@ -8,23 +8,23 @@ points nowhere: nothing here can reach a live session.
 
   - it registers with the watcher under org.kde.StatusNotifierItem-<pid>-1,
     and again when the watcher is replaced (a bar restarting);
-  - its properties: tooltip "Hyprdrive <version>", the menu at /MenuBar, the
+  - its properties: tooltip "HyprMosaic <version>", the menu at /MenuBar, the
     icon as ARGB32 pixmaps in the colour it was given;
   - the menu: the five rows in order, with separators; each click runs its
     fixed argv (Activate and Settings... the launcher, Open Overview the Lua
-    dispatch, Check for Updates `hyprdrive update --terminal` and the settings
+    dispatch, Check for Updates `hyprmosaic update --terminal` and the settings
     when that finds no terminal, About a notification with the version --
     Hyprland's notice when no notification daemon answers, Quit `hdpanel set
     ... false`, a notice saying where to turn it back on, and exits);
   - an unknown menu id, a separator, a non-click event: nothing runs;
-  - ONE INSTANCE: the lock is $XDG_RUNTIME_DIR/hyprdrive/tray.lock (0600 in a
+  - ONE INSTANCE: the lock is $XDG_RUNTIME_DIR/hyprmosaic/tray.lock (0600 in a
     0700 dir); a second copy waits, then leaves without registering; a second
     copy started while the first exits takes over (a plugin reload);
   - no XDG_RUNTIME_DIR, or a lock directory that is not private: it refuses;
   - its lifeline: EOF on stdin ends it, and with it its bus name;
   - its bus going away ends it.
 
-    tests/tray_helper_test.py HELPER     (make check passes .build/hyprdrive-tray)
+    tests/tray_helper_test.py HELPER     (make check passes .build/hyprmosaic-tray)
 """
 import os
 import pathlib
@@ -149,13 +149,13 @@ def run(helper, version, work):
     bindir.mkdir()
     libdir.mkdir()
     cmdlog = work / "commands.log"
-    for d, name, tail in ((bindir, "hyprctl", ""), (bindir, "hyprdrive-settings", ""),
-                          (libdir, "hdpanel", ""), (libdir, "hyprdrive", "exit 3")):
+    for d, name, tail in ((bindir, "hyprctl", ""), (bindir, "hyprmosaic-settings", ""),
+                          (libdir, "hdpanel", ""), (libdir, "hyprmosaic", "exit 3")):
         p = d / name
         p.write_text(STUB % {"log": cmdlog, "tail": tail})
         p.chmod(0o755)
     env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime), PATH="%s:%s" % (bindir, os.environ.get("PATH", "")))
-    args = [helper, "--lifeline", "--color", "#112233", "--lib", str(libdir), "--settings", str(bindir / "hyprdrive-settings")]
+    args = [helper, "--lifeline", "--color", "#112233", "--lib", str(libdir), "--settings", str(bindir / "hyprmosaic-settings")]
 
     def commands():
         return [l.split("\t") for l in lines(cmdlog)]
@@ -185,17 +185,17 @@ def run(helper, version, work):
         name = "org.kde.StatusNotifierItem-%d-1" % a.pid
         expect(wait_for(lambda: name in registrations()), "registers with the watcher as %s" % name)
         expect(name_has_owner(name), "owns %s" % name)
-        lock = runtime / "hyprdrive" / "tray.lock"
-        expect(lock.exists() and (lock.stat().st_mode & 0o777) == 0o600, "the lock is $XDG_RUNTIME_DIR/hyprdrive/tray.lock, 0600")
-        expect(((runtime / "hyprdrive").stat().st_mode & 0o777) == 0o700, "its directory is 0700")
+        lock = runtime / "hyprmosaic" / "tray.lock"
+        expect(lock.exists() and (lock.stat().st_mode & 0o777) == 0o600, "the lock is $XDG_RUNTIME_DIR/hyprmosaic/tray.lock, 0600")
+        expect(((runtime / "hyprmosaic").stat().st_mode & 0o777) == 0o700, "its directory is 0700")
 
         # --- properties -------------------------------------------------------
         def prop(p, iface="org.kde.StatusNotifierItem", path="/StatusNotifierItem"):
             return call(name, path, "org.freedesktop.DBus.Properties.Get", iface, p)[1]
-        expect("Hyprdrive %s" % version in prop("ToolTip"), "tooltip says Hyprdrive %s" % version)
+        expect("HyprMosaic %s" % version in prop("ToolTip"), "tooltip says HyprMosaic %s" % version)
         expect("'/MenuBar'" in prop("Menu"), "Menu is /MenuBar")
         expect("false" in prop("ItemIsMenu"), "ItemIsMenu false: left click is Activate")
-        expect("'Hyprdrive'" in prop("Title") and "'hyprdrive'" in prop("Id"), "Title Hyprdrive, Id hyprdrive")
+        expect("'HyprMosaic'" in prop("Title") and "'hyprmosaic'" in prop("Id"), "Title HyprMosaic, Id hyprmosaic")
         expect("'Active'" in prop("Status") and "'ApplicationStatus'" in prop("Category"), "Status Active, Category ApplicationStatus")
         pix = prop("IconPixmap")
         sizes = re.findall(r"\((\d+), (\d+), \[", pix)
@@ -212,7 +212,7 @@ def run(helper, version, work):
         # --- the menu ---------------------------------------------------------
         code, layout = call(name, "/MenuBar", "com.canonical.dbusmenu.GetLayout", "0", "-1", "@as []")
         labels = re.findall(r"'label': <'([^']*)'>", layout)
-        expect(code == 0 and labels == ["Settings…", "Open Overview", "Check for Updates…", "About Hyprdrive", "Quit Tray Icon"],
+        expect(code == 0 and labels == ["Settings…", "Open Overview", "Check for Updates…", "About HyprMosaic", "Quit Tray Icon"],
                "menu rows in order (got %s)" % labels)
         expect(layout.count("'type': <'separator'>") == 2, "two separators")
         code, _ = call(name, "/MenuBar", "com.canonical.dbusmenu.GetLayout", "42", "-1", "@as []")
@@ -221,27 +221,27 @@ def run(helper, version, work):
         expect(code == 0 and "Settings…" in out and "Quit Tray Icon" in out and "99" not in out, "GetGroupProperties: known ids only")
 
         call(name, "/StatusNotifierItem", "org.kde.StatusNotifierItem.Activate", "0", "0")
-        expect(wait_for(lambda: ["hyprdrive-settings"] in commands()), "Activate (left click) starts the settings launcher")
+        expect(wait_for(lambda: ["hyprmosaic-settings"] in commands()), "Activate (left click) starts the settings launcher")
         n = len(commands())
         click(name, 1)
-        expect(wait_for(lambda: commands()[n:] == [["hyprdrive-settings"]]), "Settings… starts the settings launcher")
+        expect(wait_for(lambda: commands()[n:] == [["hyprmosaic-settings"]]), "Settings… starts the settings launcher")
         n = len(commands())
         click(name, 2)
-        expect(wait_for(lambda: commands()[n:] == [["hyprctl", "dispatch", 'hl.plugin.hyprdrive.overview("toggle all")']]),
+        expect(wait_for(lambda: commands()[n:] == [["hyprctl", "dispatch", 'hl.plugin.hyprmosaic.overview("toggle all")']]),
                "Open Overview dispatches overview(\"toggle all\"), what tapping Super does")
         n = len(commands())
         click(name, 3)
-        expect(wait_for(lambda: ["hyprdrive", "update", "--terminal"] in commands()[n:]), "Check for Updates runs `hyprdrive update --terminal`")
-        expect(wait_for(lambda: ["hyprdrive-settings"] in commands()[n:]), "...and with no terminal (exit 3) opens the settings")
+        expect(wait_for(lambda: ["hyprmosaic", "update", "--terminal"] in commands()[n:]), "Check for Updates runs `hyprmosaic update --terminal`")
+        expect(wait_for(lambda: ["hyprmosaic-settings"] in commands()[n:]), "...and with no terminal (exit 3) opens the settings")
         n = len(commands())
         click(name, 5)
-        expect(wait_for(lambda: ["hyprctl", "notify", "1", "6000", "0", "Hyprdrive %s" % version] in commands()[n:]),
+        expect(wait_for(lambda: ["hyprctl", "notify", "1", "6000", "0", "HyprMosaic %s" % version] in commands()[n:]),
                "About with no notification daemon: Hyprland's notice, with the version")
         notifier = subprocess.Popen([str(stub), str(nlog), "notify"])
         expect(wait_for(lambda: any(l.startswith("READY") for l in lines(nlog))), "the stub notification daemon owns its name")
         n = len(commands())
         click(name, 5)
-        expect(wait_for(lambda: "NOTIFY Hyprdrive\tHyprdrive %s" % version in lines(nlog)), "About: a notification, \"Hyprdrive %s\"" % version)
+        expect(wait_for(lambda: "NOTIFY HyprMosaic\tHyprMosaic %s" % version in lines(nlog)), "About: a notification, \"HyprMosaic %s\"" % version)
         n = len(commands())
         for bogus in ("99", "-1", "0", "4", "6"):
             click(name, bogus)
@@ -279,10 +279,10 @@ def run(helper, version, work):
         n = len(commands())
         click(cname, 7)
         expect(wait_for(lambda: c.poll() is not None, 3) and c.returncode == 0, "Quit Tray Icon exits")
-        expect(wait_for(lambda: ["hdpanel", "set", "plugin:hyprdrive:general:tray_icon", "false"] in commands()[n:]),
-               "...after `hdpanel set plugin:hyprdrive:general:tray_icon false` (off until turned back on)")
+        expect(wait_for(lambda: ["hdpanel", "set", "plugin:hyprmosaic:general:tray_icon", "false"] in commands()[n:]),
+               "...after `hdpanel set plugin:hyprmosaic:general:tray_icon false` (off until turned back on)")
         expect(not name_has_owner(cname), "...and the icon is gone")
-        expect("NOTIFY Hyprdrive\tTray icon off" in lines(nlog), "...with a notice saying where to turn it back on")
+        expect("NOTIFY HyprMosaic\tTray icon off" in lines(nlog), "...with a notice saying where to turn it back on")
 
         # --- no runtime dir; a lock directory that is not private -------------
         d = start(environ={k: v for k, v in env.items() if k != "XDG_RUNTIME_DIR"})
@@ -290,12 +290,12 @@ def run(helper, version, work):
         expect("org.kde.StatusNotifierItem-%d-1" % d.pid not in registrations(), "...and registers nothing")
         bad = work / "runtime-bad"
         bad.mkdir(mode=0o700)
-        (bad / "hyprdrive").mkdir()
-        (bad / "hyprdrive").chmod(0o777)
+        (bad / "hyprmosaic").mkdir()
+        (bad / "hyprmosaic").chmod(0o777)
         e = start(environ=dict(env, XDG_RUNTIME_DIR=str(bad)))
         expect(wait_for(lambda: e.poll() is not None, 3) and e.returncode == 1, "a world-writable lock directory is refused")
-        (bad / "hyprdrive").rmdir()
-        os.symlink(str(work), str(bad / "hyprdrive"))
+        (bad / "hyprmosaic").rmdir()
+        os.symlink(str(work), str(bad / "hyprmosaic"))
         f = start(environ=dict(env, XDG_RUNTIME_DIR=str(bad)))
         expect(wait_for(lambda: f.poll() is not None, 3) and f.returncode == 1, "a symlinked lock directory is refused")
 

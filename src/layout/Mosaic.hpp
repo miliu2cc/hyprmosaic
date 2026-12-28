@@ -5,13 +5,12 @@
 #include <hyprland/src/devices/IPointer.hpp>
 
 // MOSAIC (user, 2026-10-11): a Hyprland tiled layout named "mosaic", after
-// GNOME's planned Mosaic. Windows keep their natural size and gather into one
-// cluster centred on the desktop; when they no longer fit -- too many, or one
-// too big -- the same layout tiles them, and it returns to the mosaic by itself
-// once they fit again. The desktop's layout stays "mosaic" throughout: the tile
-// arrangement is its second half, not a switch to another layout.
+// GNOME's planned Mosaic. Windows gather around the centre at their preferred
+// sizes. Adaptive mode makes room by shrinking older windows, then projecting
+// live miniatures. The dwindle tree handles an impossible fit. An explicit
+// infinite canvas keeps its original natural-size policy.
 //
-// The geometry is MosaicPack.hpp (pure, host-tested). Super+L's three-way
+// The geometry is MosaicPack.hpp (pure, host-tested). Super+Shift+R's three-way
 // cycle, the settings section and "Mosaic as the default" live in the panel and
 // its fragments; this side only provides the layout.
 //
@@ -41,6 +40,15 @@ namespace Hyprdrive::Mosaic {
     void focusUnderBar();
     // Is `ws` laid out by Mosaic (Intent.hpp asks as a window maps)?
     bool isMosaicWorkspace(const PHLWORKSPACE& ws);
+    // Global logical content boxes without a workspace slide offset. A
+    // projection owns the visible geometry until its return animation lands.
+    std::optional<CBox> miniatureBox(const PHLWINDOW& window);
+    std::optional<CBox> miniatureSourceBox(const PHLWINDOW& window);
+    PHLWINDOW           miniatureAt(const Vector2D& point);
+    void                renderMiniatures(PHLMONITOR monitor);
+    // The dock owns the geometry of every restoring window until landing.
+    // Re-evaluate a restored group once the last flight has let go.
+    void                onRestoreLanded(const PHLWINDOW& window);
     // The three-finger zoom-out (CCanvasZoomGesture): begin answers 1 (zooming
     // out), -1 (zooming back in) or 0 (no canvas to zoom here); follow takes
     // the zoom level 0..1; end settles out (it stays until a click) or in.
@@ -131,7 +139,7 @@ namespace Hyprdrive::Mosaic {
     void        stackPointer();
     // The group's light mid-fade on `monitor` (FramePump.cpp, "mosaic-stack").
     bool        stackAnimating(const PHLMONITOR& monitor);
-    // `hyprdrive:debug mosaicstack`: the drag, the window held over, the zone, the
+    // `hyprmosaic:debug mosaicstack`: the drag, the window held over, the zone, the
     // hold, the light.
     std::string stackReport();
 }

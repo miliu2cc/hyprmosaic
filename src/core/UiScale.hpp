@@ -17,7 +17,7 @@
 // goes must not resize the overview, and 3840x2160 with a top bar is still
 // exactly 1 (the reference look, pixel for pixel).
 //
-// plugin:hyprdrive:ui_scale is "auto" (the above) or a number, which is used
+// plugin:hyprmosaic:ui_scale is "auto" (the above) or a number, which is used
 // in place of H / 2160 on every monitor: 1 is the look from before this existed,
 // everywhere. A number also turns off the two rules that only make sense
 // against the screen (the results' 25% share and dropping the inspector on a

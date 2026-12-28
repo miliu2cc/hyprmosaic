@@ -1,6 +1,6 @@
 # Port 0.56.2 -> 0.57.2: events, IPC, plugin API, Lua, input/seat/focus
 
-Scope: only symbols Hyprdrive uses. Headers: `hl057/include/hyprland/src/...` (written as `<hyprland/src/...>`).
+Scope: only symbols HyprMosaic uses. Headers: `hl057/include/hyprland/src/...` (written as `<hyprland/src/...>`).
 Hyprland source refs are under `sdk/src/hyprland-0.57.2/src`.
 
 **Caution:** the port's first build log (not kept in the tree) is incomplete for 8 TUs. They include `src/core/PluginParts.hpp`, which dies on a missing
@@ -10,7 +10,7 @@ listed below.
 
 ## 1. Event bus (`<hyprland/src/event/EventBus.hpp>`)
 
-Most of the bus is unchanged. Every signal Hyprdrive listens to (window.*, workspace.*, monitor.*, input.*, gesture.*,
+Most of the bus is unchanged. Every signal HyprMosaic listens to (window.*, workspace.*, monitor.*, input.*, gesture.*,
 config.preReload/reloaded, render.pre/preChecks, layer.opened, lock, commit, presented, resize, setShape) keeps its
 payload. Hyprland 0.57 still emits each of them. The one exception is `workspace.created`, which is gone (E2).
 
@@ -36,7 +36,7 @@ Notes on E1 and E2:
   SpringLoad.cpp:491, FlightBlur.cpp:843, Ripple.cpp:287. Hooks.cpp has none. It also affects one emit, Overview.cpp:556
   (`.emit(RENDER_POST_WALLPAPER)`; use `.emit({RENDER_POST_WALLPAPER, monitor, std::nullopt})`).
 - Hyprland emits like this (MonitorScene.cpp:22): `Event::bus()->m_events.render.stage.emit({RENDER_POST_MIRROR, MONITOR, ctx});`.
-  Hyprdrive's emit should pass the pass's `CRenderContext&` if it has one, or `std::nullopt`. Listeners must not keep
+  HyprMosaic's emit should pass the pass's `CRenderContext&` if it has one, or `std::nullopt`. Listeners must not keep
   `context` after they return.
 - E2 (OverviewLifecycle.cpp:254): `createdEarly` fires in `CHLWorkspace::init()`, right after the `createworkspace`
   and `createworkspacev2` IPC events (HLWorkspace.cpp:99-101). That is where 0.56 fired `created`, so it is the
@@ -44,7 +44,7 @@ Notes on E1 and E2:
 - `createdLate` fires once, from `ready()`, after placement. Lua's `workspace.created` maps to `createdLate`
   (LuaEventHandler.cpp:118). Use `createdLate` if the handler needs the workspace already on its monitor.
 - 0.57 also adds `workspace.renamed`, `window.minimize (PHLWINDOW,bool)`, `window.updateState (PHLWINDOW, const
-  SWindowStateUpdate&)` and `window.bell` (Cancellable). Hyprdrive does not use them yet.
+  SWindowStateUpdate&)` and `window.bell` (Cancellable). HyprMosaic does not use them yet.
 
 ## 2. Socket2 events: `g_pEventManager->postEvent(SHyprIPCEvent{...})`
 
@@ -81,7 +81,7 @@ v2 id field is that string).
   `W->markUrgent();`. It is public, in `<hyprland/src/desktop/view/window/Window.hpp>`: `void markUrgent();`.
 - It sets `m_hints |= WINDOW_HINT_URGENT`, posts `urgent` (`{:x}` of `this`) and emits `window.urgent`. This is the
   same order as before (Window.cpp:815).
-- It returns early if the window is focused. Both Hyprdrive sites already check that.
+- It returns early if the window is focused. Both HyprMosaic sites already check that.
 
 ## 3. hyprctl commands (`SHyprCtlCommand` -> `IPC::Socket1::SCommand`)
 
@@ -107,27 +107,27 @@ How it works now:
 - The old `exact = false` is now `COMMAND_MATCH_PREFIX`.
 - Hyprland wraps its own legacy handlers like this (Commands.cpp:2075):
   `.handler = [handler](const SRequest& request) { return SResponse{handler(request.format, request.command)}; }`.
-  Hyprdrive can do the same and keep `themeReply` and `bindsReply` unchanged apart from the enum type.
+  HyprMosaic can do the same and keep `themeReply` and `bindsReply` unchanged apart from the enum type.
 - Call sites: SettingsApp.cpp:28-29, 67, 111, 247-271 and Integration.cpp:34, 176-193.
 
 Minimal example:
 ```cpp
 g_hyprctl = HyprlandAPI::registerHyprCtlCommand(HYPRDRIVE_HANDLE, IPC::Socket1::SCommand{
-    .name = "hyprdrive-theme", .match = IPC::Socket1::COMMAND_MATCH_EXACT,
+    .name = "hyprmosaic-theme", .match = IPC::Socket1::COMMAND_MATCH_EXACT,
     .handler = [](const IPC::Socket1::SRequest& r) { return IPC::Socket1::SResponse{themeReply(r.format)}; }});
 ```
 
 ## 4. HyprlandAPI (`<hyprland/src/plugins/PluginAPI.hpp>`)
 
 - `HYPRLAND_API_VERSION` is now "0.2". main.cpp:26 returns the macro, so nothing changes there.
-- Hyprdrive also uses these functions, and their signatures did not change: addConfigKeyword, addConfigValueV2,
+- HyprMosaic also uses these functions, and their signatures did not change: addConfigKeyword, addConfigValueV2,
   addLuaFunction (`PLUGIN_LUA_FN = int(*)(lua_State*)`), addNotification, addTiledAlgo, removeAlgo,
   createFunctionHook, findFunctionsByName and reloadConfig.
 
 | # | OLD | NEW |
 |---|-----|-----|
-| P1 | `addDispatcherV2(HANDLE, name, std::function<SDispatchResult(std::string)>)` | The signature is unchanged, but in 0.57 the body is `return false;` (PluginAPI.cpp:202). It registers nothing, and `removeDispatcher` is a stub too. Hyprdrive's Lua functions (`addLuaFunction`, ConfigDispatch.cpp:416-451) are the only route from config. See N1 |
-| P2 | (`addWindowDecoration` now takes `SP<...>&&`) | Hyprdrive does not use it |
+| P1 | `addDispatcherV2(HANDLE, name, std::function<SDispatchResult(std::string)>)` | The signature is unchanged, but in 0.57 the body is `return false;` (PluginAPI.cpp:202). It registers nothing, and `removeDispatcher` is a stub too. HyprMosaic's Lua functions (`addLuaFunction`, ConfigDispatch.cpp:416-451) are the only route from config. See N1 |
+| P2 | (`addWindowDecoration` now takes `SP<...>&&`) | HyprMosaic does not use it |
 
 ## 5. Lua config surface (`<hyprland/src/config/lua/ConfigManager.hpp>`)
 
@@ -138,11 +138,11 @@ animation/bezier accessors.
 | # | OLD | NEW |
 |---|-----|-----|
 | L1 | `MGR->callLuaFn(int index)` (OverviewLifecycle.cpp:1200) | Removed. A Lua bind is now a `Keybinds::CBind` that owns its callback, so call `bind->invoke()`, which returns `Keybinds::SBindResult{passEvent, success, error, followUp}` (K5). The old `.success` comment now holds. For a raw Lua ref, use `Config::Lua::mgr().lock()->caller().call(const CLuaRef&, CLuaCaller::LUA_TIMEOUT_KEYBIND_CALLBACK_MS, "ctx")` (`<hyprland/src/config/lua/LuaCaller.hpp>`), which returns `std::expected<void, std::string>` |
-| L2 | Bind `handler == "__lua"` with `arg` = Lua registry index (SettingsApp.cpp:116, ConfigDispatch.cpp:271) | Every `hl.bind` is a Lua bind. `metadata().argument` = `std::to_string(CLuaRef->id())`, which is still a `luaL_ref(L, LUA_REGISTRYINDEX)` index, so `Config::boundAction(argument)` keeps working. `metadata().handler` = `luaL_tolstring(arg 2)`, not `"__lua"` (LuaBindingsToplevel.cpp:75-96). Drop the `"__lua"` test and rely on `boundAction()` returning `nullopt` for binds that are not Hyprdrive's |
+| L2 | Bind `handler == "__lua"` with `arg` = Lua registry index (SettingsApp.cpp:116, ConfigDispatch.cpp:271) | Every `hl.bind` is a Lua bind. `metadata().argument` = `std::to_string(CLuaRef->id())`, which is still a `luaL_ref(L, LUA_REGISTRYINDEX)` index, so `Config::boundAction(argument)` keeps working. `metadata().handler` = `luaL_tolstring(arg 2)`, not `"__lua"` (LuaBindingsToplevel.cpp:75-96). Drop the `"__lua"` test and rely on `boundAction()` returning `nullopt` for binds that are not HyprMosaic's |
 | L3 | Dispatch arbitrary text (`hyprctl dispatch`) | `luaMgr->eval(std::format("return hl.dispatch({})", in))`. Signature: `std::optional<std::string> eval(const std::string& code, bool repl = false);`. This is the hyprctl `dispatch` route (Commands.cpp:1336-1340). Get the manager via `Config::Lua::mgr()` |
 
 - The ref behind `argument` is the value `Internal::pushDispatcherFunction(L, 2)` leaves on the stack, which may be a
-  wrapper around the user's function or `hl.dsp.*` table. Check that `boundAction` (Hyprdrive's own, ConfigDispatch.cpp:460, not a Hyprland symbol) still recognises it. `CLuaRef::id()` is commented "for display only" in LuaRef.hpp, but it returns the `luaL_ref` value (LuaRef.cpp:10), and `hl.bind` stores exactly that string.
+  wrapper around the user's function or `hl.dsp.*` table. Check that `boundAction` (HyprMosaic's own, ConfigDispatch.cpp:460, not a Hyprland symbol) still recognises it. `CLuaRef::id()` is commented "for display only" in LuaRef.hpp, but it returns the `luaL_ref` value (LuaRef.cpp:10), and `hl.bind` stores exactly that string.
 
 ## 6. Keybinds (`g_pKeybindManager` removed)
 
@@ -202,7 +202,7 @@ return (*it)->invoke().success;
 
 ## 7. Input, seat, event loop, focus
 
-- Every member Hyprdrive uses on `Desktop::focusState()`, `g_pSeatManager`, `g_pEventLoopManager` and
+- Every member HyprMosaic uses on `Desktop::focusState()`, `g_pSeatManager`, `g_pEventLoopManager` and
   `g_pPointerManager` still exists with the same signature.
 - For `g_pInputManager`, everything is unchanged except the two members below.
 
@@ -217,10 +217,10 @@ return (*it)->invoke().success;
   - What Hyprland 0.57 does: the dispatcher table is gone. Binds and gestures hold Lua callbacks, `hl.dispatch(...)`
     runs `hl.dsp.*` Lua functions, and C++ actions are free functions in `Config::Actions::*` (ConfigActions.hpp).
     `addDispatcherV2` is a stub that returns false.
-  - Closest option: keep a Hyprdrive-owned `std::unordered_map<std::string, TDispatcher>`, filled in
+  - Closest option: keep a HyprMosaic-owned `std::unordered_map<std::string, TDispatcher>`, filled in
     `registerDispatcher` (ConfigDispatch.cpp:390), and have `dispatchNamed`, HotCorner, OverviewGesture and
     MosaicGestures look names up there first.
-  - For names that are not Hyprdrive's (Hyprland built-ins from gesture or bind strings), fall back to
+  - For names that are not HyprMosaic's (Hyprland built-ins from gesture or bind strings), fall back to
     `Config::Lua::mgr()->eval(std::format("return hl.dispatch(hl.dsp.{}({}))", ...))`, or call the matching
     `Config::Actions::*` function.
   - You can still call `addDispatcherV2`, but it does nothing.
@@ -229,13 +229,13 @@ return (*it)->invoke().success;
   - Map `m_lastMouseCode` to `"mouse:<n>"`.
   - Translate `m_lastCode` through the keyboard keymap with `xkb_state_key_get_one_sym` and `xkb_keysym_get_name`,
     using `g_pSeatManager->m_keyboard`.
-  - Or set a Hyprdrive thread-local "current bind" inside Hyprdrive's own Lua functions, which run inside
+  - Or set a HyprMosaic thread-local "current bind" inside HyprMosaic's own Lua functions, which run inside
     `invoke()`.
 - **N3 `CDispatcherTrackpadGesture` (`managers/input/trackpad/gestures/DispatcherGesture.hpp`, removed).**
   - This is the fatal include in PluginParts.hpp:47; GestureBinds.cpp:140 uses it.
   - What 0.57 offers instead: `CLuaFunctionGesture(Config::Lua::CLuaRef&& fn)` or `(start, update, end)`, in
     `gestures/LuaFunctionGesture.hpp`. It calls the ref with `LUA_TIMEOUT_KEYBIND_CALLBACK_MS`.
-  - Closest option: build a `CLuaRef(mgr->luaStateLifetime(), L, idx)` for a Hyprdrive Lua function that dispatches
+  - Closest option: build a `CLuaRef(mgr->luaStateLifetime(), L, idx)` for a HyprMosaic Lua function that dispatches
     through N1, or subclass `ITrackpadGesture` with a C++ `end()` that calls the N1 registry.
 - **N4 Bind "shadowed" state.** It is private to `CKeybindManager`. Use `enabled()`, and accept that a bind
   shadowed by a longer chord may still match.

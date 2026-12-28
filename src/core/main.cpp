@@ -140,6 +140,7 @@ static CHyprSignalListener g_pMembGoneHook;
 static CHyprSignalListener g_pMembPinHook;
 static CHyprSignalListener g_pMembFloatHook;
 static CHyprSignalListener g_pMembTitleHook;
+static CHyprSignalListener g_pMembRulesHook;
 static CHyprSignalListener g_pMembClassHook;
 static CHyprSignalListener g_pMembWsHook;
 static CHyprSignalListener g_pMembFullHook;
@@ -170,16 +171,6 @@ namespace Hyprdrive {
         g_tapSuperCandidate = false;
     }
 }
-
-namespace PluginDetail {
-bool                g_tapShiftCandidate = false;
-uint32_t            g_tapShiftPressedAt = 0;
-// Release time of the last completed SHIFT tap; 0 = no pair in flight.
-uint32_t            g_tapShiftLastTapMs = 0;
-bool                g_tapCtrlCandidate  = false;
-uint32_t            g_tapCtrlPressedAt  = 0;
-uint32_t            g_tapCtrlLastTapMs  = 0;
-} // namespace PluginDetail
 
 APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HYPRDRIVE_HANDLE = handle;
@@ -279,7 +270,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         // windows; there, only the sweep runs.
         Hyprdrive::DockRoom::watch(monitor);
 
-        const auto FLYING = [](const PHLWINDOW& w) { return Hyprdrive::Flight::hasFlight(w); };
+        const auto FLYING = [](const PHLWINDOW& w) { return Hyprdrive::Flight::hasFlight(w) || Hyprdrive::Mosaic::miniatureBox(w).has_value(); };
         if (!scrollOverviewForMonitor(monitor))
             Hyprdrive::FlightBlur::trackLayoutMotion(monitor, FLYING);
         else {
@@ -317,12 +308,14 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     // no event announces them.
     g_pMembOpenHook  = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) {
         Membership::bump("window.open");
+        Hyprdrive::Minimize::watchWindow(w);
         Hyprdrive::Dock::onWindowOpen(w);
         Hyprdrive::Dock::noteFullscreenCover();
     });
     g_pMembLateHook  = Event::bus()->m_events.window.openLate.listen([](PHLWINDOW) { Membership::bump("window.openLate"); });
     g_pMembCloseHook = Event::bus()->m_events.window.close.listen([](PHLWINDOW w) {
         Membership::bump("window.close");
+        Hyprdrive::Minimize::forgetWindow(w);
         Hyprdrive::Mosaic::onWindowClose(w); // its mosaic size, remembered per app
         Hyprdrive::Dock::onWindowClose(w);   // a menu row for it leaves the menu
         Hyprdrive::Dock::noteFullscreenCover();
@@ -339,6 +332,10 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_pMembPinHook   = Event::bus()->m_events.window.pin.listen([](PHLWINDOW) { Membership::bump("window.pin"); });
     g_pMembFloatHook = Event::bus()->m_events.window.floating.listen([](PHLWINDOW) { Membership::bump("window.floating"); });
     g_pMembTitleHook = Event::bus()->m_events.window.title.listen([](PHLWINDOW) { Membership::bump("window.title"); });
+    g_pMembRulesHook = Event::bus()->m_events.window.updateRules.listen([](PHLWINDOW w) {
+        Membership::bump("window.updateRules");
+        Hyprdrive::Dock::onWindowRules(w);
+    });
     g_pMembClassHook = Event::bus()->m_events.window.class_.listen([](PHLWINDOW) { Membership::bump("window.class"); });
     g_pMembWsHook    = Event::bus()->m_events.window.moveToWorkspace.listen([](PHLWINDOW w, PHLWORKSPACE ws) {
         Hyprdrive::Minimize::onWindowMoved(w, ws); // B24: off the stash = not minimized
@@ -357,7 +354,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         // THE SCRATCHPAD CLOSES THE OVERVIEW (owner, 2026-12-17: "when in
         // overview, opening scratchpad should close overview"). Any door --
         // its bind, the dock, the overview's own cell (which closes it anyway).
-        static auto& CLOSES = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:general:scratchpad_closes_overview");
+        static auto& CLOSES = Hyprdrive::Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:general:scratchpad_closes_overview");
         if (*CLOSES && ws && monitor && Hyprdrive::Scratchpad::isScratchpad(ws))
             if (const auto OV = openScrollOverviewForMonitor(monitor))
                 OV->close();
@@ -380,11 +377,11 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         Hyprdrive::Dock::noteFullscreenCover(); // DockFullscreen.cpp
         // FIRST, before anything in this plugin reads a config value this pass:
         // a value the user set under the old plugin:scrolloverview: name is
-        // copied onto its plugin:hyprdrive: twin here and nowhere else, so the
+        // copied onto its plugin:hyprmosaic: twin here and nowhere else, so the
         // rest of the codebase only ever knows the new name. ONE RELEASE.
         Hyprdrive::Compat::adoptLegacyValues();
         // Straight after: everything below may ask Integration::omarchy(), and
-        // plugin:hyprdrive:integration (or the env) may have just changed.
+        // plugin:hyprmosaic:integration (or the env) may have just changed.
         Hyprdrive::Integration::reevaluate();
         // A reload writes the user's render:new_render_scheduling back.
         Hyprdrive::FramePacing::apply();
@@ -662,12 +659,16 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     });
 
     g_pDockRenderHook = Event::bus()->m_events.render.stage.listen([](Event::SRenderStageEvent e) {
-        if (e.stage != RENDER_POST_WINDOWS)
+        if (e.stage != RENDER_PRE_WINDOWS && e.stage != RENDER_POST_WINDOWS)
             return;
 
         const auto MONITOR = e.monitor;
         if (scrollOverviewForMonitor(MONITOR))
             return;
+        if (e.stage == RENDER_PRE_WINDOWS) {
+            Hyprdrive::Mosaic::renderMiniatures(MONITOR);
+            return;
+        }
 
         // Y7. No overview means no window drag, and this is also what clears
         // the flag if the overview closed while one was in flight.
@@ -754,7 +755,6 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     Hyprdrive::Config::registerDispatcher("navigate", ::onNavigateDispatcher);
     Hyprdrive::Config::registerDispatcher("window", ::onWindowDispatcher);
     Hyprdrive::Config::registerDispatcher("minimize", ::onMinimizeDispatcher);
-    Hyprdrive::Config::registerDispatcher("hotkey", ::onHotkeyDispatcher);
     Hyprdrive::Config::registerDispatcher("stack", ::onStackDispatcher);
     Hyprdrive::Config::registerDispatcher("gesture", ::onGestureDispatcher);
     Hyprdrive::Config::registerDispatcher("debug", ::onDebugDispatcher);
@@ -774,14 +774,14 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     // pointers because SearchBackend.cpp and SearchProviders.cpp are linked
     // into host tests that have no Integration or Config (SearchBackend.hpp
     // SHost; SearchProviders.hpp setActivation). Live reads, not a snapshot:
-    // a reload that flips plugin:hyprdrive:integration is on the next frame.
+    // a reload that flips plugin:hyprmosaic:integration is on the next frame.
     SearchBackend::setHost({
         .omarchy          = [] { return Hyprdrive::Integration::omarchy(); },
         .terminalTemplate = [] { return Hyprdrive::Config::getSearchTerminal(); },
         .appTerminal      = [] { return Hyprdrive::Config::getTerminal(); },
     });
     SearchProviders::setActivation([] { return Hyprdrive::Integration::omarchy(); });
-    // `hyprctl hyprdrive-theme`: the derived palette, for the settings app.
+    // `hyprctl hyprmosaic-theme`: the derived palette, for the settings app.
     Hyprdrive::SettingsApp::init();
     // The tray icon off Omarchy (TrayIcon.hpp): a helper process it starts and
     // stops; looks at the setting on every config reload.
@@ -828,6 +828,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     // After a reload, windows are still parked on the stash with no ledger entry
     // behind them; without this they can never be restored.
     Hyprdrive::Minimize::adoptStashedWindows();
+    Hyprdrive::Minimize::startRequests();
     registerRawKeyHooks();
     if (g_pSessionLockManager)
         g_pSessionLockHook = g_pSessionLockManager->m_events.lock.listen([] { onSessionLock(); });
@@ -904,19 +905,19 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         .enabled   = [] { return Hyprdrive::Config::getSearchPowerActions(); },
         .omarchy   = [] { return Hyprdrive::Integration::omarchy(); },
         .luaConfig = [] { return ::Config::mgr() && ::Config::mgr()->type() == ::Config::CONFIG_LUA; },
-        .log       = [](const std::string& line) { Log::logger->log(Log::INFO, "[hyprdrive] {}", line); },
+        .log       = [](const std::string& line) { Log::logger->log(Log::INFO, "[hyprmosaic] {}", line); },
     });
     AppSearch::warmIconIndexAsync();
     // Decode icons ahead of the first open / first keystroke (OverviewRender.hpp).
     OverviewRender::startIconWarmer();
 
     // LAST: a std::terminate while the plugin is loaded leaves its exception
-    // and a backtrace in $XDG_STATE_HOME/hyprdrive/terminate.log, then aborts
+    // and a backtrace in $XDG_STATE_HOME/hyprmosaic/terminate.log, then aborts
     // as before (TerminateLog.hpp). Not earlier: an init that throws is
     // dlclosed with no PLUGIN_EXIT, which would leave the handler in unmapped code.
     Hyprdrive::TerminateLog::install();
 
-    return {Hyprdrive::Compat::NAME, "Mission-control overview + dock for Hyprland", "Vaxry, yayuuu, dragos", SCROLLOVERVIEW_VERSION};
+    return {Hyprdrive::Compat::NAME, "Spatial overview, dock and Mosaic for Hyprland. Modified version of Hyprdrive by dragosol.", "HyprMosaic contributors, Vaxry, yayuuu, dragos", SCROLLOVERVIEW_VERSION};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
@@ -924,6 +925,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
     // worker is asked to stop, and the joins below share one deadline
     // (Workers.hpp: one that misses it is left running in code kept loaded).
     Hyprdrive::Workers::beginShutdown();
+    Hyprdrive::Minimize::stopRequests();
     // First: no window may stay hidden behind a plugin that is gone.
     Hyprdrive::ShowDesktop::shutdown();
     Hyprdrive::WindowPlacement::shutdown();
@@ -996,6 +998,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
     g_pMembPinHook.reset();
     g_pMembFloatHook.reset();
     g_pMembTitleHook.reset();
+    g_pMembRulesHook.reset();
     g_pMembClassHook.reset();
     g_pMembWsHook.reset();
     g_pMembFullHook.reset();
@@ -1108,7 +1111,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
     // destructor through that vtable. `hyprctl plugin unload` SEGV'd the compositor
     // twice on 2026-09-12 doing exactly this -- both cores identical, and both name
     // it outright: beginRender -> Render::CRenderPass::clear() -> a call to an
-    // address in no mapped region, with hyprdrive.so already gone from the map.
+    // address in no mapped region, with hyprmosaic.so already gone from the map.
     //
     // Hyprland cannot know these types, so the plugin has to take them back out
     // before its code goes away. The trackpad gestures above are the same hazard,
@@ -1135,5 +1138,5 @@ APICALL EXPORT void PLUGIN_EXIT() {
     // logged. The previous handler goes back unless another was installed
     // over ours meanwhile, which is then left as it is (and said so).
     if (!Hyprdrive::TerminateLog::uninstall())
-        Log::logger->log(Log::ERR, "[hyprdrive] another std::terminate handler was installed over hyprdrive's: left in place, and the plugin's code kept loaded for it");
+        Log::logger->log(Log::ERR, "[hyprmosaic] another std::terminate handler was installed over hyprmosaic's: left in place, and the plugin's code kept loaded for it");
 }

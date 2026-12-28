@@ -143,7 +143,7 @@ int main() {
         i = run(S, win("steam_app_3321460"), ProcessFacts{});
         show("crimson", i);
         CHECK(i.key == "steam-app-3321460" && i.displayName == "Crimson Desert Enhanced" && i.desktopId.empty() && has(i.evidence, "appmanifest"));
-        CHECK(i.icon.kind == Icon::Kind::File && i.icon.value == "/home/user/.local/share/hyprdrive/icons/steam-3321460-f2602673.png" && fs::exists(S.root + i.icon.value));
+        CHECK(i.icon.kind == Icon::Kind::File && i.icon.value == "/home/user/.local/share/hyprmosaic/icons/steam-3321460-f2602673.png" && fs::exists(S.root + i.icon.value));
         // f) the removable library, jpg only
         i = run(S, win("steam_app_252950"), ProcessFacts{});
         CHECK(i.displayName == "Rocket League" && i.icon.value.ends_with(".jpg"));
@@ -190,7 +190,7 @@ int main() {
         CHECK(canonicalKey("Overwatch 2", V) == "steam-app-2357570");
         CHECK(canonicalKey("org.gnome.Nautilus", V) == "org.gnome.Nautilus");
         CHECK(canonicalKey("net.lutris.battlenet-12", V) == "net.lutris.battlenet-12");
-        CHECK(canonicalKey("hyprdrive-wine-wow.exe", V) == "hyprdrive-wine-wow.exe" && canonicalKey("hyprdrive-wine-forzahorizon6.exe", V) == "hyprdrive-wine-forzahorizon6.exe");
+        CHECK(canonicalKey("hyprmosaic-wine-wow.exe", V) == "hyprmosaic-wine-wow.exe" && canonicalKey("hyprmosaic-wine-forzahorizon6.exe", V) == "hyprmosaic-wine-forzahorizon6.exe");
         CHECK(canonicalKey("steam-app-5", V) == "steam-app-5" && canonicalKey("not-installed", V) == "not-installed" && canonicalKey("", V).empty());
     }
     // ---- non-Steam shortcuts ------------------------------------------------------------
@@ -216,10 +216,10 @@ int main() {
         const auto B   = run(U, win("steam_app_default"), proc("C:\\Games\\Beta\\Beta.exe", ENV, {{.pid = 78, .comm = "umu-run"}}));
         show("umu alpha", A);
         show("umu beta", B);
-        CHECK(A.key == "hyprdrive-wine-alpha.exe" && B.key == "hyprdrive-wine-beta.exe" && A.key != B.key);
+        CHECK(A.key == "hyprmosaic-wine-alpha.exe" && B.key == "hyprmosaic-wine-beta.exe" && A.key != B.key);
         CHECK(A.displayName == "Alpha Game" && B.displayName == "Beta Game" && A.family == Family::Proton && A.isGame);
-        CHECK(A.icon.kind == Icon::Kind::File && A.icon.value == "/home/user/.local/share/hyprdrive/icons/wine-alpha.exe.png" && fs::exists(U.root + A.icon.value));
-        CHECK(groupKeyOf(A, win("steam_app_default")) == "hd:hyprdrive-wine-alpha.exe");
+        CHECK(A.icon.kind == Icon::Kind::File && A.icon.value == "/home/user/.local/share/hyprmosaic/icons/wine-alpha.exe.png" && fs::exists(U.root + A.icon.value));
+        CHECK(groupKeyOf(A, win("steam_app_default")) == "hd:hyprmosaic-wine-alpha.exe");
         // The fast tier cannot tell them apart (no /proc): today's class, nothing wrong.
         CHECK(resolveFast(win("steam_app_default"), U.ix, InventoryView{}).key == "steam_app_default");
         // explorer.exe of that prefix: a helper, so Alpha's (its session's app).
@@ -275,7 +275,7 @@ int main() {
         // Overwatch, started by Battle.net, inherits GAME_NAME=Battle.net: its own app.
         const auto OW = run(L, win("overwatch.exe", "Overwatch"), proc("C:\\Program Files (x86)\\Overwatch\\_retail_\\Overwatch.exe", BENV));
         show("overwatch child", OW);
-        CHECK(OW.key == "hyprdrive-wine-overwatch.exe" && OW.displayName == "Overwatch" && OW.key != BNET.key);
+        CHECK(OW.key == "hyprmosaic-wine-overwatch.exe" && OW.displayName == "Overwatch" && OW.key != BNET.key);
         // Its crash handler joins Overwatch, the session's app here.
         const auto OWNER = [&](std::string_view k) -> const Identity* { return k == "lutris:6f1d2c3b-0000-4000-8000-000000000001" ? &OW : nullptr; };
         auto       i     = run(L, win("unitycrashhandler64.exe"), proc("C:\\Program Files (x86)\\Overwatch\\_retail_\\UnityCrashHandler64.exe", BENV), OWNER);
@@ -310,21 +310,21 @@ int main() {
         show("launcher A", A);
         show("launcher B", B);
         CHECK(A.key == "wine-Programs-Alpha-Alpha Launcher" && A.family == Family::Wine && has(A.evidence, "WINEPREFIX matches"));
-        CHECK(B.key == "hyprdrive-wine-launcher.exe" && B.displayName == "Beta" && B.key != A.key);
+        CHECK(B.key == "hyprmosaic-wine-launcher.exe" && B.displayName == "Beta" && B.key != A.key);
         CHECK(groupKeyOf(A, win("launcher.exe")) == "hd:wine-Programs-Alpha-Alpha Launcher");
         // Today's store form (wine-apps.tsv, keyed by class) already holds
         // Alpha's launcher.exe: Beta's gets @hash8 of its prefix and path.
         auto T = load("wine-menus");
         std::erase_if(T.inv, [](const InventoryEntry& e) { return e.id.starts_with("wine-Programs-Alpha"); });
-        T.inv.push_back({.id      = "hyprdrive-wine-launcher.exe",
+        T.inv.push_back({.id      = "hyprmosaic-wine-launcher.exe",
                          .name    = "Alpha",
-                         .icon    = "/home/user/.local/share/hyprdrive/icons/wine-launcher.exe.png",
+                         .icon    = "/home/user/.local/share/hyprmosaic/icons/wine-launcher.exe.png",
                          .wmClass = "launcher.exe",
                          .exec    = "env -C \"/home/user/Games/alpha/drive_c/Alpha\" \"WINEPREFIX=/home/user/Games/alpha\" \"wine\" \"/home/user/Games/alpha/drive_c/Alpha/launcher.exe\""});
         const auto TA = run(T, win("launcher.exe"), AP);
         const auto TB = run(T, win("launcher.exe"), BP);
-        CHECK(TA.key == "hyprdrive-wine-launcher.exe" && TA.displayName == "Alpha");
-        CHECK(TB.key == "hyprdrive-wine-launcher.exe@" + Resolvers::hash8("/home/user/Games/beta|/home/user/Games/beta/drive_c/Beta/launcher.exe") && TB.displayName == "Beta");
+        CHECK(TA.key == "hyprmosaic-wine-launcher.exe" && TA.displayName == "Alpha");
+        CHECK(TB.key == "hyprmosaic-wine-launcher.exe@" + Resolvers::hash8("/home/user/Games/beta|/home/user/Games/beta/drive_c/Beta/launcher.exe") && TB.displayName == "Beta");
         // WoW Classic: the winemenubuilder entry, with its prefix checked; the
         // fast tier (prefix unknown) lands on the same entry.
         const auto WW = win("world of warcraft launcher.exe", "World of Warcraft");
@@ -338,15 +338,15 @@ int main() {
         auto       B = load("bottles");
         const auto i = run(B, win("notepad++.exe", "new 1 - Notepad++"),
                            proc("C:\\Program Files\\Notepad++\\notepad++.exe", {{"WINEPREFIX", "/home/user/.var/app/com.usebottles.bottles/data/bottles/bottles/Office"}}));
-        CHECK(i.key == "hyprdrive-wine-notepad++.exe" && i.displayName == "Notepad++" && i.family == Family::Wine);
+        CHECK(i.key == "hyprmosaic-wine-notepad++.exe" && i.displayName == "Notepad++" && i.family == Family::Wine);
     }
-    // ---- Hyprdrive's own surface, and the data tables ----------------------------------
+    // ---- HyprMosaic's own surface, and the data tables ----------------------------------
     {
         auto       S  = load("steam-native");
-        auto       HW = win("hyprdrive-tray");
+        auto       HW = win("hyprmosaic-tray");
         HW.hyprdriveOwn = true;
         const auto i    = resolveFast(HW, S.ix, InventoryView{.entries = S.inv});
-        CHECK(i.key == "hyprdrive-own" && !i.placeable);
+        CHECK(i.key == "hyprmosaic-own" && !i.placeable);
         CHECK(Resolvers::isAmbiguousClass("steam_app_default") && Resolvers::isAmbiguousClass("Explorer.exe") && Resolvers::isAmbiguousClass("steam_app_battlenet"));
         CHECK(Resolvers::isAmbiguousClass("unitycrashhandler64.exe") && !Resolvers::isAmbiguousClass("steam_app_2357570") && !Resolvers::isAmbiguousClass("org.gnome.nautilus"));
         CHECK(Resolvers::isHelper("CrashReporter.exe") && Resolvers::isHelper("igoproxy64.exe") && Resolvers::isHelper("steamwebhelper") && !Resolvers::isHelper("overwatch.exe"));

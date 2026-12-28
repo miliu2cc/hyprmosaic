@@ -66,7 +66,8 @@ const Hyprdrive::StripLayout::SOutput& COverview::stripRow(float scratchRevealOv
     const uint64_t FRAME     = overviewFrameOn(MONITOR);
     const float    SCRATCH   = scratchRevealOverride >= 0.F ? std::clamp(scratchRevealOverride, 0.F, 1.F) : scratchpadRevealValue();
     const float    ALTREVEAL = altRevealOverride >= 0.F ? std::clamp(altRevealOverride, 0.F, 1.F) : altStripsRevealValue();
-    const float    TOPL      = overviewSearchLogicalHeight(m_search, MONITOR) + overviewResultsLogicalHeight(m_search, MONITOR);
+    const float    TOPL      = Hyprdrive::Config::getSpatialOverview() ? sc<float>(spatialScene(MONITOR).stripTop) :
+                                                                        overviewSearchLogicalHeight(m_search, MONITOR) + overviewResultsLogicalHeight(m_search, MONITOR);
     const float    BANDL     = overviewStripLogicalHeight(m_search, MONITOR);
     const float    GAPL      = overviewStripGapL(MONITOR); // px at the 2160 reference (UiScale.hpp)
     const double   ASPECT    = MONITOR->m_size.y > 1 ? sc<double>(MONITOR->m_size.x) / sc<double>(MONITOR->m_size.y) : 1.6;
@@ -170,6 +171,8 @@ CBox COverview::scratchpadCellBox(PHLMONITOR monitor, float renderScale, float r
 // Half out does not take a click: a cell the user can barely see must not be
 // the thing that swallows a press meant for the tile behind it.
 bool COverview::scratchpadCellContains(const Vector2D& point) const {
+    if (spatialZoom && spatialZoom->goal() > 0.F)
+        return false;
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || scratchpadRevealValue() <= 0.5F)
         return false;
@@ -329,6 +332,8 @@ CBox COverview::altZoneLogicalBox() const {
 
 // Half out does not take a click, same as the scratchpad cell.
 std::optional<COverview::SAltHit> COverview::altCellAt(const Vector2D& point) const {
+    if (spatialZoom && spatialZoom->goal() > 0.F)
+        return std::nullopt;
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || altStripsRevealValue() <= 0.5F)
         return std::nullopt;
@@ -485,7 +490,8 @@ void COverview::renderAltStrips(PHLMONITOR monitor, float renderScale, const Tim
             const bool ATRIGHT = j + 1 == CELLS.size();
 
             // The desktop's number, as every strip cell carries it.
-            if (const auto NUMTEX = OverviewRender::text(Hyprdrive::Rows::label(WIMG->pWorkspace), Hyprdrive::Config::themeForeground().modifyA(0.20F),
+            const bool SPATIAL = Hyprdrive::Config::getSpatialOverview();
+            if (const auto NUMTEX = SPATIAL ? nullptr : OverviewRender::text(Hyprdrive::Rows::label(WIMG->pWorkspace), Hyprdrive::Config::themeForeground().modifyA(0.20F),
                                                          std::max(1, sc<int>(std::round(sc<float>(CELL.height) * 0.156F))), false, "", 0, 600);
                 NUMTEX && NUMTEX->ok()) {
                 CTexPassElement::SRenderData num;
@@ -528,6 +534,8 @@ void COverview::renderAltStrips(PHLMONITOR monitor, float renderScale, const Tim
             const bool ACTIVE = OTHERMON->m_activeWorkspace && Hyprdrive::Compat::id(WIMG->pWorkspace) == Hyprdrive::Compat::id(OTHERMON->m_activeWorkspace);
             renderStripCellBorder(monitor, CELL, ATLEFT, ATRIGHT, STYLE,
                                   Hyprdrive::BorderFade::mix(monitor, Hyprdrive::BorderFade::key("strip-alt-ring", CELLKEY), HOT || ACTIVE));
+            if (SPATIAL)
+                drawSpatialNumber(monitor, WIMG->pWorkspace, CELL, FADE);
         }
 
         // Which monitor this is, over its plate, the scratchpad label's plate
@@ -751,6 +759,8 @@ bool COverview::stripUiContains(const Vector2D& point) const {
 }
 
 PHLWORKSPACE COverview::workspaceAtStripPoint(const Vector2D& point, size_t* hoveredWorkspaceIdx) const {
+    if (spatialZoom && spatialZoom->goal() > 0.F)
+        return nullptr;
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || overviewStripLogicalHeight(m_search, MONITOR) <= 0.F)
         return nullptr;
@@ -784,7 +794,7 @@ CBox COverview::stripMiniBox(const CBox& cell, PHLWINDOW window, PHLMONITOR moni
         return {};
 
     const float SCALEY = sc<float>(cell.height) / std::max(1.F, sc<float>(monitor->m_size.y));
-    const auto  GEOM   = window->geometricBox(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+    const auto  GEOM   = overviewWindowGeometry(window);
 
     const auto WORKSPACE = window->m_workspace;
 
@@ -831,6 +841,8 @@ CBox COverview::stripMiniBox(const CBox& cell, PHLWINDOW window, PHLMONITOR moni
 
 // D6: which window mini is under the cursor, topmost first.
 PHLWINDOW COverview::windowAtStripPoint(const Vector2D& point, CBox* miniBox) const {
+    if (spatialZoom && spatialZoom->goal() > 0.F)
+        return nullptr;
     const auto MONITOR = pMonitor.lock();
     if (!MONITOR || overviewStripLogicalHeight(m_search, MONITOR) <= 0.F)
         return nullptr;
@@ -978,8 +990,7 @@ void COverview::renderStripPanel(PHLMONITOR monitor, float renderScale, const SS
                 // Same plate as the dock (Omarchy terminal fill, accent border,
                 // frost only if window blur is on). Rounding is the theme's,
                 // not the dock's Dash-to-Dock 24.
-                // Lit only while the pointer is on it or Tab has the keyboard
-                // in it; otherwise the resting tile border (user, 2026-09-27).
+                // Light the strip when it has keyboard focus or the pointer is over it.
                 const bool LIT = (S.nav.zone == EOverviewNavZone::Desktop && activeScrollOverview().get() == this) || pointerOnChrome(PANEL);
                 OverviewRender::themePlate(PANEL, PANELROUND, STYLE.power, FADE, true, LIT, Hyprdrive::BorderFade::key("strip-desktops", sc<uint64_t>(monitor->m_id)));
             }
@@ -1088,7 +1099,8 @@ void COverview::renderStripCell(PHLMONITOR monitor, size_t workspaceIdx, const C
     // type at the overview's own scale, i.e. 250/1600 = 15.6% of a cell's
     // height, DemiBold, foreground at alpha 0.2. Reproduced as a fraction of
     // the strip cell so it tracks the strip instead of a fixed pixel size.
-    const auto NUMTEX = OverviewRender::text(Hyprdrive::Rows::label(wimg->pWorkspace), Hyprdrive::Config::themeForeground().modifyA(0.20F),
+    const bool SPATIAL = Hyprdrive::Config::getSpatialOverview();
+    const auto NUMTEX = SPATIAL ? nullptr : OverviewRender::text(Hyprdrive::Rows::label(wimg->pWorkspace), Hyprdrive::Config::themeForeground().modifyA(0.20F),
                                                     std::max(1, sc<int>(std::round(sc<float>(CELL.height) * 0.156F))), false, "", 0, 600);
     // Only the cell the badge is sitting on fades, and only while it is there.
     const float NUMFADE = restingNumberFade(workspaceIdx);
@@ -1163,6 +1175,8 @@ void COverview::renderStripCell(PHLMONITOR monitor, size_t workspaceIdx, const C
     // the drop target reads as a target even over a cell full of previews.
     renderStripCellBorder(monitor, CELL, ATLEFT, ATRIGHT, STYLE,
                           Hyprdrive::BorderFade::mix(monitor, Hyprdrive::BorderFade::key("strip-ring", CELLKEY), hovered || ISACTIVE));
+    if (SPATIAL)
+        drawSpatialNumber(monitor, wimg->pWorkspace, CELL, FADE * NUMFADE);
 }
 
 namespace {
@@ -1256,7 +1270,7 @@ void COverview::renderDetentBadge(PHLMONITOR monitor, float renderScale) {
 
     // Same driver the strip itself fades on, so the badge cannot outlive the
     // row it is sitting on when the overview is toggled shut mid-drag.
-    const float FADE = overviewGridProgress(renderScale);
+    const float FADE = overviewGridProgress(renderScale) * (1.F - spatialZoom->value());
     if (FADE < 0.01F)
         return;
 
@@ -1343,7 +1357,7 @@ void COverview::renderStrip(PHLMONITOR monitor, float renderScale, const Time::s
     // animates, so the reversal is not a second state that could disagree with
     // the first -- the close retargets that scale from wherever it is and this
     // follows. Everything the strip draws is multiplied by it, minis included.
-    const float FADE = overviewGridProgress(renderScale);
+    const float FADE = overviewGridProgress(renderScale) * (1.F - spatialZoom->value());
     if (FADE < 0.01F)
         return;
 
@@ -1527,7 +1541,7 @@ void COverview::renderStrip(PHLMONITOR monitor, float renderScale, const Time::s
     searchLayoutHere().gridNudgeL  = 0.F; // ...and no push on the grid
     // The Clean Up button first: under the strip it takes the label's place.
     stripClean.wantNow = !DRAGGED && stripCleanupWanted(monitor, stripPlateBox(monitor, renderScale));
-    if (!DRAGGED && !deskDrag.pressed)
+    if (!DRAGGED && !deskDrag.pressed && !Hyprdrive::Config::getSpatialOverview())
         renderStripCellLabel(monitor, renderScale, FADE);
     renderStripCleanup(monitor, renderScale, FADE);
 }
@@ -1557,9 +1571,7 @@ bool COverview::stripCellLabelLive(PHLMONITOR monitor, float renderScale, std::s
         if (!W || !W->mapped())
             continue;
         ++windows;
-        auto NAME = AppSearch::appNameForClass(Hyprdrive::AppIdentity::groupKey(W));
-        if (NAME.empty())
-            NAME = W->metadata().appID();
+        const auto NAME = OverviewWindow::previewAppName(W);
         if (!NAME.empty() && std::ranges::find(names, NAME) == names.end())
             names.push_back(NAME);
     }

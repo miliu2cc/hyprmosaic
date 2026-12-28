@@ -45,8 +45,8 @@ static bool waitFailures(uint64_t n) {
 
 int main() {
     // No bus anywhere: sd_bus_open_user reads these at call time.
-    setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/hyprdrive-no-bus", 1);
-    setenv("XDG_RUNTIME_DIR", "/nonexistent/hyprdrive-no-runtime", 1);
+    setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/hyprmosaic-no-bus", 1);
+    setenv("XDG_RUNTIME_DIR", "/nonexistent/hyprmosaic-no-runtime", 1);
 
     using namespace SearchProviders;
     setBusRetry(std::chrono::milliseconds(0));

@@ -1,8 +1,8 @@
 #pragma once
 
 // OPEN PROFILE (user, 2026-09-29: "periodic lag as I'm opening the overview").
-// `touch $XDG_RUNTIME_DIR/hyprdrive-openprof.on` (DebugPaths.hpp; /tmp without
-// one) and every overview open writes one block to hyprdrive-openprof.log
+// `touch $XDG_RUNTIME_DIR/hyprmosaic-openprof.on` (DebugPaths.hpp; /tmp without
+// one) and every overview open writes one block to hyprmosaic-openprof.log
 // beside it: how long each step of the open took, then every
 // monitor frame of the next OPENPROF_WINDOW_MS -- the gap since that monitor's
 // previous frame (a dropped frame shows as a long gap), the whole frame's CPU

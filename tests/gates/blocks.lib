@@ -11,8 +11,8 @@ seed() { # seed TEXT -- Omarchy's monitor-workspaces before the start
 blocks_start() {
     local mw=(--env "HD_BLOCKS_LUA=$RIG/omarchy-blocks.lua")
     [ -n "${GATE_OMARCHY_MW:-}" ] && mw=(--env "HD_OMARCHY_MW=$GATE_OMARCHY_MW" --env "HD_LUA_ERRLOG=$ST/state/lua-errors.log")
-    rig_start --config "$RIG/blocks.lua" "${mw[@]}" --env "HD_PLUGIN_LUA=$ROOT/config/hyprdrive/00-plugin.lua" \
-        --env "HYPRDRIVE_SO=$SO" --env "XDG_STATE_HOME=$ST/state"
+    rig_start --config "$RIG/blocks.lua" "${mw[@]}" --env "HD_PLUGIN_LUA=$ROOT/config/hyprmosaic/00-plugin.lua" \
+        --env "HYPRMOSAIC_SO=$SO" --env "XDG_STATE_HOME=$ST/state"
     trace_on
 }
 # lua_ok CASE -- no error in Omarchy's callbacks (the real script) so far
@@ -25,7 +25,7 @@ lua_ok() {
 events_start() { : > "$GOUT/events.log"; SU socat -u "UNIX-CONNECT:$RT/hypr/$SIG/.socket2.sock" - > "$GOUT/events.log" 2>/dev/null & _bg_pids="${_bg_pids:-} $!"; sleep 0.3; }
 ncw() { grep -c '^changeworkspaceid>>' "$GOUT/events.log"; }              # changeworkspaceid so far
 cwlist() { grep '^changeworkspaceid>>' "$GOUT/events.log" | sed 's/changeworkspaceid>>//' | tr '\n' ' '; }
-ncompact() { refused | grep -c 'no empty desktops between'; }               # Hyprdrive's compactions so far
+ncompact() { refused | grep -c 'no empty desktops between'; }               # HyprMosaic's compactions so far
 on() { J workspaces | jq -r "[.[] | select(.monitor == \"$1\" and .id > 0) | .id] | sort | map(tostring) | join(\" \")"; }
 popon() { J workspaces | jq -r "[.[] | select(.monitor == \"$1\" and .id > 0 and .windows > 0) | .id] | sort | map(tostring) | join(\" \")"; }
 outside() { # outside MON FIRST LAST -- populated desktops on MON outside FIRST..LAST (overflow ids allowed: >= 1000000)
@@ -36,7 +36,7 @@ empties() { # empty desktops no monitor shows
 scale() { ev "hl.monitor({ output = \"HEADLESS-1\", mode = \"1920x1080@60\", position = \"0x0\", scale = $1 })"; }
 reload() { hq reload >/dev/null; }
 focus_mon() { ev "hl.dispatch(hl.dsp.focus({ monitor = \"$1\" }))"; sleep 0.2; }
-wheel() { hq dispatch "hl.plugin.hyprdrive.desktop(\"$1\")" >/dev/null 2>&1; sleep 0.45; }
+wheel() { hq dispatch "hl.plugin.hyprmosaic.desktop(\"$1\")" >/dev/null 2>&1; sleep 0.45; }
 rowsline() { dbg rows | awk -v m="$1:" '$1 == m { getline; print; exit }' | sed 's/^ *members: *//'; }
 settled() { sleep 0.3; settle 4 'ids'; }
 # one "config switch" round: a display change, then a reload; prints the

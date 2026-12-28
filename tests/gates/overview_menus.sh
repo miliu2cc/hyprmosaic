@@ -32,8 +32,8 @@
 #       its widest row (Suggest First for "gs", no hint), hovered, ends 14 px
 #       inside the plate's right edge
 #    9. Suggest First: gslaunch is row 0, " pinned", and selected; the
-#       store (the gate's own state dir)/hyprdrive/search is 0600 with a pin line;
-#       `hyprdrive:debug searchprefs` answers with the one pin
+#       store (the gate's own state dir)/hyprmosaic/search is 0600 with a pin line;
+#       `hyprmosaic:debug searchprefs` answers with the one pin
 #   10. retyped "gsl" (extends the pin's query) and "g s" -> no ("g" is one
 #       letter): the pin applies to "gsl", the row order is untouched for "g"
 #   11. Never Show This on gsalpha: its row is gone for "gs" and "gsalpha"
@@ -67,10 +67,10 @@ source "$GATES_DIR/search.lib"
 SN= # snap's dump: overviews() snaps in a subshell, so a check's detail reads a fresh one
 search_start
 # search:learn is off by default (1.9.71.4): on here, off for the control.
-if [ "$CONTROL" = 1 ]; then cfg '{plugin={hyprdrive={search={learn=false}}}}'; else cfg '{plugin={hyprdrive={search={learn=true}}}}'; fi
+if [ "$CONTROL" = 1 ]; then cfg '{plugin={hyprmosaic={search={learn=false}}}}'; else cfg '{plugin={hyprmosaic={search={learn=true}}}}'; fi
 # The search's store is in the gate's own state dir (search_start's XDG_STATE_HOME).
 STORE_STATE=$GOUT/state
-STORE=$STORE_STATE/hyprdrive/search
+STORE=$STORE_STATE/hyprmosaic/search
 SU rm -f "$STORE"
 
 menu() { dbg dockmenu | sed 's/^.*debug: //'; }

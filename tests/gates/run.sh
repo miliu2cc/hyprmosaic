@@ -9,7 +9,7 @@
 #
 #   PASS|FAIL|KNOWN-FAIL|SKIP  <name>  <seconds>s  <reason>
 #
-#   --so PATH   the hyprdrive.so under test (default: the tree's hyprdrive.so).
+#   --so PATH   the hyprmosaic.so under test (default: the tree's hyprmosaic.so).
 #               It is copied ONCE into a hyprtest-readable /tmp dir, so no gate
 #               stages its own 240 MB copy.
 #   --control   run each gate's CONTROL instead (the feature's option off, or a
@@ -29,7 +29,7 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-SO=$ROOT/hyprdrive.so; CONTROL=0; CSO=; KEEP=0; names=()
+SO=$ROOT/hyprmosaic.so; CONTROL=0; CSO=; KEEP=0; names=()
 while [ $# -gt 0 ]; do case $1 in
     --so) SO=$2; shift ;;
     --control) CONTROL=1 ;;
@@ -54,10 +54,10 @@ fi
 
 OUT=${GATES_OUT:-/tmp/hdg-run.$$}; mkdir -p "$OUT"
 SOD=$(mktemp -d /tmp/hdg-so.XXXX); chmod 755 "$SOD"
-install -m644 "$SO" "$SOD/hyprdrive.so"
+install -m644 "$SO" "$SOD/hyprmosaic.so"
 # The input-method helper beside it, where the plugin looks (tests/gates/ime.sh).
-for h in "$(dirname "$SO")/hyprdrive-ime" "$(dirname "$SO")/.build/hyprdrive-ime"; do
-    [ -x "$h" ] && { install -m755 "$h" "$SOD/hyprdrive-ime"; break; }
+for h in "$(dirname "$SO")/hyprmosaic-ime" "$(dirname "$SO")/.build/hyprmosaic-ime"; do
+    [ -x "$h" ] && { install -m755 "$h" "$SOD/hyprmosaic-ime"; break; }
 done
 if [ -n "$CSO" ]; then case $CSO in /*) ;; *) CSO=$PWD/$CSO ;; esac; install -m644 "$CSO" "$SOD/control.so"; CSO=$SOD/control.so; fi
 cleanup() { rm -rf "$SOD"; rmdir "$OUT" 2>/dev/null || true; }
@@ -69,11 +69,11 @@ for n in "${names[@]}"; do
     t0=$(date +%s); log=$OUT/$n.log
     if [ "$n" = own_size_tile ]; then
         if [ $CONTROL = 1 ]; then printf '%-10s %-22s %4ss  %s\n' SKIP "$n" 0 "its control runs inside the gate"; continue; fi
-        HL_NAME=gown bash "$HERE/own_size_tile/run.sh" "$SOD/hyprdrive.so" > "$log" 2>&1; rc=$?
+        HL_NAME=gown bash "$HERE/own_size_tile/run.sh" "$SOD/hyprmosaic.so" > "$log" 2>&1; rc=$?
         sudo -n -u hyprtest rm -rf /tmp/hl-gown 2>/dev/null
         if [ $rc = 0 ]; then res="PASS $(grep -c '^ok' "$log") checks"; else res="FAIL $(grep -m1 '^FAIL' "$log")"; fi
     elif [ -f "$HERE/$n.sh" ]; then
-        GATE_SO=$SOD/hyprdrive.so GATE_CONTROL=$CONTROL GATE_CONTROL_SO=$CSO GATE_OUT=$OUT/$n.d timeout 300 bash "$HERE/$n.sh" > "$log" 2>&1; rc=$?
+        GATE_SO=$SOD/hyprmosaic.so GATE_CONTROL=$CONTROL GATE_CONTROL_SO=$CSO GATE_OUT=$OUT/$n.d timeout 300 bash "$HERE/$n.sh" > "$log" 2>&1; rc=$?
         res=$(sed -n 's/^RESULT //p' "$log" | tail -1)
         [ -n "$res" ] || res="FAIL no verdict (exit $rc$([ $rc = 124 ] && echo ', timed out'))"
     else

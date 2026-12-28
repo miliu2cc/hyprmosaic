@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mosaic_hybrid -- Mosaic drops to hybrid tiling when windows no longer fit and leaves it by itself when they fit again.
+# mosaic_hybrid -- With adaptive sizing off, Mosaic tiles overflowing windows until their preferred sizes fit again.
 # Protects (designed behaviours, Hybrid tiling):
 #   "Leaves by itself when the remembered pure sizes fit again (after closing or
 #    resizing down); windows return to their pre-tiling size and shape [10-14,
@@ -18,8 +18,8 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin hyb
 rig_start
-cfg '{general={layout="mosaic"}}'
-[ "$CONTROL" = 1 ] && cfg '{plugin={hyprdrive={mosaic={infinite_canvas=true}}}}'
+cfg '{general={layout="mosaic"},plugin={hyprmosaic={mosaic={adaptive=false}}}}'
+[ "$CONTROL" = 1 ] && cfg '{plugin={hyprmosaic={mosaic={infinite_canvas=true}}}}'
 go 1
 for i in 1 2 3 4; do kexec m$i 700 450; sleep 0.5; done
 settle 3 geom; PURE=$(geom)

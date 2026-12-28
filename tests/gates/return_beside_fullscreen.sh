@@ -44,7 +44,7 @@ check "C: a deliberate move onto desktop 3: cover leaves fullscreen, mv on 3 (11
 
 # D
 mvto mv 5; sleep 0.8; cover_fs
-cfg '{plugin={hyprdrive={general={returns_beside_fullscreen=false}}}}'; sleep 0.3
+cfg '{plugin={hyprmosaic={general={returns_beside_fullscreen=false}}}}'; sleep 0.3
 go 7; kw sp2 600 400; mvto sp2 special:scratchpad; sleep 0.8; go 3; sleep 0.5
 mvto sp2 3; sleep 1.8
 check "D: setting off: sp2 out of the scratchpad lands on desktop 3" "$(is "$(win sp2 .workspace.id)" 3)" "sp2 on $(win sp2 .workspace.id), cover fs $(fsc)"

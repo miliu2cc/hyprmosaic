@@ -7,7 +7,7 @@
 using namespace PluginDetail;
 
 namespace PluginDetail {
-// `hyprctl dispatch 'hl.plugin.hyprdrive.debug("frames")'` -- why is each
+// `hyprctl dispatch 'hl.plugin.hyprmosaic.debug("frames")'` -- why is each
 // monitor being asked to repaint right now?
 //
 // Why this is permanent rather than another probe build: a monitor that
@@ -43,7 +43,7 @@ SDispatchResult onDebugDispatcher(std::string arg) {
     if (TOPIC == "activate") {
         const std::string CLASS = data.size() > 1 ? std::string{data[1]} : std::string{};
         if (!Hyprdrive::Dock::debugActivate(Desktop::focusState()->monitor(), CLASS))
-            return {.success = false, .error = std::format("hyprdrive:debug activate: no dock item for class {}", CLASS)};
+            return {.success = false, .error = std::format("hyprmosaic:debug activate: no dock item for class {}", CLASS)};
         return {};
     }
     // `quicklook show|toggle <path> [x y w h]` / `quicklook close [x y w h]` /
@@ -73,7 +73,7 @@ SDispatchResult onDebugDispatcher(std::string arg) {
     if (TOPIC == "movehere") {
         const std::string CLASS = data.size() > 1 ? std::string{data[1]} : std::string{};
         if (!Hyprdrive::Dock::debugMoveHere(Desktop::focusState()->monitor(), CLASS))
-            return {.success = false, .error = std::format("hyprdrive:debug movehere: no window of class {}", CLASS)};
+            return {.success = false, .error = std::format("hyprmosaic:debug movehere: no window of class {}", CLASS)};
         return {};
     }
     // `tile <class>`: where that app's window is drawn in the focused
@@ -84,7 +84,7 @@ SDispatchResult onDebugDispatcher(std::string arg) {
         const auto        MONITOR = Desktop::focusState()->monitor();
         const auto        OV      = MONITOR ? openScrollOverviewForMonitor(MONITOR) : nullptr;
         if (!OV)
-            return {.success = false, .error = "hyprdrive:debug tile: no open overview"};
+            return {.success = false, .error = "hyprmosaic:debug tile: no open overview"};
         for (const auto& W : Desktop::windowState()->windows()) {
             if (!W || !W->mapped() || W->metadata().appID() != CLASS)
                 continue;
@@ -93,7 +93,7 @@ SDispatchResult onDebugDispatcher(std::string arg) {
                 continue;
             return {.success = false, .error = std::format("tile {} {} {} {} {}", CLASS, sc<int>(B.x), sc<int>(B.y), sc<int>(B.width), sc<int>(B.height))};
         }
-        return {.success = false, .error = std::format("hyprdrive:debug tile: no tile for class {}", CLASS)};
+        return {.success = false, .error = std::format("hyprmosaic:debug tile: no tile for class {}", CLASS)};
     }
     // `drawn <class>`: where the last tile pass DREW that app's window (the
     // same px as `tile`). `tile` asks the layout again; this is what is on the
@@ -103,7 +103,7 @@ SDispatchResult onDebugDispatcher(std::string arg) {
         const auto        MONITOR = Desktop::focusState()->monitor();
         const auto        OV      = MONITOR ? openScrollOverviewForMonitor(MONITOR) : nullptr;
         if (!OV)
-            return {.success = false, .error = "hyprdrive:debug drawn: no open overview"};
+            return {.success = false, .error = "hyprmosaic:debug drawn: no open overview"};
         for (const auto& W : Desktop::windowState()->windows()) {
             if (!W || !W->mapped() || W->metadata().appID() != CLASS)
                 continue;
@@ -112,7 +112,7 @@ SDispatchResult onDebugDispatcher(std::string arg) {
                 continue;
             return {.success = false, .error = std::format("drawn {} {} {} {} {}", CLASS, sc<int>(B.x), sc<int>(B.y), sc<int>(B.width), sc<int>(B.height))};
         }
-        return {.success = false, .error = std::format("hyprdrive:debug drawn: no drawn tile for class {}", CLASS)};
+        return {.success = false, .error = std::format("hyprmosaic:debug drawn: no drawn tile for class {}", CLASS)};
     }
     // `probe_draw on|off`: while on, every time a tile's window is drawn the
     // HOVERED tile's box is asked for, from inside that draw (Window.hpp
@@ -148,7 +148,7 @@ SDispatchResult onDebugDispatcher(std::string arg) {
     // (FunctionHooks.hpp) -- owner, name, address, demangled signature.
     if (TOPIC == "hooks") {
         const auto  LINES  = Hyprdrive::FunctionHooks::dump();
-        std::string report = std::format("hyprdrive hooks: {}", LINES.size());
+        std::string report = std::format("hyprmosaic hooks: {}", LINES.size());
         for (const auto& L : LINES)
             report += "\n" + L;
         return {.success = false, .error = report};
@@ -166,12 +166,12 @@ SDispatchResult onDebugDispatcher(std::string arg) {
     if (TOPIC == "ripple") {
         auto MONITOR = Desktop::focusState()->monitor();
         if (!MONITOR)
-            return {.success = false, .error = "hyprdrive:debug ripple: no monitor"};
+            return {.success = false, .error = "hyprmosaic:debug ripple: no monitor"};
         Vector2D origin = MONITOR->logicalBox().pos();
         if (data.size() > 2) {
             try {
                 origin = Vector2D{std::stod(std::string{data[1]}), std::stod(std::string{data[2]})};
-            } catch (...) { return {.success = false, .error = "hyprdrive:debug ripple: x y must be numbers"}; }
+            } catch (...) { return {.success = false, .error = "hyprmosaic:debug ripple: x y must be numbers"}; }
             // The monitor the point is on (a corner sits on the box's edge).
             for (const auto& M : State::monitorState()->monitors())
                 if (M && M->m_enabled && M->logicalBox().copy().expand(1).containsPoint(origin))
@@ -236,7 +236,7 @@ SDispatchResult onDebugDispatcher(std::string arg) {
         return {.success = false, .error = Hyprdrive::Rows::debugReport()};
     if (TOPIC == "glass") {
         const auto C = Hyprdrive::Config::dockBackgroundColor();
-        return {.success = false, .error = std::format("hyprdrive glass: tint #{:02x}{:02x}{:02x} alpha {:.3f}", sc<int>(std::round(C.r * 255)), sc<int>(std::round(C.g * 255)),
+        return {.success = false, .error = std::format("hyprmosaic glass: tint #{:02x}{:02x}{:02x} alpha {:.3f}", sc<int>(std::round(C.r * 255)), sc<int>(std::round(C.g * 255)),
                                                        sc<int>(std::round(C.b * 255)), C.a)};
     }
     if (TOPIC == "windows")
@@ -249,7 +249,7 @@ SDispatchResult onDebugDispatcher(std::string arg) {
         using Hyprdrive::Motion::ERole;
         const auto E = [](ERole r, float t) { return Hyprdrive::Motion::ease(r, t); };
         return {.success = false,
-                .error   = std::format("hyprdrive motion: house={} decel(.25)={:.3f} decel(.5)={:.3f} accel(.5)={:.3f} pop(.5)={:.3f} | blur minimize {:.3f}@.25 swipe {:.3f}@.25",
+                .error   = std::format("hyprmosaic motion: house={} decel(.25)={:.3f} decel(.5)={:.3f} accel(.5)={:.3f} pop(.5)={:.3f} | blur minimize {:.3f}@.25 swipe {:.3f}@.25",
                                        Hyprdrive::Motion::housePreset(), E(ERole::DECEL, 0.25F), E(ERole::DECEL, 0.5F), E(ERole::ACCEL, 0.5F), E(ERole::POP, 0.5F),
                                        Hyprdrive::FlightBlur::amount(Hyprdrive::FlightBlur::ESite::MINIMIZE, 0.25F),
                                        Hyprdrive::FlightBlur::amount(Hyprdrive::FlightBlur::ESite::SWIPE, 0.25F)) +
@@ -257,10 +257,10 @@ SDispatchResult onDebugDispatcher(std::string arg) {
                        // asked / smeared / drawn, trail length, shutter (FlightBlur.hpp).
                        " || " + Hyprdrive::FlightBlur::debugReport(true)};
     }
-    // `mem`: what hyprdrive holds on the GPU, as far as it can count it.
+    // `mem`: what hyprmosaic holds on the GPU, as far as it can count it.
     if (TOPIC == "mem") {
         const auto [N, BYTES] = OverviewWindow::texturePrefilterCacheBytes();
-        std::string report    = std::format("hyprdrive mem: prefilter {} entries {:.1f} MiB", N, BYTES / 1048576.0);
+        std::string report    = std::format("hyprmosaic mem: prefilter {} entries {:.1f} MiB", N, BYTES / 1048576.0);
         for (const auto& M : State::monitorState()->monitors())
             if (M)
                 report += std::format("  | {} {}x{} full-screen RGBA8 = {:.1f} MiB", M->m_name, (int)M->m_transformedSize.x, (int)M->m_transformedSize.y,
@@ -275,7 +275,7 @@ SDispatchResult onDebugDispatcher(std::string arg) {
     // clicks and typing on windows go nowhere, the overview and dock still work
     // (user, 2026-11-06, after a lock + unlock). Names who holds it.
     if (TOPIC == "exclusive") {
-        std::string report = std::format("hyprdrive exclusive: {}", g_pInputManager ? g_pInputManager->m_exclusiveKeyboardLSes.size() : 0);
+        std::string report = std::format("hyprmosaic exclusive: {}", g_pInputManager ? g_pInputManager->m_exclusiveKeyboardLSes.size() : 0);
         if (g_pInputManager)
             for (const auto& REF : g_pInputManager->m_exclusiveKeyboardLSes) {
                 const auto LS = REF.lock();
@@ -292,7 +292,7 @@ SDispatchResult onDebugDispatcher(std::string arg) {
     }
     if (TOPIC == "lockstate")
         return {.success = false,
-                .error   = std::format("hyprdrive lockstate: locked={} overviews={} accepting={} qlen={}", hyprdriveSessionLocked() ? 1 : 0, scrollOverviews().size(),
+                .error   = std::format("hyprmosaic lockstate: locked={} overviews={} accepting={} qlen={}", hyprdriveSessionLocked() ? 1 : 0, scrollOverviews().size(),
                                        overviewAcceptsSearch() ? 1 : 0, S.query.text.size())};
     // `search`: the search session and each overview's last published search
     // frame -- query, zone, selection, rows, pill, band, hit boxes (read-only).
@@ -329,9 +329,9 @@ SDispatchResult onDebugDispatcher(std::string arg) {
         return {};
     }
     if (TOPIC != "frames")
-        return {.success = false, .error = "hyprdrive:debug frames|mem|motion|identity|activate <class>|movehere <class>|tile <class>|drawn <class>|probe_draw on|self|off|scratchpad|search|type [text]|press <keycode>|ripple [x y]|gesture <script>|state|stop"};
+        return {.success = false, .error = "hyprmosaic:debug frames|mem|motion|identity|activate <class>|movehere <class>|tile <class>|drawn <class>|probe_draw on|self|off|scratchpad|search|type [text]|press <keycode>|ripple [x y]|gesture <script>|state|stop"};
 
-    std::string report = "hyprdrive frames:";
+    std::string report = "hyprmosaic frames:";
     for (const auto& monitor : State::monitorState()->monitors()) {
         if (!monitor)
             continue;
@@ -353,7 +353,7 @@ SDispatchResult onDebugDispatcher(std::string arg) {
 
     // Also to a file: the report is multi-line and a Lua error goes through
     // hyprctl's own formatting, so this is the copy that is always readable.
-    const std::string STATEDIR = std::string{std::getenv("HOME") ? std::getenv("HOME") : "/tmp"} + "/.local/state/hyprdrive";
+    const std::string STATEDIR = std::string{std::getenv("HOME") ? std::getenv("HOME") : "/tmp"} + "/.local/state/hyprmosaic";
     std::filesystem::create_directories(STATEDIR);
     if (std::ofstream out(STATEDIR + "/frames.txt", std::ios::trunc); out.is_open())
         out << report << "\n";

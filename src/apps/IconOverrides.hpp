@@ -5,7 +5,7 @@
 // settings panel's Icons section; the panel writes it here and the dock draws
 // it in place of the app's own Icon=.
 //
-// The store is ~/.local/state/hyprdrive/icons, one override per line:
+// The store is ~/.local/state/hyprmosaic/icons, one override per line:
 //
 //     <desktop id> TAB <icon>
 //

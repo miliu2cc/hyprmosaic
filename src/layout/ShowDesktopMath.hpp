@@ -68,7 +68,7 @@ namespace Hyprdrive::ShowDesktopMath {
     };
 
     // The frequencies: an exit 25% quicker than the return (Apple's rule, as
-    // everywhere in Hyprdrive's motion: exits accelerate away, entrances
+    // everywhere in HyprMosaic's motion: exits accelerate away, entrances
     // settle). 95% of the way in ~240 ms out, ~300 ms back.
     inline constexpr double OUT_OMEGA = 20.0;
     inline constexpr double IN_OMEGA  = 16.0;

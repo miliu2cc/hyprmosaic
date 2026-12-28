@@ -1,7 +1,7 @@
 #pragma once
 
 // GENIE MINIMIZE (Reddit, r/hyprland: "genie effect when minimizing/maximizing
-// apps"). Off by default: plugin:hyprdrive:dock:minimize_genie.
+// apps"). Off by default: plugin:hyprmosaic:dock:minimize_genie.
 //
 // The window is drawn at its own place and size into an offscreen buffer --
 // the flight's proxy for a minimize, the real window for a desktop restore --

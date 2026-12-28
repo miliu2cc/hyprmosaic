@@ -19,6 +19,7 @@
 // a lucky picture.
 
 #include "OverviewGeometry.hpp"
+#include "SpatialOverview.hpp"
 #include "MotionMath.hpp"
 
 #include <cmath>
@@ -59,6 +60,48 @@ static const SViewport VP1{{0, 0}, {2560, 1600}, 1.0F};
 static const SViewport VP2{{1920, 0}, {1280, 800}, 2.0F};
 
 int main() {
+    {
+        namespace Spatial = Hyprdrive::Spatial;
+        Spatial::SInput input{.size = {1920, 1080}, .top = 34, .bottom = 90, .strip = 220, .field = 64,
+                              .preferredScale = .84, .open = 0, .gap = 24, .count = 3, .active = 1};
+        constexpr double MS = 1.5;
+        const CBox FULL{{}, input.size};
+        const auto closed = Spatial::arrange(input);
+        ok(boxIs(closed.project(FULL, MS, input.size, {}, 0, 1, input.gap), 0, 0, 2880, 1620), "spatial close lands on the real desktop at fractional scale");
+        input.open = 1;
+        const auto browse = Spatial::arrange(input);
+        const auto project = [&](const Spatial::SScene& scene, int distance, const Vector2D& pan = {}) {
+            const double pitch = (input.size.x * input.preferredScale + input.gap) * MS;
+            return scene.project(FULL, MS, input.size, pan, distance * pitch, input.preferredScale, input.gap);
+        };
+        const auto card = project(browse, 0);
+        ok(near(browse.stripTop, 34) && browse.stripBand * .64 >= 48 && browse.stripBand * .64 <= 64, "spatial 1080p strip stays compact under the bar");
+        ok(card.y / MS >= browse.fieldTop + input.field && (card.y + card.h) / MS <= 1080 - 90, "field and dock stay outside the workspace");
+        ok(project(browse, 1).x >= 1920 * MS && project(browse, -1).x + card.w <= 0, "browse shows just one desktop");
+        const auto shortList = Spatial::searchPanel(browse, input.size.x, 1200, 0, 240, 25);
+        const auto longList = Spatial::searchPanel(browse, input.size.x, 1200, 370, 900, 25);
+        ok(near(shortList.bounds.y, longList.bounds.y) && near(shortList.bounds.y, browse.contentTop), "search result count never moves the field or the panel origin");
+        ok(near(longList.bounds.y + longList.bounds.h, browse.contentBottom) && longList.windows.y >= browse.contentTop + 370, "search previews respect provider rows and dock");
+        ok(longList.windows.y + longList.windows.h + 36 < browse.contentBottom, "search sheet contains the preview icons below the windows");
+        ok(Spatial::searchPanel(browse, 400, 1200, 0, 0, 25).bounds.empty(), "empty search has no click-through preview surface");
+        input.zoom = 1;
+        const auto row = Spatial::arrange(input);
+        const auto left = project(row, -1), centre = project(row, 0), right = project(row, 1);
+        ok(left.x >= 0 && right.x + right.w <= MS * input.size.x && centre.w < card.w, "three workspace drop targets fit across the screen");
+        const auto gap = Spatial::between(left, centre);
+        ok(near(gap.w, input.gap * MS) && near(gap.x, left.x + left.w) && near(gap.h, left.h), "insertion uses the gap between rendered cards");
+        ok(Spatial::between(right, centre).empty(), "overlapping or reversed cards have no insertion target");
+        const auto pan = Vector2D{input.size.x + input.gap / input.preferredScale, 0.};
+        ok(near(project(row, 1, pan).x, centre.x), "a one-workspace pan cancels one visible pitch in the drag row");
+        input.count = 20;
+        input.active = 11;
+        const auto many = Spatial::arrange(input);
+        ok(near(project(many, 0).middle().x, MS * input.size.x / 2) && many.minScroll < 0 && many.maxScroll > 0, "oversized rows start on the grabbed desktop");
+        input.scroll = 1e6;
+        const auto end = Spatial::arrange(input);
+        ok(near(end.scroll, end.maxScroll) && project(end, 8).x + project(end, 8).w <= MS * input.size.x, "edge scrolling reveals the last spare and stops");
+    }
+
     // ---- axis helpers --------------------------------------------------------
     ok(axisOffsetVector(7.F, EAxis::HORIZONTAL) == Vector2D(7, 0), "axisOffsetVector horizontal");
     ok(axisOffsetVector(7.F, EAxis::VERTICAL) == Vector2D(0, 7), "axisOffsetVector vertical");

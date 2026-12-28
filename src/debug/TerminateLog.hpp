@@ -3,7 +3,7 @@
 // WHAT TOOK THE COMPOSITOR DOWN, when it was a std::terminate. A SIGABRT at
 // Hyprland's exit was seen once and never again (2026-11), with nothing to
 // say where it came from. While the plugin is loaded, its std::terminate
-// handler appends one record to $XDG_STATE_HOME/hyprdrive/terminate.log
+// handler appends one record to $XDG_STATE_HOME/hyprmosaic/terminate.log
 // (~/.local/state/... without it; a state directory, so it survives the
 // reboot that usually follows): the exception in flight -- its demangled type
 // and what() -- or that there was none, and a backtrace (backtrace_symbols_fd,
@@ -27,8 +27,8 @@ namespace Hyprdrive::TerminateLog {
     inline constexpr size_t CAP = 64 * 1024;
 
     // The log's path for these XDG_STATE_HOME and HOME values (null = unset):
-    // $XDG_STATE_HOME/hyprdrive/terminate.log when it is absolute, else
-    // $HOME/.local/state/hyprdrive/terminate.log, else "" (nothing is written).
+    // $XDG_STATE_HOME/hyprmosaic/terminate.log when it is absolute, else
+    // $HOME/.local/state/hyprmosaic/terminate.log, else "" (nothing is written).
     std::string pathFor(const char* xdgStateHome, const char* home);
 
     // PLUGIN_INIT, once nothing after it can throw (Hyprland dlcloses a plugin

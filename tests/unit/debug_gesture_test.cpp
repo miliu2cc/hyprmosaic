@@ -1,4 +1,4 @@
-// Host test for DebugGestureScript.hpp -- the `hyprdrive:debug gesture` script
+// Host test for DebugGestureScript.hpp -- the `hyprmosaic:debug gesture` script
 // parser -- and, through FingerSwipeModel, that the raw-finger macros really
 // produce what keep_swipe and swipe_while_dragging act on: the same model
 // FingerSwipe.cpp runs is fed the parsed steps here, in order.

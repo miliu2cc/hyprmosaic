@@ -3,7 +3,7 @@
 # Protects (designed behaviours, Focus and attention: "Switching to a window
 # from the dock previews or overview puts the cursor on it"; Search) and
 # activateSearchResult's three outcomes (src/overview/OverviewInternal.hpp).
-# State from `hyprdrive:debug search` (search.lib) and hyprctl.
+# State from `hyprmosaic:debug search` (search.lib) and hyprctl.
 # Fixtures (one output): gsalpha (a desktop entry, so a RUNNING app row) on
 # desktop 2, gsbeta (no entry) on desktop 1; gslaunch has an entry and is never
 # opened before step 3. Each step starts with gsbeta focused on desktop 1
@@ -14,13 +14,12 @@
 #   2. "gsalpha", the pointer onto the row: it is the hovered selection
 #      (intent hovering); a click on it: the same as 1
 #   3. "gslaunch", Return: a gslaunch window maps (launched), the overview closes
-#   4. "gsbeta", Tab to the tiles, Return: the keyboard's tile (gsbeta) is
-#      focused and its desktop shown -- Return in the tile zone is the tile,
-#      not the selected result
+#   4. "beta", Super+A: the only matching tile (gsbeta) is focused and its
+#      desktop shown
 # Control: builds with ONE product line disabled, tests/gates/search_controls/
 # (search.lib says how). Recorded 2026-11-17 on ba365d7, the checks that FAIL:
 #   pending_focus 1, 2    launch_off 3    click_index 2 (then 3: the overview
-#   was left open)        tab_to_tiles 4
+#   was left open)
 source "$(dirname "$0")/lib.sh"
 gate_begin sa
 control_build "a build from tests/gates/search_controls"
@@ -65,10 +64,9 @@ wait_for 6 '[ -n "$(addr_of gslaunch)" ]'
 check "3: Return: the overview closes and gslaunch is launched" "$(is "$(sk overviews) $([ -n "$(addr_of gslaunch)" ] && echo up)" "0 up")" "overviews $(sk overviews), clients $(J clients | jq -r '[.[].class] | join(",")')"
 [ -n "$(addr_of gslaunch)" ] && { close_win "$(addr_of gslaunch)"; wait_for 3 '[ -z "$(addr_of gslaunch)" ]'; }
 
-# 4. Return in the tile zone
-from gsalpha 2 gsbeta
-$R tap Tab >/dev/null; until_s 2 '[ "$(sk zone)" = tile ]'; snap
-check "4: Tab: the tiles, on gsbeta's" "$(is "$(sk zone) $(mk $M tile)" "tile gsbeta")" "$(line) || $(mline $M | cut -c1-90)"
-$R tap Return >/dev/null; until_s 3 '[ "$(sk overviews)" = 0 ]'; sleep 0.6
-check "4: Return: the overview closes, gsbeta focused, desktop 1 shown" "$(is "$(sk overviews) $(act) $(shown)" "0 gsbeta 1")" "overviews $(sk overviews), focus $(act), shown $(shown)"
+# 4. The first character matches only gsbeta, so its letter is A throughout.
+from gsalpha 2 beta
+check "4: only gsbeta matches" "$(is "$(mk $M matches)" 1)" "$(mline $M)"
+$R tap Super+A >/dev/null; until_s 3 '[ "$(sk overviews)" = 0 ]'; sleep 0.6
+check "4: Super+A: the overview closes, gsbeta focused, desktop 1 shown" "$(is "$(sk overviews) $(act) $(shown)" "0 gsbeta 1")" "overviews $(sk overviews), focus $(act), shown $(shown)"
 gate_end

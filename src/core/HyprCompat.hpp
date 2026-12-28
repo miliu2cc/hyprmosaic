@@ -1,13 +1,13 @@
 #pragma once
-// Hyprland 0.57 port: the names Hyprdrive used on 0.56 that no longer exist.
+// Hyprland 0.57 port: the names HyprMosaic used on 0.56 that no longer exist.
 // Workspace ids were one signed integer (special workspaces negative); 0.57 has
-// a variant (numbered | special). Hyprdrive keeps its integer keys.
+// a variant (numbered | special). HyprMosaic keeps its integer keys.
 
 // Every standard header first: the access hack below must never reach them.
 #include <bits/stdc++.h>
 
 // Force-included before any TU's own includes, so a per-file access hack is dead
-// for every header pulled in here. The headers whose private members Hyprdrive
+// for every header pulled in here. The headers whose private members HyprMosaic
 // reaches (docs/port057) are therefore opened here, once, for every TU.
 #define private public
 #define protected public
@@ -100,17 +100,17 @@ namespace Hyprdrive::Compat {
     // ---- Dispatchers by name. 0.57's addDispatcherV2 is a stub (no name -> function table).
 
     using TOwnDispatcher = std::function<SDispatchResult(std::string)>;
-    /// Hyprdrive's own name -> dispatcher table (full names, e.g. "hyprdrive:overview" and the legacy spelling);
+    /// HyprMosaic's own name -> dispatcher table (full names, e.g. "hyprmosaic:overview" and the legacy spelling);
     /// Config::registerDispatcher fills it next to addDispatcherV2.
     std::unordered_map<std::string, TOwnDispatcher>& ownDispatchers();
-    /// Run Hyprdrive's dispatcher `name` with `arg`; nullopt when `name` is not one of Hyprdrive's.
+    /// Run HyprMosaic's dispatcher `name` with `arg`; nullopt when `name` is not one of HyprMosaic's.
     std::optional<SDispatchResult> dispatchOwn(const std::string& name, std::string arg);
     /// Fallback for Hyprland's own dispatchers: evaluates `return hl.dispatch(<luaExpr>)` (e.g.
     /// "hl.dsp.window.close()"), as `hyprctl dispatch` does. Lua's result/error text; nullopt when not on a Lua config.
     std::optional<std::string> dispatchLua(const std::string& luaExpr);
     /// A dispatcher string that is already Lua ("hl.dsp.window.close()"): split it into name/arg never, run it whole.
     bool isLuaDispatch(std::string_view s);
-    /// 0.56's dispatch by name: Hyprdrive's own, then Hyprland's legacy names (exec, workspace, ... as 0.56's
+    /// 0.56's dispatch by name: HyprMosaic's own, then Hyprland's legacy names (exec, workspace, ... as 0.56's
     /// DispatcherTranslator parsed them), cursorzoom, or a Lua expression in `name`. Anything else: an error, notified once per name.
     SDispatchResult dispatchNamed(const std::string& name, const std::string& arg);
 

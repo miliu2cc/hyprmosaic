@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
-"""Hyprdrive settings back end -- the Omarchy panel's and the standalone app's.
+"""HyprMosaic settings back end -- the Omarchy panel's and the standalone app's.
 
 Live preview is `hyprctl eval hl.config(...)`. Durable writes land in
-~/.config/hypr/hyprdrive/40-panel.lua (keys) and 35-gestures.lua (gestures).
-AC/battery profiles live in ~/.local/state/hyprdrive/panel.json.
+~/.config/hypr/hyprmosaic/40-panel.lua (keys) and 35-gestures.lua (gestures).
+AC/battery profiles live in ~/.local/state/hyprmosaic/panel.json.
 
 ONE BACK END, TWO DESKTOPS (native port, audit A19/A20). Both front ends --
-omarchy-plugin/HyprdrivePanel.qml in the Omarchy shell and settings/ on plain
+omarchy-plugin/HyprMosaicPanel.qml in the Omarchy shell and settings/ on plain
 Hyprland -- run this same file. Where the two desktops differ it asks
-integration() (Integration.hpp's answer, through scripts/hyprdrive-integration)
+integration() (Integration.hpp's answer, through scripts/hyprmosaic-integration)
 and never stat()s an Omarchy path of its own:
   - compositor animations back on: Omarchy's looknfeel leaves on Omarchy, a
     snapshot of the user's own `hyprctl animations -j` elsewhere;
-  - Mosaic's chords: plugin:hyprdrive:mosaic:cycle_bind / focus_binds. The
-    cycle's "auto" is Super+L on both desktops (on Omarchy in place of its
-    two-way toggle); the focus binds' "auto" is Super+arrows on Omarchy and
-    nothing here;
-  - where Super+L's per-workspace layouts persist (layouts_store()).
+  - Mosaic's chords: plugin:hyprmosaic:mosaic:cycle_bind / focus_binds. The
+    cycle defaults to Super+Shift+R on both desktops. Automatic directional
+    focus binds apply only to Omarchy.
+  - where the layout cycle saves per-workspace layouts.
 """
 from __future__ import annotations
 
@@ -31,19 +30,19 @@ import subprocess
 import sys
 import time
 
-STATE = pathlib.Path(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state"))) / "hyprdrive"
+STATE = pathlib.Path(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state"))) / "hyprmosaic"
 STORE = STATE / "panel.json"
-FRAGDIR = pathlib.Path(os.environ.get("HYPRDRIVE_FRAGMENTS") or
-                       pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")) / "hypr" / "hyprdrive")
+FRAGDIR = pathlib.Path(os.environ.get("HYPRMOSAIC_FRAGMENTS") or
+                       pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")) / "hypr" / "hyprmosaic")
 PANEL_FRAG = "40-panel.lua"
 GESTURE_FRAG = "35-gestures.lua"
 BEGIN = "-- BEGIN raw-snippet (hand edits below survive regeneration)"
 END = "-- END raw-snippet"
 
-PLUGIN = "plugin:hyprdrive:"
+PLUGIN = "plugin:hyprmosaic:"
 
 CURVES = [
-    {"value": "hyprdrive", "label": "Hyprdrive"},
+    {"value": "hyprmosaic", "label": "HyprMosaic"},
     {"value": "serpantinum", "label": "Serpantinum \u00b7 Windows"},
     {"value": "serpantinum_glide", "label": "Serpantinum \u00b7 Glide"},
     {"value": "serpantinum_soft", "label": "Serpantinum \u00b7 Soft"},
@@ -85,7 +84,7 @@ TEXT_SIZES = [
     {"value": "system", "label": "Match the system"},
     {"value": "custom", "label": "Custom"},
 ]
-# plugin:hyprdrive:search:results_text_size (TextScale::resultsScale).
+# plugin:hyprmosaic:search:results_text_size (TextScale::resultsScale).
 RESULTS_TEXT_SIZES = [
     {"value": "small", "label": "Small"},
     {"value": "default", "label": "Default"},
@@ -93,7 +92,7 @@ RESULTS_TEXT_SIZES = [
     {"value": "larger", "label": "Larger"},
     {"value": "custom", "label": "Custom"},
 ]
-# plugin:hyprdrive:ui_scale (src/core/UiScale.hpp): "auto", or a number from
+# plugin:hyprmosaic:ui_scale (src/core/UiScale.hpp): "auto", or a number from
 # 0.5 to 1 used on every monitor. The panel offers these; a number set by hand
 # in the config is shown as its own entry (ui_scale_options).
 UI_SCALES = [{"value": "auto", "label": "Fit the screen"}, {"value": "1", "label": "100% (full size)"}] + [
@@ -172,7 +171,7 @@ def _k(key, kind, group, default, **extra):
 
 
 # Every key the panel reads or writes: its type, the panel section whose
-# "Restore defaults" owns it, and hyprdrive's shipped default. Labels and
+# "Restore defaults" owns it, and hyprmosaic's shipped default. Labels and
 # layout live in the panel (Schema.js); this is what the back end needs to
 # coerce, persist and reset.
 KEY_META = [
@@ -192,7 +191,7 @@ KEY_META = [
     _k(PLUGIN + "general:returns_beside_fullscreen", "bool", "general", True),
     _k(PLUGIN + "general:scratchpad_fullscreen_desktop", "bool", "general", True),
     _k(PLUGIN + "general:scratchpad_close_with_overview", "bool", "general", True),
-    # Input methods in Hyprdrive's own fields (src/core/Ime.hpp).
+    # Input methods in HyprMosaic's own fields (src/core/Ime.hpp).
     _k(PLUGIN + "general:input_method", "bool", "general", True),
     # The tray icon (src/platform/TrayIcon.hpp; Omarchy: ui/Panel.qml's bar
     # button). `reload`: the plugin starts or stops the helper on a config
@@ -204,6 +203,7 @@ KEY_META = [
     _k(PLUGIN + "general:text_scale", "float", "general", 1.0, min=0.7, max=1.15),
     # Overview
     _k(PLUGIN + "tap_super", "bool", "overview", True),
+    _k(PLUGIN + "spatial_overview", "bool", "overview", True),
     _k(PLUGIN + "mission_control", "bool", "overview", True),
     _k(PLUGIN + "strip", "bool", "overview", True),
     _k(PLUGIN + "strip_cleanup_button", "bool", "overview", True),
@@ -220,6 +220,7 @@ KEY_META = [
     _k(PLUGIN + "search:dictionary", "bool", "search", False),
     _k(PLUGIN + "search:translate", "bool", "search", False),
     _k(PLUGIN + "search:browse_on_click", "bool", "search", False),
+    _k(PLUGIN + "search:quick_jump", "bool", "search", True),
     _k(PLUGIN + "search:easter_egg", "bool", "search", False),
     _k(PLUGIN + "search:learn", "bool", "search", False),
     _k(PLUGIN + "search:tags", "bool", "search", True),
@@ -285,14 +286,14 @@ KEY_META = [
     # to act on.
     _k("animations:workspaces", "bool", "animation", True),
     _k(PLUGIN + "anim_scale", "float", "animation", 1.0, min=0, max=10),
-    _k(PLUGIN + "animation:curve", "enum", "animation", "hyprdrive", options=CURVES),
+    _k(PLUGIN + "animation:curve", "enum", "animation", "hyprmosaic", options=CURVES),
     _k(PLUGIN + "open_speed", "float", "animation", 2.6, min=0.5, max=8),
     _k(PLUGIN + "close_speed", "float", "animation", 1.9, min=0.5, max=8),
     _k(PLUGIN + "dock:minimize_ms", "int", "animation", 400, min=0, max=1200),
     _k(PLUGIN + "dock:autohide_ms", "int", "animation", 200, min=0, max=800),
     _k(PLUGIN + "mission_control_reflow_ms", "int", "animation", 300, min=0, max=1000),
     # The infinite canvas's pans and zoom (Mosaic.cpp canvasEase).
-    _k(PLUGIN + "animation:canvas_curve", "enum", "animation", "hyprdrive", options=CURVES),
+    _k(PLUGIN + "animation:canvas_curve", "enum", "animation", "hyprmosaic", options=CURVES),
     _k(PLUGIN + "animation:canvas_pan_ms", "int", "animation", 420, min=0, max=2000),
     # Desktop switches by cause (DesktopSwitch.hpp): off = that kind is instant.
     _k(PLUGIN + "animation:desktop_keyboard", "bool", "animation", True),
@@ -320,6 +321,9 @@ KEY_META = [
     # profiles: see PROFILE_SKIP.
     _k(PLUGIN + "mosaic:enabled", "bool", "mosaic", True),
     _k(PLUGIN + "mosaic:default", "bool", "mosaic", False),
+    _k(PLUGIN + "mosaic:adaptive", "bool", "mosaic", True),
+    _k(PLUGIN + "mosaic:miniature_size", "int", "mosaic", 256, min=64, max=1024),
+    _k(PLUGIN + "mosaic:restore_margin", "int", "mosaic", 24, min=0, max=256),
     _k(PLUGIN + "mosaic:spawn_at_cursor", "bool", "mosaic", True),
     _k(PLUGIN + "mosaic:quiet_new_windows", "bool", "mosaic", True),
     _k(PLUGIN + "mosaic:stack_columns", "bool", "mosaic", False),
@@ -345,12 +349,9 @@ KEY_META = [
     _k(PLUGIN + "binds:scroll_desktops_sticky", "bool", "keybinds", False),
     _k(PLUGIN + "binds:scroll_desktops_stop_at_empty", "bool", "keybinds", True),
     _k(PLUGIN + "binds:scroll_desktops_populated_only", "bool", "keybinds", False),
-    # A key of the plugin's AND a set of binds: on, 40-panel.lua binds
-    # Super+1..0 to the dock (keybinds_lua), so it reloads like the two above.
-    _k(PLUGIN + "dock:hot_keys", "bool", "keybinds", False, reload=True),
 ]
 
-# Groups a power profile neither saves nor applies. Mosaic rebinds Super+L and
+# Groups a power profile neither saves nor applies. Mosaic rebinds Super+Shift+R and
 # can change the default layout; plugging in the charger must not do either --
 # and the Keybinds section's keys are binds, which no power state should change.
 PROFILE_SKIP = {"mosaic", "keybinds"}
@@ -358,19 +359,19 @@ PROFILE_SKIP = {"mosaic", "keybinds"}
 SCROLL_DESKTOPS = PLUGIN + "binds:scroll_desktops"
 SCROLL_MODS = PLUGIN + "binds:scroll_desktops_mods"
 RELOAD_KEYS = {m["key"] for m in KEY_META if m.get("reload")}
-HOT_KEYS = PLUGIN + "dock:hot_keys"
 
 # The Keybinds section's own switches: binds that have no plugin key, kept in
 # panel.json under "binds" and written to 40-panel.lua (keybinds_lua).
 # id -> (default, chord, action Lua, description).
 BIND_SWITCHES = {
-    "minimize": (False, "SUPER + H", "hl.plugin.hyprdrive.minimize('window')", "Minimize window"),
-    "settings": (False, "SUPER + COMMA", "hl.plugin.hyprdrive.settings()", "Hyprdrive settings"),
+    "minimize": (True, "SUPER + N", "hl.plugin.hyprmosaic.minimize('only')", "Minimize window"),
+    "restore": (True, "SUPER + SHIFT + N", "hl.plugin.hyprmosaic.minimize('restore')", "Restore last minimized window"),
+    "settings": (False, "SUPER + COMMA", "hl.plugin.hyprmosaic.settings()", "HyprMosaic settings"),
     # On by default (user, 2026-11-10: "a super + d keybind that moves all
     # windows in the active workspace completely out of view ... leave it on by
     # default"): ShowDesktop.hpp. Neither Omarchy nor plain Hyprland binds
     # Super+D; a config that does lends it while this is on.
-    "show_desktop": (True, "SUPER + D", "hl.plugin.hyprdrive.show_desktop()", "Show desktop"),
+    "show_desktop": (True, "SUPER + D", "hl.plugin.hyprmosaic.show_desktop()", "Show desktop"),
     # Off by default (user, 2026-12-08: "proper alt+tab to switch between last
     # two"): Hyprland's own focus history (hl.dsp.focus last), the window you
     # were in before this one, on any desktop. Off, the config's Alt+Tab stays.
@@ -381,32 +382,25 @@ MOSAIC_ON = PLUGIN + "mosaic:enabled"
 MOSAIC_DEFAULT = PLUGIN + "mosaic:default"
 MOSAIC_CYCLE = PLUGIN + "mosaic:cycle_bind"
 MOSAIC_FOCUS = PLUGIN + "mosaic:focus_binds"
-# What "auto" means for those two. The cycle is Super+L on EVERY desktop: on
-# Omarchy it replaces the two-way layout toggle Omarchy's bindings.lua ships
-# there, and on plain Hyprland it is the same chord, so Super+L means the same
-# thing wherever Hyprdrive runs (J4/A18). It is bound inside hyprdrive_loaded()
-# only, so a missing plugin leaves whatever the config bound there itself, and
-# cycle_bind = "none" (or another chord) keeps a Super+L of your own. The
-# focus binds' "auto" stays Omarchy's Super+arrows there and nothing here:
-# the arrows are the user's own on plain Hyprland (A20).
-CYCLE_CHORD = "SUPER + L"
+# The layout cycle is global. Automatic focus and swap shortcuts apply only on Omarchy.
+CYCLE_CHORD = "SUPER + SHIFT + R"
 OMARCHY_FOCUS_MODS = "SUPER"
 
 
 def _layout_cycle():
-    """Super+L's script while Mosaic is on, by absolute path.
+    """The layout cycle command for the current installation.
 
     A native install (`make install`) puts it on PATH as
-    $PREFIX/bin/hyprdrive-layout-cycle, and this file lives in
-    $PREFIX/lib/hyprdrive -- bind that one. Everywhere else (the Omarchy
-    panel, a dev checkout) it ships beside this file. $HYPRDRIVE_LAYOUT_CYCLE
+    $PREFIX/bin/hyprmosaic-layout-cycle, and this file lives in
+    $PREFIX/lib/hyprmosaic -- bind that one. Everywhere else (the Omarchy
+    panel, a dev checkout) it ships beside this file. $HYPRMOSAIC_LAYOUT_CYCLE
     names it instead: the installer's refresh binds the copy it installed from
     the commit it built (marketplace review, 2026-12-04)."""
-    if os.environ.get("HYPRDRIVE_LAYOUT_CYCLE"):
-        return pathlib.Path(os.environ["HYPRDRIVE_LAYOUT_CYCLE"])
+    if os.environ.get("HYPRMOSAIC_LAYOUT_CYCLE"):
+        return pathlib.Path(os.environ["HYPRMOSAIC_LAYOUT_CYCLE"])
     here = pathlib.Path(__file__).resolve().parent
-    installed = here.parent.parent / "bin" / "hyprdrive-layout-cycle"
-    if here.name == "hyprdrive" and here.parent.name == "lib" and os.access(installed, os.X_OK):
+    installed = here.parent.parent / "bin" / "hyprmosaic-layout-cycle"
+    if here.name == "hyprmosaic" and here.parent.name == "lib" and os.access(installed, os.X_OK):
         return installed
     return here / "hd-layout-cycle"
 
@@ -425,13 +419,14 @@ LAYOUT_RULE = re.compile(r'hl\.workspace_rule\(\{\s*workspace\s*=\s*"(-?\d+)"\s*
 
 
 _INTEGRATION = None
+_OFFLINE = False
 
 
 def integration():
     """'omarchy' | 'none' -- Integration.hpp's answer, asked once per run.
 
-    Through scripts/hyprdrive-integration when it is installed (on PATH, or in
-    the bin/ beside a native PREFIX's lib/hyprdrive), so this, the plugin and
+    Through scripts/hyprmosaic-integration when it is installed (on PATH, or in
+    the bin/ beside a native PREFIX's lib/hyprmosaic), so this, the plugin and
     the installer cannot disagree. The marketplace copy of the Omarchy panel has
     no CLI beside it; then the same rule is applied here, the running plugin's
     own answer first.
@@ -440,10 +435,12 @@ def integration():
     if _INTEGRATION is not None:
         return _INTEGRATION
     here = pathlib.Path(__file__).resolve().parent
-    cands = [shutil.which("hyprdrive-integration"),
-             str(here.parent.parent / "bin" / "hyprdrive-integration"),
-             os.path.expanduser("~/.local/bin/hyprdrive-integration")]
+    cands = [shutil.which("hyprmosaic-integration"),
+             str(here.parent.parent / "bin" / "hyprmosaic-integration"),
+             os.path.expanduser("~/.local/bin/hyprmosaic-integration")]
     env = _env() or dict(os.environ)
+    if _OFFLINE:
+        env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
     for c in cands:
         if c and os.access(c, os.X_OK):
             try:
@@ -454,14 +451,14 @@ def integration():
                     return name
             except (OSError, subprocess.SubprocessError):
                 pass
-    if os.environ.get("HYPRDRIVE_NO_OMARCHY") == "1":
+    if os.environ.get("HYPRMOSAIC_NO_OMARCHY") == "1":
         _INTEGRATION = "none"
         return _INTEGRATION
-    forced = os.environ.get("HYPRDRIVE_INTEGRATION", "")
+    forced = os.environ.get("HYPRMOSAIC_INTEGRATION", "")
     if forced in ("omarchy", "none"):
         _INTEGRATION = forced
         return forced
-    out = hyprctl("hyprdrive-integration")
+    out = hyprctl("hyprmosaic-integration")
     name = (out or "").split("\n", 1)[0].strip()
     if name in ("omarchy", "none"):
         _INTEGRATION = name
@@ -516,7 +513,7 @@ DIRECTIONS = ["up", "down", "left", "right", "vertical", "horizontal", "swipe", 
 
 # Hyprland's own gesture table. Overview follow-the-fingers and workspace (so
 # an open overview can pan desktops instead of running the native swipe) stay
-# on hyprdrive.gesture. Native close/fullscreen/etc. still use hl.gesture.
+# on hyprmosaic.gesture. Native close/fullscreen/etc. still use hl.gesture.
 NATIVE_ACTIONS = {"close", "fullscreen", "float", "move", "resize", "special"}
 # Actions newer than some plugins still running, and what stands in for them.
 FALLBACK_ACTIONS = {"canvas_zoom": "overview"}
@@ -529,6 +526,8 @@ DIR_ALIASES = {
 
 
 def _env():
+    if _OFFLINE:
+        return None
     env = dict(os.environ)
     run = env.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
     sig = env.get("HYPRLAND_INSTANCE_SIGNATURE")
@@ -625,7 +624,7 @@ def eval_lua(code):
 
 
 # hl.config's refusal of a key the running Hyprland does not have:
-#   unknown config key 'plugin.hyprdrive.general.file_manager'
+#   unknown config key 'plugin.hyprmosaic.general.file_manager'
 UNKNOWN_KEY_RE = re.compile(r"unknown config key '([^']+)'")
 
 
@@ -656,7 +655,7 @@ def apply_failure():
     if ours:
         if plugin_version():
             return ApplyFailed("the plugin running is older than these settings", ours, behind=True)
-        return ApplyFailed("the Hyprdrive plugin is not running", ours, behind=True)
+        return ApplyFailed("the HyprMosaic plugin is not running", ours, behind=True)
     first = text.splitlines()[0] if text else ""
     return ApplyFailed(first.removeprefix("error:").strip() or "Hyprland did not take the change", keys)
 
@@ -723,7 +722,7 @@ def anim_tree():
 
 
 def snapshot_animations(store):
-    """Remember the user's animation tree before hyprdrive switches it off.
+    """Remember the user's animation tree before hyprmosaic switches it off.
 
     Only while animations are still on: a snapshot of an already-disabled tree
     would "restore" everything to off. Overridden leaves only -- the rest
@@ -867,6 +866,10 @@ def on_battery():
 # Keys the panel no longer offers. A store that still holds one drops it, so
 # 40-panel.lua stops writing it the next time it is saved.
 RETIRED_KEYS = (
+    PLUGIN + "dock:hot_keys",
+    PLUGIN + "dock:hotkeys_overlay",
+    PLUGIN + "dock:hotkeys_show_dock",
+    PLUGIN + "dock:shortcut_timeout",
     PLUGIN + "mosaic:canvas_super_move",
     # Never released; renamed dock:hide_over_fullscreen / dock:hide_over_games.
     PLUGIN + "dock:show_over_fullscreen",
@@ -984,15 +987,15 @@ def compose_fragment(machine, existing_path):
 
 
 def write_panel_fragment(store):
-    keys = dict(store.get("keys", {}))
+    keys = {k: v for k, v in store.get("keys", {}).items() if k not in RETIRED_KEYS}
     anim = keys.pop("animations:enabled", None)
     slide = keys.pop(SLIDE_KEY, None)
     body = [
-        "-- hyprdrive fragment 40-panel -- written by the Hyprdrive settings (hdpanel).",
-        "-- MACHINE-OWNED above the raw-snippet marker.",
+        "-- hyprmosaic fragment 40-panel -- written by the HyprMosaic settings (hdpanel).",
+        "-- MACHINE-OWNED above the raw-snippet marker. Keybindings v2.",
     ]
     # animations.enabled is a compositor key. Keep it (and leaf disables)
-    # outside hyprdrive_loaded() so a reload cannot re-enable Omarchy's
+    # outside hyprmosaic_loaded() so a reload cannot re-enable Omarchy's
     # looknfeel leaves (or the user's own) before the plugin guard runs.
     if anim is not None:
         body.append("hl.config({ animations = { enabled = %s } })" % lua_lit(bool(anim)))
@@ -1009,7 +1012,7 @@ def write_panel_fragment(store):
     mosaic = mosaic_lua(store)
     binds = keybinds_lua(store)
     if tree or mosaic or binds:
-        body.append("if hyprdrive_loaded and hyprdrive_loaded() then")
+        body.append("if hyprmosaic_loaded and hyprmosaic_loaded() then")
         if tree:
             body.append("    hl.config(%s)" % emit_table(tree, 4))
         body.extend("    " + line if line else "" for line in mosaic + binds)
@@ -1023,36 +1026,12 @@ def write_panel_fragment(store):
 
 # ---------------------------------------------------------------- Keybinds
 #
-# The Keybinds section's switches that BIND something (Minimize, the
-# settings, the dock's Super+1..0). Every bind is written into 40-panel.lua,
-# inside hyprdrive_loaded() so a missing plugin binds nothing and unbinds
-# nothing, and each action is BUILT before its chord is unbound: if the plugin
-# cannot make it, the chord keeps whatever the config bound there. A bind is
-# parse-time, so a change reloads (commit_store sees the bind lines change);
-# turning one off is its absence, and the reload gives the chord back.
+# The panel owns these chords once it writes 40-panel.lua. On a fresh
+# install, 30-keybinds.lua supplies minimize, restore and the layout cycle.
 
 def bind_switches(store):
     owned = store.get("binds") or {}
     return {k: bool(owned.get(k, spec[0])) for k, spec in BIND_SWITCHES.items()}
-
-
-def guarded_binds(binds):
-    """[(chord, action_lua, description)] -> Lua that binds all of them, or none.
-
-    The actions are made first (hl.plugin.hyprdrive.* raises when the plugin's
-    dispatcher is missing); only when every one exists are the chords unbound
-    -- a second bind of a chord does not replace the first -- and bound."""
-    lines = ["do"]
-    for i, (_, action, _) in enumerate(binds):
-        lines.append("    local ok%d, a%d = pcall(function() return %s end)" % (i, i, action))
-    lines.append("    if %s then" % " and ".join("ok%d" % i for i in range(len(binds))))
-    for chord, _, _ in binds:
-        lines.append("        hl.unbind(%s)" % lua_lit(chord))
-    for i, (chord, _, desc) in enumerate(binds):
-        lines.append("        hl.bind(%s, a%d, { description = %s })" % (lua_lit(chord), i, lua_lit(desc)))
-    lines.append("    end")
-    lines.append("end")
-    return lines
 
 
 def keybinds_lua(store):
@@ -1061,35 +1040,39 @@ def keybinds_lua(store):
     chords = bind_chords(store)
     for bid, (_, _, action, desc) in BIND_SWITCHES.items():
         chord = chords[bid]
-        if switches[bid]:
-            lines += ["", "-- Keybinds: %s (%s)." % (desc, chord)] + guarded_binds([(chord, action, desc)])
-    if bool((store.get("keys") or {}).get(HOT_KEYS, False)):
+        if not switches[bid]:
+            continue
+        # Resolve the action before taking the chord, in case an older
+        # plugin lacks that dispatcher or argument.
         lines += [
             "",
-            "-- Keybinds: dock hotkeys. Super+1..0 open or focus the dock's first",
-            "-- ten apps instead of what the config bound there.",
-        ] + guarded_binds([
-            ("SUPER + code:%d" % (n + 9), "hl.plugin.hyprdrive.hotkey('%d')" % n, "Dock app %d" % n)
-            for n in range(1, 11)
-        ])
+            "-- Keybinds: %s (%s)." % (desc, chord),
+            "do",
+            "    local ok, action = pcall(function() return %s end)" % action,
+            "    if ok then",
+            "        hl.unbind(%s)" % lua_lit(chord),
+            "        hl.bind(%s, action, { description = %s })" % (lua_lit(chord), lua_lit(desc)),
+            "    end",
+            "end",
+        ]
     return lines
 
 
 # ------------------------------------------------------------------ Mosaic
 #
-# The switch does three things outside hyprdrive's own keys, all of them in
+# The switch does three things outside hyprmosaic's own keys, all of them in
 # 40-panel.lua so a reload or a reboot replays them and turning Mosaic off is
 # just their absence:
-#   - Super+L runs hd-layout-cycle instead of Omarchy's two-way toggle;
+#   - Super+Shift+R runs the per-workspace layout cycle;
 #   - with "default" on, general.layout = "mosaic" for every workspace that
 #     has no rule of its own;
-#   - both sit inside hyprdrive_loaded(), because "mosaic" is a layout only
+#   - both sit inside hyprmosaic_loaded(), because "mosaic" is a layout only
 #     the loaded plugin provides.
 
 def mosaic_state(store):
     """-> (enabled, default). Default without enabled means nothing."""
     keys = store.get("keys", {})
-    on = bool(keys.get(MOSAIC_ON, False))
+    on = bool(keys.get(MOSAIC_ON, True))
     return on, on and bool(keys.get(MOSAIC_DEFAULT, False))
 
 
@@ -1106,8 +1089,8 @@ def chord_setting(store, key):
 def mosaic_chords(store):
     """-> (cycle chord or "", focus modifiers or "", auto_cycle, auto_focus).
 
-    The cycle's "auto" is Super+L everywhere. The focus binds' "auto" is
-    resolved at PARSE time, in the fragment (hyprdrive_omarchy()), so a
+    The cycle's "auto" is Super+Shift+R everywhere. The focus binds' "auto" is
+    resolved at PARSE time, in the fragment (hyprmosaic_omarchy()), so a
     desktop that gains or loses Omarchy is right on its next reload; the
     returned modifier for it is Omarchy's, to be wrapped in that check."""
     cycle = chord_setting(store, MOSAIC_CYCLE)
@@ -1138,21 +1121,15 @@ def mosaic_lua(store):
                 return []
             if not auto:
                 return body
-            return ["if hyprdrive_omarchy and hyprdrive_omarchy() then"] + ["    " + b if b else "" for b in body] + ["end"]
+            return ["if hyprmosaic_omarchy and hyprmosaic_omarchy() then"] + ["    " + b if b else "" for b in body] + ["end"]
 
         if cycle:
             lines += [
                 "",
-                "-- Mosaic: %s cycles dwindle -> scrolling -> mosaic. A second bind" % cycle,
-                "-- of a chord does not replace the first (both would fire), so drop",
-                "-- whatever had it first -- on Omarchy its two-way layout toggle, the",
-                "-- unbind-then-bind its bindings.lua template documents. Mosaic off",
-                "-- removes these lines, and the next parse binds the old one untouched.",
-                "-- The chord is plugin:hyprdrive:mosaic:cycle_bind (auto = Super+L on",
-                "-- every desktop; \"none\" keeps a Super+L of your own).",
+                "-- Mosaic: %s cycles dwindle -> scrolling -> mosaic." % cycle,
             ]
             # Not desktop-guarded: the chord is the same on both. It sits in
-            # the hyprdrive_loaded() block like everything else here.
+            # the hyprmosaic_loaded() block like everything else here.
             lines += guarded(False, [
                 "hl.unbind(%s)" % lua_lit(cycle),
                 "hl.bind(%s, hl.dsp.exec_cmd(%s), { description = %s })" % (
@@ -1165,14 +1142,14 @@ def mosaic_lua(store):
                 "-- by position on a mosaic desktop (its bunched windows rarely share",
                 "-- the edges Hyprland's movefocus and swapwindow look for), and fall",
                 "-- through to them everywhere else.",
-                "-- plugin:hyprdrive:mosaic:focus_binds (auto = SUPER on Omarchy only).",
+                "-- plugin:hyprmosaic:mosaic:focus_binds (auto = SUPER on Omarchy only).",
             ]
             body = []
             for arrow, d, word in (("LEFT", "l", "left"), ("RIGHT", "r", "right"), ("UP", "u", "up"), ("DOWN", "d", "down")):
                 chord = "%s + %s" % (focus, arrow)
                 body += [
                     "hl.unbind(%s)" % lua_lit(chord),
-                    "hl.bind(%s, hl.plugin.hyprdrive.focus(%s), { description = %s })" % (lua_lit(chord), lua_lit(d), lua_lit("Focus on %s window" % word)),
+                    "hl.bind(%s, hl.plugin.hyprmosaic.focus(%s), { description = %s })" % (lua_lit(chord), lua_lit(d), lua_lit("Focus on %s window" % word)),
                 ]
             # The same keys with Shift swap (Omarchy's own descriptions), unless
             # the focus modifier already has Shift in it.
@@ -1182,7 +1159,7 @@ def mosaic_lua(store):
                     chord = "%s + SHIFT + %s" % (focus, arrow)
                     body += [
                         "hl.unbind(%s)" % lua_lit(chord),
-                        "hl.bind(%s, hl.plugin.hyprdrive.swap(%s), { description = %s })" % (lua_lit(chord), lua_lit(d), lua_lit(desc)),
+                        "hl.bind(%s, hl.plugin.hyprmosaic.swap(%s), { description = %s })" % (lua_lit(chord), lua_lit(d), lua_lit(desc)),
                     ]
             lines += guarded(auto_focus, body)
     if default:
@@ -1214,8 +1191,8 @@ def write_native_layouts(chosen):
         except ValueError:
             return (1, w)
     lines = [
-        "-- hyprdrive fragment 45-workspace-layouts -- each workspace's tiled layout,",
-        "-- as the layout cycle (hd-layout-cycle) last left it. Written by hyprdrive;",
+        "-- hyprmosaic fragment 45-workspace-layouts -- each workspace's tiled layout,",
+        "-- as the layout cycle (hd-layout-cycle) last left it. Written by hyprmosaic;",
         "-- one line per workspace. Not used on Omarchy, which keeps its own.",
     ]
     lines += ['hl.workspace_rule({ workspace = "%s", layout = "%s" })' % (w, chosen[w]) for w in sorted(chosen, key=num)]
@@ -1227,7 +1204,7 @@ def revert_mosaic_workspaces(fallback, chosen_too):
     """Move workspaces off mosaic, live.
 
     A workspace on mosaic only because it was the default goes back to the
-    restored default (`fallback`). One that Super+L put on mosaic has
+    restored default (`fallback`). One that Super+Shift+R put on mosaic has
     Omarchy's state file saying so; with `chosen_too` (Mosaic itself is going
     away) that file, which every parse replays, is rewritten to dwindle -- the
     cycle's first mode and Omarchy's own default -- and the workspace follows.
@@ -1289,11 +1266,11 @@ def mosaic_before_write(store, before):
 def mosaic_after_write(store, before, binds_changed=False):
     """40-panel.lua changed its Mosaic lines: make them live.
 
-    Super+L and general.layout follow from a parse of the config, so this
+    Super+Shift+R and general.layout follow from a parse of the config, so this
     reloads explicitly, autoreload or not. MEASURED 2026-10-11: with
     misc:disable_autoreload false, writing 40-panel.lua (a file the config
     `require`s, not hyprland.lua itself) did NOT re-parse -- Mosaic was on, the
-    fragment had the new Super+L, and Hyprland kept Omarchy's bind until an
+    fragment had the new Super+Shift+R, and Hyprland kept Omarchy's bind until an
     explicit `hyprctl reload`. One ~100 ms hitch, and only when Mosaic's own
     switches change.
     """
@@ -1327,7 +1304,7 @@ def _bind_lines(path):
         text = path.read_text()
     except OSError:
         return []
-    return [l.strip() for l in text.splitlines() if "hl.bind(" in l or "hl.unbind(" in l or "hyprdrive_omarchy()" in l]
+    return [l.strip() for l in text.splitlines() if "hl.bind(" in l or "hl.unbind(" in l or "hyprmosaic_omarchy()" in l]
 
 
 def lua_direction(direction):
@@ -1379,32 +1356,32 @@ def write_gesture_fragment(gestures):
             plugin.append(g)
 
     lines = [
-        "-- hyprdrive fragment 35-gestures -- panel-owned trackpad gestures.",
+        "-- hyprmosaic fragment 35-gestures -- panel-owned trackpad gestures.",
         "-- Native Hyprland actions (close, fullscreen, ...) use hl.gesture.",
-        "-- Overview follow and workspace (overview pan + desktop swipe) stay on hyprdrive.gesture.",
+        "-- Overview follow and workspace (overview pan + desktop swipe) stay on hyprmosaic.gesture.",
         "-- MACHINE-OWNED above the raw-snippet marker.",
     ]
     for g in native:
         lines.append("pcall(function() hl.gesture({ %s }) end)" % ", ".join(gesture_fields(g, include_arg=bool(g.get("arg")))))
     if workspace:
-        lines.append("if hyprdrive_loaded and hyprdrive_loaded() then")
+        lines.append("if hyprmosaic_loaded and hyprmosaic_loaded() then")
         for g in workspace:
-            lines.append("    pcall(function() hl.plugin.hyprdrive.gesture({ %s }) end)" % ", ".join(gesture_fields(g)))
+            lines.append("    pcall(function() hl.plugin.hyprmosaic.gesture({ %s }) end)" % ", ".join(gesture_fields(g)))
         lines.append("else")
         for g in workspace:
             lines.append("    pcall(function() hl.gesture({ %s }) end)" % ", ".join(gesture_fields(g, include_arg=False)))
         lines.append("end")
     if plugin:
-        lines.append("if hyprdrive_loaded and hyprdrive_loaded() then")
+        lines.append("if hyprmosaic_loaded and hyprmosaic_loaded() then")
         for g in plugin:
-            call = "pcall(function() hl.plugin.hyprdrive.gesture({ %s }) end)" % ", ".join(gesture_fields(g))
+            call = "pcall(function() hl.plugin.hyprmosaic.gesture({ %s }) end)" % ", ".join(gesture_fields(g))
             if str(g.get("action") or "") in FALLBACK_ACTIONS:
                 # A plugin older than this action refuses it: the gesture it
                 # replaced, rather than none (the panel can be newer than the
                 # plugin until it is rebuilt).
                 old = dict(g, action=FALLBACK_ACTIONS[str(g["action"])])
                 lines.append("    if not %s then" % call)
-                lines.append("        pcall(function() hl.plugin.hyprdrive.gesture({ %s }) end)" % ", ".join(gesture_fields(old)))
+                lines.append("        pcall(function() hl.plugin.hyprmosaic.gesture({ %s }) end)" % ", ".join(gesture_fields(old)))
                 lines.append("    end")
             else:
                 lines.append("    " + call)
@@ -1544,7 +1521,7 @@ def chord_options(key, current):
     if key == MOSAIC_CYCLE:
         opts = [
             {"value": "auto", "label": "Auto"},
-            {"value": "SUPER + L", "label": "Super+L"},
+            {"value": CYCLE_CHORD, "label": "Super+Shift+R"},
             {"value": "SUPER + M", "label": "Super+M"},
             {"value": "none", "label": "None"},
         ]
@@ -1562,10 +1539,10 @@ def chord_options(key, current):
 
 # ---------------------------------------------------------------- Keybinds
 #
-# The Keybinds section lists hyprdrive's binds as Hyprland holds them NOW, so
+# The Keybinds section lists hyprmosaic's binds as Hyprland holds them NOW, so
 # it cannot claim a chord that is not bound or miss one a hand edit added.
 # `hyprctl binds -j` cannot say what a Lua bind does (every one is an opaque
-# `__lua` ref), so the plugin answers `hyprctl hyprdrive-binds -j` with every
+# `__lua` ref), so the plugin answers `hyprctl hyprmosaic-binds -j` with every
 # bind that calls one of its dispatchers. The layout cycle is an exec bind
 # 40-panel.lua writes, found by its description.
 
@@ -1580,7 +1557,6 @@ BIND_ROWS = {
     "show_desktop": "show_desktop",
     "focus": "focus",
     "swap": "focus",
-    "hotkey": "hotkeys",
 }
 LAYOUT_CYCLE_DESC = "Cycle workspace layout"
 MOD_BITS = [(64, "SUPER"), (4, "CTRL"), (8, "ALT"), (1, "SHIFT"), (2, "CAPS"), (16, "MOD2"), (32, "MOD3"), (128, "MOD5")]
@@ -1598,10 +1574,17 @@ def chord_text(mods, key):
     return (mods + " + " if mods else "") + str(key or "")
 
 
+def binding_row(bind):
+    dispatcher = bind.get("dispatcher")
+    if dispatcher == "minimize" and str(bind.get("arg") or "").split(" ", 1)[0] == "restore":
+        return "restore"
+    return BIND_ROWS.get(dispatcher, "other")
+
+
 def keybinds(live):
     """{row id: [{"chord", "dispatcher", "arg", "submap", "description"}]}, plus
     "overview" carrying the Super tap (not a bind: the plugin sees it itself)
-    while plugin:hyprdrive:tap_super is on."""
+    while plugin:hyprmosaic:tap_super is on."""
     rows = {}
 
     def add(row, entry):
@@ -1610,14 +1593,14 @@ def keybinds(live):
     if live.get(PLUGIN + "tap_super", 1) not in (0, "0", False, "false"):
         add("overview", {"chord": "SUPER (tap)", "dispatcher": "overview", "arg": "toggle all", "submap": "", "description": "Tap Super alone"})
     try:
-        ours = json.loads(hyprctl("hyprdrive-binds", "-j") or "[]")
+        ours = json.loads(hyprctl("hyprmosaic-binds", "-j") or "[]")
     except ValueError:
         ours = []
     for b in ours if isinstance(ours, list) else []:
         if not isinstance(b, dict):
             continue
         name = str(b.get("dispatcher") or "")
-        add(BIND_ROWS.get(name, "other"), {
+        add(binding_row(b), {
             "chord": chord_text(str(b.get("mods") or ""), b.get("key")),
             "dispatcher": name,
             "arg": str(b.get("arg") or ""),
@@ -1633,7 +1616,7 @@ def keybinds(live):
             add("layout_cycle", {
                 "chord": chord_text(mods_text(b.get("modmask")), b.get("key")),
                 "dispatcher": "exec",
-                "arg": "hyprdrive-layout-cycle",
+                "arg": "hyprmosaic-layout-cycle",
                 "submap": str(b.get("submap") or ""),
                 "description": LAYOUT_CYCLE_DESC,
             })
@@ -1776,8 +1759,8 @@ def bind_label(b):
 def chord_owners(chords, binds, own):
     """Who holds any of `chords` ([(mods, key)]) right now.
 
-    -> [{"kind": "hyprdrive" | "other", "id": row id or "", "description",
-         "chord"}]. `own(b)` names the Keybinds row a bind is hyprdrive's
+    -> [{"kind": "hyprmosaic" | "other", "id": row id or "", "description",
+         "chord"}]. `own(b)` names the Keybinds row a bind is hyprmosaic's
     (by its description), or None for someone else's."""
     out, seen = [], set()
     for mods, key in chords:
@@ -1791,12 +1774,12 @@ def chord_owners(chords, binds, own):
             if ident in seen:
                 continue
             seen.add(ident)
-            out.append({"kind": "hyprdrive" if rid else "other", "id": rid or "",
+            out.append({"kind": "hyprmosaic" if rid else "other", "id": rid or "",
                         "description": label, "chord": format_chord(mods, key)})
     return out
 
 
-CAPTURE_SUBMAP = "hyprdrive-capture"
+CAPTURE_SUBMAP = "hyprmosaic-capture"
 CAPTURE_SECONDS = 30
 CAPTURE_TOKEN = STATE / "capture.token"
 
@@ -1811,7 +1794,7 @@ def capture_submap_lua():
     # reaches the panel (it cancels there) and a panel that died mid-capture
     # cannot leave the desktop without its binds.
     return ("hl.define_submap(%s, function() hl.bind('Escape', hl.dsp.submap('reset'), "
-            "{ non_consuming = true, description = 'Leave Hyprdrive key capture' }) end)" % lua_lit(CAPTURE_SUBMAP))
+            "{ non_consuming = true, description = 'Leave HyprMosaic key capture' }) end)" % lua_lit(CAPTURE_SUBMAP))
 
 
 def cmd_capture(args):
@@ -1873,26 +1856,23 @@ KEY_ROWS = {
 }
 # Which row a bind of ours is, by the description its fragment gave it.
 OWN_DESCS = {
-    "Minimize window": "minimize",
-    "Hyprdrive settings": "settings",
-    "Show desktop": "show_desktop",
-    "Switch to the last window": "last_window",
+    **{spec[3]: bid for bid, spec in BIND_SWITCHES.items()},
     LAYOUT_CYCLE_DESC: "layout_cycle",
     "Next desktop (empty ones too)": "desktop",
     "Previous desktop (empty ones too)": "desktop",
 }
 ROW_NAMES = {
     "minimize": "Minimize",
+    "restore": "Restore last minimized window",
     "settings": "Open these settings",
     "show_desktop": "Show desktop",
     "last_window": "Switch to the last window",
     "layout_cycle": "Mosaic layout cycle",
     "focus": "Mosaic-aware focus and swap",
     "desktop": "Scroll through desktops",
-    "hotkeys": "Dock hotkeys",
     "overview": "Overview",
     "overview_select": "Pick a window in the overview",
-    "other": "a hyprdrive bind",
+    "other": "a hyprmosaic bind",
 }
 ARROWS = ["LEFT", "RIGHT", "UP", "DOWN"]
 
@@ -1910,13 +1890,13 @@ def bind_chords(store):
 
 
 def own_row(store):
-    """-> own(bind): the Keybinds row a live bind is hyprdrive's, or None.
+    """-> own(bind): the Keybinds row a live bind is hyprmosaic's, or None.
 
-    The plugin's own list (hyprctl hyprdrive-binds) first -- it knows every
+    The plugin's own list (hyprctl hyprmosaic-binds) first -- it knows every
     bind that calls one of its dispatchers -- then the descriptions."""
     ours = {}
     try:
-        listed = json.loads(hyprctl("hyprdrive-binds", "-j") or "[]")
+        listed = json.loads(hyprctl("hyprmosaic-binds", "-j") or "[]")
     except ValueError:
         listed = []
     for b in listed if isinstance(listed, list) else []:
@@ -1926,18 +1906,14 @@ def own_row(store):
             mask = chord_mask(parse_mods(str(b.get("mods") or "")))
         except ValueError:
             continue
-        ours[(mask, str(b.get("key") or "").lower())] = BIND_ROWS.get(str(b.get("dispatcher") or ""), "other")
+        ours[(mask, str(b.get("key") or "").lower())] = binding_row(b)
 
     def own(b):
         hit = ours.get((int(b.get("modmask") or 0), str(b.get("key") or "").lower()))
         if hit:
             return hit
         d = str(b.get("description") or "")
-        if d in OWN_DESCS:
-            return OWN_DESCS[d]
-        if re.match(r"Dock app \d+$", d):
-            return "hotkeys"
-        return None
+        return OWN_DESCS.get(d)
     return own
 
 
@@ -1959,10 +1935,10 @@ def check_chord(store, rid, chord, binds=None):
     if key == "ARROWS" and not mods:
         raise ValueError("the arrows need a modifier")
     owners = chord_owners(expand_chord(mods, key), live_binds() if binds is None else binds, own_row(store))
-    mine = [o for o in owners if o["kind"] == "hyprdrive" and o["id"] == rid]
+    mine = [o for o in owners if o["kind"] == "hyprmosaic" and o["id"] == rid]
     others = [o for o in owners if o not in mine]
     for o in others:
-        if o["kind"] == "hyprdrive":
+        if o["kind"] == "hyprmosaic":
             o["row"] = ROW_NAMES.get(o["id"], o["id"])
     return {"ok": True, "chord": format_chord(mods, key), "self": bool(mine), "owners": others}
 
@@ -1976,7 +1952,7 @@ def live_binds():
 
 
 def free_rows(store, ids):
-    """Turn hyprdrive's own rows off so a chord can move to another one.
+    """Turn hyprmosaic's own rows off so a chord can move to another one.
     -> the plugin keys that changed (already in the store)."""
     keys = []
     for rid in ids:
@@ -1988,8 +1964,6 @@ def free_rows(store, ids):
             keys.append((MOSAIC_FOCUS, "none"))
         elif rid == "desktop":
             keys.append((SCROLL_DESKTOPS, False))
-        elif rid == "hotkeys":
-            keys.append((HOT_KEYS, False))
     for k, v in keys:
         store.setdefault("keys", {})[k] = v
     return keys
@@ -2029,7 +2003,7 @@ def plugin_version():
     install with no manifest.json beside it."""
     try:
         for p in json.loads(hyprctl("plugin", "list", "-j") or "[]"):
-            if isinstance(p, dict) and p.get("name") == "hyprdrive":
+            if isinstance(p, dict) and p.get("name") == "hyprmosaic":
                 return str(p.get("version") or "")
     except ValueError:
         pass
@@ -2113,20 +2087,20 @@ def file_manager_options(current):
 # update` -- the panel on screen stays the old one until the shell restarts;
 # general:open_tiled's row was missing from it that way. QML/JS changed after
 # the shell process started is the sign: the dump's "ui" tells the panel (which
-# then offers the restart), and `shell-stale` tells make install and `hyprdrive
+# then offers the restart), and `shell-stale` tells make install and `hyprmosaic
 # update` (which restart it themselves).
 QS_COMMS = ("quickshell", "qs")
 
 
 def ui_dir():
-    """The settings UI's own QML/JS: $HYPRDRIVE_UI_DIR when a launcher says so,
+    """The settings UI's own QML/JS: $HYPRMOSAIC_UI_DIR when a launcher says so,
     else the directory above this bin/ when it is the Omarchy panel (the copied
     panel, or omarchy-plugin/ in a checkout)."""
-    env = os.environ.get("HYPRDRIVE_UI_DIR")
+    env = os.environ.get("HYPRMOSAIC_UI_DIR")
     if env:
         return pathlib.Path(env)
     here = pathlib.Path(__file__).resolve().parent.parent
-    return here if (here / "HyprdrivePanel.qml").is_file() else None
+    return here if (here / "HyprMosaicPanel.qml").is_file() else None
 
 
 def ui_newest(d):
@@ -2251,13 +2225,13 @@ def cmd_shell_stale(_args):
 #
 # The overview search's pins ("Suggest First"), hidden results and groups
 # ("Never Show") and what it learned from picks: the plugin's own file,
-# $XDG_STATE_HOME/hyprdrive/search (src/search/SearchPrefsModel.hpp has the
+# $XDG_STATE_HOME/hyprmosaic/search (src/search/SearchPrefsModel.hpp has the
 # format and the rules; this is its twin for the settings' Search section).
 # The panel lists it in `dump` and edits it with `search-prefs`; the plugin
 # sees the new mtime within half a second and keeps its own unwritten edits on
 # top. Private: written 0600 like the plugin writes it.
 SEARCH_PREFS = STATE / "search"
-SEARCH_PREFS_HEADER = "hyprdrive-search"
+SEARCH_PREFS_HEADER = "hyprmosaic-search"
 SEARCH_PREFS_VERSION = 1
 SEARCH_GROUP_LABELS = {
     "agents": "AI Agent Results",
@@ -2391,12 +2365,12 @@ def cmd_search_prefs(args):
 
     The Search section's buttons: a pin removed, a hidden result or group
     shown again, everything learned forgotten. The file is read, edited and
-    written back whole (0600); a file from a newer Hyprdrive is left alone."""
+    written back whole (0600); a file from a newer HyprMosaic is left alone."""
     if not args:
         raise SystemExit("hdpanel: search-prefs unpin QUERY ID | unhide ID | forget")
     prefs = search_prefs_read()
     if prefs["foreign"]:
-        print(json.dumps({"ok": False, "error": "the search preferences were written by a newer Hyprdrive"}))
+        print(json.dumps({"ok": False, "error": "the search preferences were written by a newer HyprMosaic"}))
         return 1
     op = args[0]
     if op == "unpin" and len(args) == 3:
@@ -2505,7 +2479,7 @@ def dump():
                 gestures.append(dict(g))
     version = ""
     try:
-        # Beside the copied panel (plugins/dragos.hyprdrive/manifest.json), or at
+        # Beside the copied panel (plugins/local.hyprmosaic/manifest.json), or at
         # the repository root when this runs from a checkout -- a marketplace
         # install or a dev tree, where hdpanel sits in omarchy-plugin/bin/.
         here = pathlib.Path(__file__).resolve().parent.parent
@@ -2552,7 +2526,7 @@ def cmd_refresh(_args):
     settings already saved -- panel.json is not touched. A switch a release
     turns on by default (Super+D's show desktop, user 2026-11-10: "leave it on
     by default") is bound without a visit to the settings. Hyprland reads the
-    fragment at its next config reload (`hyprdrive reload` does one)."""
+    fragment at its next config reload (`hyprmosaic reload` does one)."""
     store = load_store()
     path = FRAGDIR / PANEL_FRAG
     try:
@@ -2584,7 +2558,7 @@ def set_keys(pairs, preview=False):
     store = load_store()
     asked = dict(coerced)
     # Mosaic off takes "Mosaic is the default" with it, and the default cannot
-    # be switched on by itself: it would set a layout Super+L cannot leave
+    # be switched on by itself: it would set a layout Super+Shift+R cannot leave
     # through Mosaic's cycle.
     if asked.get(MOSAIC_ON) is False and MOSAIC_DEFAULT not in asked:
         coerced.append((MOSAIC_DEFAULT, False))
@@ -2684,10 +2658,10 @@ def reset_keys(store, group):
 
 
 def cmd_reset(args):
-    """Restore one panel section to hyprdrive's shipped values.
+    """Restore one panel section to hyprmosaic's shipped values.
 
     The section's keys go back to their defaults live AND leave the store, so
-    40-panel.lua stops owning them and a later hyprdrive default change is
+    40-panel.lua stops owning them and a later hyprmosaic default change is
     picked up instead of a frozen copy of today's.
     """
     if not args:
@@ -2734,7 +2708,7 @@ def cmd_reset(args):
 def cmd_bind_set(args):
     """bind-set ID on|off|default|CHORD [--replace]
 
-    ID is a switch row (minimize|settings: on/off, or a CHORD that also turns it on, kept in
+    ID is a switch row (minimize|restore|settings|show_desktop|last_window: on/off, or a CHORD that also turns it on, kept in
     panel.json "bindChords") or a key row -- layout_cycle (a CHORD, auto,
     none), focus (MODIFIERS for the arrows, auto, none), desktop (the scroll
     MODIFIERS). "default" puts the row's default back. A CHORD is "SUPER +
@@ -2742,7 +2716,7 @@ def cmd_bind_set(args):
 
     Like the switches, a chord is taken from whatever else had it: 40-panel.lua
     (or 50-desktop-scroll.lua) unbinds it before binding. --replace also turns
-    off hyprdrive's OWN row that had it, so two rows never fight over one."""
+    off hyprmosaic's OWN row that had it, so two rows never fight over one."""
     replace = "--replace" in args
     args = [a for a in args if a != "--replace"]
     ids = list(BIND_SWITCHES) + list(KEY_ROWS)
@@ -2768,7 +2742,7 @@ def cmd_bind_set(args):
     except ValueError as e:
         raise SystemExit("hdpanel: %s" % e)
     out["took"] = sorted({o["description"] for o in found["owners"] if o["kind"] == "other"})
-    mine = sorted({o["id"] for o in found["owners"] if o["kind"] == "hyprdrive"})
+    mine = sorted({o["id"] for o in found["owners"] if o["kind"] == "hyprmosaic"})
     changed = []
     if replace and mine:
         changed = free_rows(store, mine)
@@ -2822,7 +2796,7 @@ def cmd_gestures_set(args):
     store["gestures"] = gestures
     save_store(store)
     write_gesture_fragment(gestures)
-    # Re-parse so native hl.gesture and hyprdrive.gesture replace the previous map.
+    # Re-parse so native hl.gesture and hyprmosaic.gesture replace the previous map.
     if hyprctl("reload") is None:
         raise SystemExit("hdpanel: wrote gestures but hyprctl reload failed")
     print(json.dumps({"ok": True, "count": len(gestures)}))
@@ -2959,6 +2933,7 @@ def migrate_gesture_fallbacks():
 
 
 def main(argv):
+    global _OFFLINE
     if len(argv) < 2 or argv[1] in ("-h", "--help", "help"):
         print("hdpanel dump|set|preview|reset GROUP|bind-set ID on|off|default|CHORD [--replace]|bind-check CHORD [ID]|capture on|off|gestures-set|profile-save|profile-apply|profile-mode|refresh|shell-stale|search-prefs unpin QUERY ID|unhide ID|forget")
         return 0
@@ -2966,6 +2941,16 @@ def main(argv):
     args = argv[2:]
     if cmd == "shell-stale":  # make install's question; nothing of the store's
         return cmd_shell_stale(args)
+    if cmd == "refresh" and args == ["--offline"]:
+        # Nix loads the old generated fragment during config parsing. Asking
+        # that compositor for options now would wait on the parser itself.
+        # A missing or broken store cannot reconstruct the user's choices.
+        _OFFLINE = True
+        saved = json.loads(STORE.read_text())
+        if not isinstance(saved, dict):
+            raise SystemExit("hdpanel: invalid settings store")
+        write_panel_fragment(saved)
+        return 0
     migrate_gestures()
     migrate_gesture_fallbacks()
     fn = {

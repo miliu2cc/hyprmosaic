@@ -6,7 +6,7 @@
 # the app when there's more than 1 window of that app open. when only 1 app
 # open, makes sense to have those buttons".
 # Fixtures: appa x3 (titles alpha / beta / gamma), appb x1 (title solo).
-# Asserts (all read from `hyprdrive:debug dockmenu`, pointer and keys real):
+# Asserts (all read from `hyprmosaic:debug dockmenu`, pointer and keys real):
 #   1. appb's menu (1 window): the standalone Maximize | Fullscreen row is there;
 #      its window row has no Maximize / Fullscreen buttons
 #   2. appa's menu (3 windows): no standalone row; every window row has both
@@ -41,7 +41,7 @@ gate_begin dmf
 control_build "a build of rel/1.9.69 (c99784d), before the filter and the per-row buttons"
 SHEETS=${SHEETS:-/tmp/hdg-dockmenu/sheets}; mkdir -p "$SHEETS"
 rig_start
-cfg '{plugin={hyprdrive={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
 kwt() { local n0; n0=$(nclients); $R win kitty -o cursor_blink_interval=0 -o remember_window_size=no -o initial_window_width=700 -o initial_window_height=450 --class "$1" --title "$2" >/dev/null
         wait_for 5 "[ \$(nclients) -gt $n0 ]" || echo "warn: $1/$2 never mapped"; }
 kwt appa alpha; kwt appa beta; kwt appa gamma; kwt appb solo; sleep 1.5
@@ -116,12 +116,12 @@ check "4c: the field is centred in the plate (+-1 px)" "$(awk -v a="${MX:-0}" -v
 check "4c: ... below the last row, inside the plate's bottom" "$( [ -n "${FY:-}" ] && [ -n "${GY:-}" ] && [ $(( FY )) -ge $(( GY + GH - 1 )) ] && [ $(( FY + FH )) -le $(( MY + MH )) ] && echo 1)" "$FIELD"
 
 # 5. mid-collapse
-cfg '{plugin={hyprdrive={dock={menu_anim_ms=800}}}}'; sleep 0.3
+cfg '{plugin={hyprmosaic={dock={menu_anim_ms=800}}}}'; sleep 0.3
 $R tap BackSpace >/dev/null; $R tap BackSpace >/dev/null; $R tap BackSpace >/dev/null; sleep 1.2   # all back
 $R type GAM >/dev/null; sleep 0.2
 MIDH=$(menuh); $R shot "$SHEETS/mid-collapse.png" >/dev/null 2>&1
 check "5: 200 ms in, the plate is between full and filtered" "$( [ "${MIDH:-0}" -lt "${FULLH:-0}" ] && [ "${MIDH:-0}" -gt "${FILTH:-0}" ] && echo 1)" "full $FULLH mid $MIDH filtered $FILTH"
-cfg '{plugin={hyprdrive={dock={menu_anim_ms=180}}}}'; sleep 1
+cfg '{plugin={hyprmosaic={dock={menu_anim_ms=180}}}}'; sleep 1
 
 # 6. Backspace widens; Escape order
 $R tap BackSpace >/dev/null; $R tap BackSpace >/dev/null; $R tap BackSpace >/dev/null; sleep 0.8
@@ -150,12 +150,12 @@ check "8: \"et\", Return: beta focused" "$(is "$(J activewindow | jq -r .address
 away
 
 # 9. the setting off
-cfg '{plugin={hyprdrive={dock={menu_filter=false}}}}'; sleep 0.3
+cfg '{plugin={hyprmosaic={dock={menu_filter=false}}}}'; sleep 0.3
 open_menu appa; $R type be >/dev/null; sleep 0.5
 check "9: menu_filter off: typing changes nothing" "$( [ "$(filt)" = "" ] && ! rows | grep -q hidden && echo 1)" "$(dm | grep '^ filter')"
 $R tap Escape >/dev/null; sleep 0.5
 check "9: menu_filter off: Escape still closes" "$(dm | grep -q 'no menu' && echo 1)" "$(dm | head -2 | tr '\n' ' ')"
-cfg '{plugin={hyprdrive={dock={menu_filter=true}}}}'; sleep 0.3
+cfg '{plugin={hyprmosaic={dock={menu_filter=true}}}}'; sleep 0.3
 
 # 10. no menu: keys are not ours
 $R type abc >/dev/null; sleep 0.4

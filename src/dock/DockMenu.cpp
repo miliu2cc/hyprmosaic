@@ -16,20 +16,20 @@ namespace DockDetail {
 float menuAnimMs() {
     if (!Config::g_pluginKeysRegistered)
         return 0.F;
-    static auto& VAL = Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:dock:menu_anim_ms");
+    static auto& VAL = Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:dock:menu_anim_ms");
     return std::max(0.F, sc<float>(sc<int>(*VAL)));
 }
 // TYPE TO FILTER (owner, 2026-11-26): on by default.
 bool menuFilterOn() {
     if (!Config::g_pluginKeysRegistered)
         return false;
-    static auto& VAL = Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:dock:menu_filter");
+    static auto& VAL = Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:dock:menu_filter");
     return *VAL != 0;
 }
 bool menuAnimOn() {
     if (!Config::g_pluginKeysRegistered)
         return false;
-    static auto& VAL = Config::valueRef<Hyprlang::INT>("plugin:hyprdrive:dock:menu_animation");
+    static auto& VAL = Config::valueRef<Hyprlang::INT>("plugin:hyprmosaic:dock:menu_animation");
     return *VAL != 0 && menuAnimMs() > 0.F && Config::motionEnabled();
 }
 // How open the live menu is, 0..1, eased (no overshoot: user, 2026-11-04).
@@ -124,6 +124,11 @@ static std::pair<std::string, bool> windowWhere(const PHLWINDOW& WINDOW, const P
     return {where, ACTIVEID != WORKSPACE_INVALID && on != ACTIVEID && !Minimize::isMinimized(WINDOW)};
 }
 
+static std::string windowLabel(const PHLWINDOW& window, const SItem& item) {
+    const auto TITLE = OverviewWindow::previewTitle(window);
+    return elide(TITLE.empty() ? item.wmClass : TITLE);
+}
+
 // The rows an item's WINDOWS get, shared by an app and a location (the Trash):
 // each window with where it is and its own Move to Empty Workspace, then Show
 // Windows and whole-item Minimize / Show.
@@ -137,7 +142,7 @@ void appendWindowRows(std::vector<SRow>& rows, const std::vector<PHLWINDOW>& WIN
         const auto [where, HEREOK] = windowWhere(WINDOW, monitor);
         if (Minimize::isMinimized(WINDOW))
             ++minimized;
-        SRow row{.kind = ERow::Window, .label = elide(WINDOW->metadata().title().empty() ? item.wmClass : WINDOW->metadata().title()), .window = WINDOW, .glyph = MenuGlyph::WINDOW, .hint = where};
+        SRow row{.kind = ERow::Window, .label = windowLabel(WINDOW, item), .window = WINDOW, .glyph = MenuGlyph::WINDOW, .hint = where};
         // Its moves ride ITS row, as buttons, so which window they move is
         // never a question (user, 2026-10-08) and a window costs one row, not
         // four (user, 2026-11-03). Always four slots, so the buttons line up
@@ -407,7 +412,7 @@ std::vector<SRow> buildWindowRows(const SItem& item, const PHLWINDOW& window, co
         using W = MenuModel::EWinRow;
         switch (K) {
             case W::Header:
-                rows.emplace_back(SRow{.kind = ERow::Window, .label = elide(window->metadata().title().empty() ? item.wmClass : window->metadata().title()), .window = window, .glyph = MenuGlyph::WINDOW,
+                rows.emplace_back(SRow{.kind = ERow::Window, .label = windowLabel(window, item), .window = window, .glyph = MenuGlyph::WINDOW,
                                        .hint = where});
                 break;
             case W::Separator: rows.emplace_back(SRow{.kind = ERow::Separator}); break;
@@ -877,7 +882,7 @@ void renderMenuOne(PHLMONITOR monitor, const SLayout& layout, SMenu& M, float OP
         height += fullH[i] * foldAt[i];
     // THE FILTER'S PILL APPEARS ONLY ONCE SOMETHING IS TYPED (owner,
     // 2026-11-26: "should only appear when I start typing, of course, with the
-    // same animations as all the other filters in hyprdrive"): the stack fan's
+    // same animations as all the other filters in hyprmosaic"): the stack fan's
     // filter field's own step (FieldSpring.hpp stepFilterPill, the overview
     // pill's PondFluid springs) on the animation clock, as StackFan.cpp's tick
     // runs it. Its width springs out of the middle of the plate's edge nearest
@@ -1708,6 +1713,29 @@ void renderMenu(PHLMONITOR monitor, const SLayout& layout) {
     if (g_menu && !g_menu->overlay)
         renderMenuOne(monitor, layout, *g_menu, menuOpenP(*g_menu));
 }
+}
+
+// A rule can change while a menu or its closing animation still holds text
+// from before the change. Update both the rendered rows and their filter data.
+void onWindowRules(const PHLWINDOW& window) {
+    if (!window || (!g_menu && !g_menuGhost && g_tip.name.empty()))
+        return;
+    const auto refresh = [&](SMenu& menu) {
+        for (auto& row : menu.rows)
+            if (row.kind == ERow::Window && row.window.lock() == window)
+                row.label = windowLabel(window, menu.item);
+        if (menu.overlay && menu.scope.lock() == window && !menu.rows.empty() && !menu.items.empty() && menu.items.front().kind == OverlayMenu::EKind::Header) {
+            auto title = OverviewWindow::previewTitle(window);
+            menu.items.front().label = title.empty() ? window->metadata().appID() : title;
+            menu.rows.front().label  = elide(menu.items.front().label);
+        }
+    };
+    if (g_menu)
+        refresh(*g_menu);
+    if (g_menuGhost)
+        refresh(g_menuGhost->menu);
+    if (!g_tip.name.empty() && OverviewWindow::previewProtected(window) && g_tip.subject == tooltipSubject(window))
+        dropTooltip();
 }
 
 void renderOverlayMenu(PHLMONITOR monitor) {

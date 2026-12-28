@@ -33,11 +33,8 @@ inline bool overviewSearchMatches(Search::CSession& S, const PHLWINDOW& window) 
     // rebuilding the haystack from scratch. The answer cannot change within a
     // frame, so cache it for the frame.
     //
-    // The key carries the QUERY as well as the frame counter, not a generation
-    // number someone has to remember to bump: a keystroke lands between frames,
-    // and the query is 1-3 characters, so comparing it is cheaper than the
-    // allocation this skips. Liveness (validMapped) stays OUTSIDE the memo, in
-    // shouldShowOverviewWindow, so an unmapped window is never served from here.
+    // A keypress, title change or workspace renumber can arrive between two
+    // frames. Refresh before the outer membership cache stores a new answer.
     //
     // The three cache fields were function-local statics of this inline
     // function. They are session state -- they are keyed on the query -- so they
@@ -46,19 +43,23 @@ inline bool overviewSearchMatches(Search::CSession& S, const PHLWINDOW& window) 
     // second cache with it.
     auto& CACHE = S.query;
 
-    if (CACHE.memoFrame != g_overviewFrame || CACHE.memoQuery != CACHE.text) {
+    const auto MEMBERS = Membership::generation();
+    if (CACHE.memoFrame != g_overviewFrame || CACHE.memoMembers != MEMBERS || CACHE.memoQuery != CACHE.text) {
         CACHE.memo.clear();
         CACHE.memoFrame = g_overviewFrame;
+        CACHE.memoMembers = MEMBERS;
         CACHE.memoQuery = CACHE.text;
     } else if (const auto IT = CACHE.memo.find(window.get()); IT != CACHE.memo.end())
         return IT->second;
 
     // Hyprland numbers regular workspaces from 1, which is what the extension
     // renders as `wsIndex + 1`, so typing "2:" finds desktop 2 on both.
-    std::string haystack = window->m_workspace ? std::format("{}: ", Hyprdrive::Compat::id(window->m_workspace)) : "";
-    haystack += window->metadata().title() + " " + window->metadata().appID();
-
-    if (const auto APPNAME = AppSearch::appNameForClass(Hyprdrive::AppIdentity::groupKey(window)); !APPNAME.empty())
+    const auto HOME = overviewGridHomeWorkspace(window);
+    std::string haystack = HOME > 0 ? std::format("{}: ", HOME) : "";
+    if (!OverviewWindow::previewProtected(window))
+        haystack += window->metadata().title() + " ";
+    haystack += window->metadata().appID();
+    if (const auto APPNAME = OverviewWindow::previewAppName(window); !APPNAME.empty() && APPNAME != window->metadata().appID())
         haystack += " " + APPNAME;
 
     const bool MATCHED       = AppSearch::strictMatch(CACHE.text, haystack);

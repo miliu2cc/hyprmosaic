@@ -1,5 +1,5 @@
 // Host test for Glyphs (native port A15): every Private Use Area codepoint the
-// plugin's SOURCE names has hyprdrive's own SVG, each SVG renders (librsvg, the
+// plugin's SOURCE names has hyprmosaic's own SVG, each SVG renders (librsvg, the
 // same engine Hyprgraphics hands SVGs to), and a label never keeps a PUA
 // codepoint no font covers -- i.e. a desktop without a Nerd Font gets icons and
 // stand-ins, never tofu.

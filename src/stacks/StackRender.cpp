@@ -609,7 +609,7 @@ namespace Hyprdrive::Stacks {
         // moves, lay it out at SAMPLES instants across the time this frame
         // covers and let StackBlur average them. The last sample is "now", so
         // p.rows -- what clicks are tested against -- ends as the current layout.
-        const int  SAMPLES = std::clamp(Config::getValue<int>("plugin:hyprdrive:dock:stack_motion_blur"), 0, 32);
+        const int  SAMPLES = std::clamp(Config::getValue<int>("plugin:hyprmosaic:dock:stack_motion_blur"), 0, 32);
         const bool MOVING  = std::abs(PROGRESS - g_popup->lastProgress) > 1e-4F;
         if (SAMPLES > 1 && MOVING && StackBlur::usable(monitor)) {
             std::vector<StackBlur::SSample> samples;

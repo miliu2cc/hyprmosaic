@@ -6,7 +6,7 @@
 // asked for in one drawn frame come from ONE solve.
 //
 // WHY IT EXISTS (#9 and #7, 2026-11). A hovered tile jumped about a third of a
-// tile to the right with Hyprdrive motion off, and shook with it on; only the
+// tile to the right with HyprMosaic motion off, and shook with it on; only the
 // last tile of a row was spared. The tile pass draws a window by moving its
 // position and size onto its tile for the length of its draw
 // (Window.cpp renderOverviewWindow), and a box query that arrived inside that
@@ -22,7 +22,7 @@
 //   order()          -- the grid's order is never Hyprland's window list,
 //                       which a click or a raise reorders (z-order). It is
 //                       a key the overview took when it OPENED
-//                       (plugin:hyprdrive:overview_tile_order: last used,
+//                       (plugin:hyprmosaic:overview_tile_order: last used,
 //                       order opened, or desktop position -- recentKey(),
 //                       the creation sequence, positionOrder()), so the same
 //                       windows land in the same slots whatever is focused

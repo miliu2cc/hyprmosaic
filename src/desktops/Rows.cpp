@@ -324,7 +324,7 @@ namespace Hyprdrive::Rows {
         for (const auto& [WS, TO] : moves)
             if (WS && g_merged.contains(Hyprdrive::Compat::id(WS)))
                 left += std::format(" {}", Hyprdrive::Compat::id(WS));
-        LOG(left.empty() ? Log::INFO : Log::ERR, "[hyprdrive] rows: Omarchy dropped its merged records under{} (adopted){}", told,
+        LOG(left.empty() ? Log::INFO : Log::ERR, "[hyprmosaic] rows: Omarchy dropped its merged records under{} (adopted){}", told,
                          left.empty() ? std::string{} : " -- still recorded:" + left);
     }
 
@@ -334,7 +334,7 @@ namespace Hyprdrive::Rows {
             n = sc<long long>(lua_tointeger(L, 1));
         n = std::clamp<long long>(n, 0, 100);
         if (n != g_slots) {
-            LOG(Log::INFO, "[hyprdrive] rows: workspace blocks {} -> {}", g_slots, n);
+            LOG(Log::INFO, "[hyprmosaic] rows: workspace blocks {} -> {}", g_slots, n);
             g_slots = n;
             if (g_live) {
                 watch();
@@ -406,7 +406,7 @@ namespace Hyprdrive::Rows {
     }
 
     std::string debugReport() {
-        std::string s = std::format("hyprdrive rows: blocks {} (slots {}), file {}/{} {}, watch {}", blocks() ? "on" : "off", g_slots, dir(), BLOCKS_FILE,
+        std::string s = std::format("hyprmosaic rows: blocks {} (slots {}), file {}/{} {}, watch {}", blocks() ? "on" : "off", g_slots, dir(), BLOCKS_FILE,
                                     g_blocksRead ? "read" : "not read", g_wdDir >= 0 ? "dir" : g_wdParent >= 0 ? "parent" : "none");
         s += "\n  file:";
         for (const auto& [CONN, B] : g_blocks)
