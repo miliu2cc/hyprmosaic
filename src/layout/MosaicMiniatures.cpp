@@ -448,8 +448,21 @@ namespace Hyprdrive::Mosaic {
             for (auto& [_, mini] : g_miniatures) {
                 const auto ws = mini.workspace.lock();
                 const auto w = mini.window.lock();
-                if (!w || !visible(ws) || ws->m_monitor != monitor)
+                if (!w || !visible(ws) || ws->m_monitor != monitor) {
+                    // A preview painted last frame is not drawn when its
+                    // workspace stops being visible (or is being prepared for
+                    // another output). Without a full-screen wallpaper layer
+                    // redrawing the screen every frame, its pixels would stay
+                    // behind as a ghost after a workspace switch; damage the
+                    // monitor that still holds the stale frame.
+                    if (mini.painted) {
+                        if (g_pHyprRenderer)
+                            if (const auto OLD = ws ? ws->m_monitor.lock() : PHLMONITOR{}; OLD)
+                                g_pHyprRenderer->damageMonitor(OLD);
+                        mini.painted = false;
+                    }
                     continue;
+                }
                 mini.painted = false;
                 if (mini.watchDirty)
                     watchSurfaces(mini, w);
