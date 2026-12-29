@@ -200,7 +200,7 @@ namespace Hyprdrive::Mosaic {
             // above that layer with no Wayland surface of its own.
             if (LS->m_layer < ZWLR_LAYER_SHELL_V1_LAYER_TOP)
                 return false;
-            return LS->m_namespace != "omarchy-bar" && LS->m_namespace != "waybar";
+            return LS->m_namespace != "waybar";
         }
         return false;
     }

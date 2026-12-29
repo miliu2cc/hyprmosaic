@@ -1145,7 +1145,7 @@ namespace Hyprdrive::Mosaic {
         if (!VIEW || VIEW->type() != Desktop::View::VIEW_TYPE_LAYER_SURFACE)
             return;
         const auto LS = Desktop::View::CLayerSurface::fromView(VIEW);
-        if (!LS || (LS->m_namespace != "omarchy-bar" && LS->m_namespace != "waybar"))
+        if (!LS || LS->m_namespace != "waybar")
             return;
         const Vector2D P   = g_pInputManager->getMouseCoordsInternal();
         const auto     MON = LS->m_monitor.lock();

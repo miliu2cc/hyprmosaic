@@ -489,15 +489,13 @@ static void registerConfigValuesFor() {
     // X30. The reference's autohide numbers, verbatim. `intellihide` is false
     // there and inert while off, so it is not a key here.
     addKey(makeShared<CBoolValue>(KEY("dock:autohide"), "hyprgnomedock: hide the dock until the bottom edge is pressed (D2D autohide)", true));
-    // The owner, 2026-11-12 (issues #11, #12): "setting for first option with a
-    // sub-setting for games and screensaver only", and 2026-11-13: "by default
-    // dock should be 'only keep it away from games and screensaver' and the
-    // first setting on hiding it from everything fullscreen should be off".
+    // The owner, 2026-11-12 (issues #11, #12): the dock keeps away from games
+    // by default, and hiding it from everything fullscreen is off by default.
     // An app checked in its Get Info keeps it away whatever these say
     // (DockFullscreen.cpp).
     addKey(makeShared<CBoolValue>(KEY("dock:hide_over_fullscreen"), "the dock keeps away while any fullscreen window is shown", false));
     addKey(makeShared<CBoolValue>(KEY("dock:hide_over_games"),
-                                  "the dock keeps away while a fullscreen game or the screensaver is shown (implied by hide_over_fullscreen)", true));
+                                  "the dock keeps away while a fullscreen game is shown (implied by hide_over_fullscreen)", true));
     addKey(makeShared<CFloatValue>(KEY("dock:pressure_threshold"),
                                    "hyprgnomedock: px of motion pushed into the bottom edge before the dock reveals (D2D pressure-threshold)", 100.F,
                                    luaRange(0.F, 2000.F)));

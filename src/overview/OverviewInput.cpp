@@ -789,11 +789,6 @@ void COverview::onWindowOpen(PHLWINDOW window) {
         if (closing)
             return;
 
-        if (isScreensaverWindow(window)) {
-            dropScrollOverviewsForMonitor(pMonitor.lock());
-            return;
-        }
-
         rebuildPending = true;
         damage();
 }
@@ -840,11 +835,6 @@ void COverview::onWindowActive(PHLWINDOW window, Desktop::eFocusReason) {
         if (closing)
             return;
 
-        if (isScreensaverWindow(window)) {
-            dropScrollOverviewsForMonitor(pMonitor.lock());
-            return;
-        }
-
         g_pInputManager->unconstrainMouse();
 
         const auto overviewWindow = getOverviewWindowToShow(window);
@@ -875,11 +865,6 @@ void COverview::onWindowActive(PHLWINDOW window, Desktop::eFocusReason) {
 void COverview::onWindowFullscreen(PHLWINDOW window) {
         if (closing || emittingFullscreenVisibilityState)
             return;
-
-        if (isScreensaverWindow(window)) {
-            dropScrollOverviewsForMonitor(pMonitor.lock());
-            return;
-        }
 
         window = getOverviewWindowToShow(window);
         if (!window || window->m_monitor != pMonitor || !Fullscreen::controller()->isFullscreen(window))

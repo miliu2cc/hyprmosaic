@@ -10,9 +10,9 @@
 //     whatever the two settings say; or
 //   - dock:hide_over_fullscreen is on (off by default): any fullscreen window; or
 //   - dock:hide_over_games is on (the default): the window is a game
-//     (FullscreenGuard::isGame) or Omarchy's screensaver.
-// So by default the dock keeps away from games and the screensaver and
-// reveals over every other fullscreen app (owner, 2026-11-13).
+//     (FullscreenGuard::isGame).
+// So by default the dock keeps away from games and reveals over every other
+// fullscreen app (owner, 2026-11-13).
 // Maximized is not fullscreen; the overview's dock is its own (updateAutohide
 // returns before asking). A minimize or restore flight still brings it out.
 //
@@ -31,12 +31,9 @@ namespace Hyprdrive::Dock {
 using namespace DockDetail;
 
 namespace {
-    // The screensaver Omarchy opens on idle (omarchy-launch-screensaver).
-    constexpr const char* SCREENSAVER_CLASS = "org.omarchy.screensaver";
-
     struct SCover {
         PHLWINDOWREF window;
-        bool         game    = false; // a game, or the screensaver
+        bool         game    = false; // a fullscreen game
         bool         flagged = false; // its app is checked in Get Info
     };
     std::unordered_map<MONITORID, SCover> g_covers;
@@ -56,9 +53,8 @@ namespace {
         const auto W = fullscreenOn(monitor);
         if (!W)
             return {};
-        const bool SAVER = W->metadata().appID() == SCREENSAVER_CLASS || W->metadata().initialAppID() == SCREENSAVER_CLASS;
         const auto ID    = AppSearch::idForClass(Hyprdrive::AppIdentity::groupKey(W));
-        return {.window = W, .game = SAVER || FullscreenGuard::isGame(W), .flagged = hidesDockInFullscreen(ID)};
+        return {.window = W, .game = FullscreenGuard::isGame(W), .flagged = hidesDockInFullscreen(ID)};
     }
 
     bool hideOverAll() {

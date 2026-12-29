@@ -158,7 +158,7 @@ var sections = [
           desc: "Over a fullscreen app the dock stays away; hold Super and push the pointer to the bottom edge to bring it out for a moment. It slides away again when you let go of Super. Off, the dock stays away." },
         { type: "toggle", key: P + "dock:hide_over_fullscreen", label: "Hide dock over all fullscreen windows", when: "dockOn",
           desc: "The dock stays away while any fullscreen window is on screen: a game, a video, the screensaver. To keep it away from one app only, check Hide Dock in Fullscreen in that app's Get Info." },
-        { type: "toggle", key: P + "dock:hide_over_games", label: "Keep it away from games and the screensaver", when: "fsDockGames",
+        { type: "toggle", key: P + "dock:hide_over_games", label: "Keep it away from games", when: "fsDockGames",
           desc: "Over other fullscreen apps the dock reveals as usual." },
         { type: "toggle", key: P + "dock:windows_make_room", label: "Windows make room", when: "roomApplies",
           desc: "With autohide off, tiled windows under the dock shorten to clear it." },
