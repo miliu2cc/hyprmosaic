@@ -1,13 +1,10 @@
 #pragma once
 
-// A PALETTE FILE, READ (native port, docs/native/OMARCHY-AUDIT.md A12 / P2-8).
-// What plugin:hyprmosaic:theme:palette_file points at, and Omarchy's
-// colors.toml, become one SPalette here. Pure -- no Hyprland, no file I/O (the
-// caller reads the file; Config.cpp caches it on path and mtime) -- so
-// tests/unit/palette_file_test.cpp checks every shape on the host.
+// Parse the contents of plugin:hyprmosaic:theme:palette_file. Theme.cpp
+// handles file I/O and caches the result by path and modification time.
 //
 // Three shapes:
-//   * colors.toml-style lines     `key = "#rrggbb"` -- Omarchy's background,
+//   * colors.toml-style lines     `key = "#rrggbb"` -- background,
 //                                 foreground, muted, accent, selection,
 //                                 dark_/light_foreground, red (or urgent), and
 //                                 `mode = light|dark`
@@ -20,9 +17,7 @@
 //                                 outline, primary_container, error -- under
 //                                 colors.<mode>.<role> (2.x) or
 //                                 colors.<role>.<mode>[.color] (3.x)
-// A role the file does not name is left unset (has* false): Config.cpp then
-// derives it -- except for Omarchy's colors.toml, which keeps the fixed
-// defaults below exactly as every earlier build did.
+// Theme.cpp derives missing roles from Hyprland's live settings.
 
 #include <cstdint>
 #include <optional>
@@ -52,7 +47,7 @@ namespace Hyprdrive::PaletteFile {
     // else is key = value lines. `explicitMode` is set when the file says
     // light or dark itself.
     SPalette parse(std::string_view text, bool& explicitMode);
-    // The key = value shape only (Omarchy's colors.toml).
+    // The key = value shape only.
     SPalette parseKeyValues(std::string_view text, bool& explicitMode);
 
     // "#rrggbb" / "rrggbb" / "#rrggbbaa" -> opaque 0xFFrrggbb.

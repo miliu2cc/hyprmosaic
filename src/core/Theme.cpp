@@ -246,10 +246,8 @@ CHyprColor themeMutedText() {
     const auto  BG = plateBackground();
     const auto  FG = themeForeground();
 
-    // `muted` in colors.toml is often a surface/overlay, not body text. Prefer
-    // light_foreground (Omarchy subtext) then dark_foreground, then muted —
-    // whichever still contrasts with the plate. Off Omarchy with no palette,
-    // the user's inactive border is the one grey Hyprland has to offer.
+    // Look for a readable palette foreground before trying muted, which may
+    // be a surface colour. A missing muted role falls back to the inactive border.
     //
     // A fixed array, not a vector: three candidates at most, and this is read
     // once per label per frame -- the vector was a heap allocation to hold
@@ -320,7 +318,7 @@ static float contrastRatio(const CHyprColor& a, const CHyprColor& b) {
 // selection ... is nearly indistinguishable from the search results
 // background"). A theme's `selection` is made for selected TEXT -- bright text
 // on it says what is selected -- so it is often a shade off the background
-// (Omarchy's grey themes: #343d41 on #101315, 1.7:1). It was taken whenever its
+// (e.g. #343d41 on #101315, 1.7:1). It was taken whenever its
 // LUMA differed by 0.10; now it must reach SELECTED_MIN contrast against the
 // plate, which is translucent over blur on screen and so reads weaker still.
 // Short of that, the accent is mixed into the plate until the mix does; a theme
@@ -502,56 +500,12 @@ CHyprColor cpuPulseColor() {
     return colorFromArgb(sc<uint32_t>(*VAL));
 }
 
-// Behind THEME_POLL_MS like the family above: this runs for every text probe.
 float themeTextScale() {
-    static float           resolved = 1.F;
-    static std::string     parsedPath;
-    static time_t          parsedMtime = 0;
-    static float           parsed      = 1.F;
-    static Time::steady_tp checkedAt{};
-    static uint64_t        seenGeneration = 0;
-
-    const auto NOW = Time::steadyNow();
-    if (seenGeneration == g_themeGeneration && std::chrono::duration<float, std::milli>(NOW - checkedAt).count() < THEME_POLL_MS)
-        return resolved;
-    checkedAt      = NOW;
-    seenGeneration = g_themeGeneration;
-    resolved       = 1.F;
-
-    // default: HyprMosaic's own sizes. custom: the user's. system: Omarchy's, below.
-    const auto MODE = getValue<std::string>("plugin:hyprmosaic:general:text_size");
-    if (MODE == "custom") {
-        static auto& OWN = valueRef<Hyprlang::FLOAT>("plugin:hyprmosaic:general:text_scale");
-        resolved         = std::clamp(sc<float>(*OWN), Hyprdrive::TextScale::MIN_SCALE, Hyprdrive::TextScale::MAX_SCALE);
-        return resolved;
-    }
-    if (MODE != "system")
-        return resolved;
-
-    const char* const CFG  = std::getenv("XDG_CONFIG_HOME");
-    const char* const HOME = std::getenv("HOME");
-    const std::string PATH = (CFG && *CFG)  ? std::string{CFG} + "/omarchy/shell.toml" :
-                             (HOME && *HOME) ? std::string{HOME} + "/.config/omarchy/shell.toml" :
-                                               std::string{};
-    struct stat st {};
-    if (PATH.empty() || stat(PATH.c_str(), &st) != 0)
-        return resolved;
-    if (parsedPath != PATH || parsedMtime != st.st_mtime) {
-        parsedPath  = PATH;
-        parsedMtime = st.st_mtime;
-        parsed      = 1.F;
-        // A settings file, not a place for a large read on the render thread.
-        if (st.st_size > 0 && st.st_size <= 1024 * 1024) {
-            if (std::ifstream in{PATH}; in) {
-                std::string text(sc<size_t>(st.st_size), '\0');
-                in.read(text.data(), st.st_size);
-                text.resize(sc<size_t>(std::max<std::streamsize>(0, in.gcount())));
-                parsed = Hyprdrive::TextScale::fromShellToml(text);
-            }
-        }
-    }
-    resolved = parsed;
-    return resolved;
+    if (!g_pluginKeysRegistered)
+        return 1.F;
+    static auto& MODE = valueRef<std::string>("plugin:hyprmosaic:general:text_size");
+    static auto& OWN  = valueRef<Hyprlang::FLOAT>("plugin:hyprmosaic:general:text_scale");
+    return Hyprdrive::TextScale::generalScale(*MODE, sc<float>(*OWN));
 }
 
 CHyprColor dockIndicatorColor() {

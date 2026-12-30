@@ -489,9 +489,9 @@ for sec, b in blocks:
         if re.search(r"(^|&&|;)\s*make\s+(clean|install)\b", line) and "git clone" not in b.split(line)[0]:
             bad.append((sec, line.strip()))
 expect(blocks and not bad, "README: no install block runs make in a reused checkout (%r)" % bad)
-named = [sec for sec, b in blocks if "ui/bin/hyprmosaic install" in b]
-want = "Install / From the Omarchy plugin marketplace" if 'FLAVOR = "omarchy"' in SRC.read_text() else "Install / From source (recommended)"
-expect(want in named, "README: the %s block runs ui/bin/hyprmosaic install (blocks naming it: %r)" % (want, named))
+install_blocks = [b for sec, b in blocks if sec.partition(" / ")[0] == "Build from source"]
+expect(any(re.search(r"^\s*(?:\./)?ui/bin/hyprmosaic\s+install(?:\s|$)", block, re.M) for block in install_blocks),
+       "README: Build from source runs ui/bin/hyprmosaic install")
 
 if failed:
     sys.stdout.write(shown.getvalue())

@@ -97,6 +97,11 @@ static std::string trashStateId(bool empty, bool darkDock) {
     return std::string("trash:") + (empty ? "empty" : "full") + (darkDock ? "-dark" : "-light");
 }
 
+// Keep the dock and the settings preview in sync for older themed Trash icons.
+static bool themedTrash(const std::string& icon) {
+    return icon == "gtk" || icon == "omarchy";
+}
+
 std::vector<SItem> buildDockItems() {
     const auto RUNNING = runningClasses();
 
@@ -256,9 +261,7 @@ std::vector<SItem> buildDockItems() {
         for (const auto& LOCATION : Locations::items()) {
             if (LOCATION.mount != MOUNTS)
                 continue;
-            // Dock stacks C: the Trash is hyprmosaic's own artwork, or the
-            // user-trash icon from the Omarchy theme's icons or GTK's
-            // (dock:trash_icon, 2026-09-24).
+            // Use the built-in Trash artwork or a themed user-trash icon.
             std::string icon = LOCATION.icon;
             if (LOCATION.uri == "trash:///") {
                 const auto WHICH = Config::getValue<std::string>(KEY_TRASH_ICON);
@@ -268,7 +271,7 @@ std::vector<SItem> buildDockItems() {
                     const auto BG = Config::dockBackgroundColor();
                     style         = 0.2126 * BG.r + 0.7152 * BG.g + 0.0722 * BG.b < 0.5 ? "light" : "dark";
                 }
-                icon = WHICH == "gtk" || WHICH == "omarchy" ?
+                icon = themedTrash(WHICH) ?
                     Stacks::themePrefix(WHICH) + LOCATION.icon :
                     BuiltinIcons::trashName(LOCATION.empty, style, Config::getValue<std::string>("plugin:hyprmosaic:dock:trash_papers"));
                 // The settings panel's Icons -> Trash: one picture per state,
@@ -350,7 +353,7 @@ SItemsKey itemsKey() {
         (Config::getValue<bool>(KEY_FOLDERS_ANYWHERE) ? 32U : 0U);
     // The icon themes and the Trash's look are strings; a change of any of them
     // is a different item list.
-    key.themes = std::hash<std::string>{}(AppSearch::omarchyIconTheme() + "|" + Locations::nautilusIconTheme() + "|" + Config::getValue<std::string>("plugin:hyprmosaic:dock:stack_icon_theme") + "|" +
+    key.themes = std::hash<std::string>{}(Locations::nautilusIconTheme() + "|" + Config::getValue<std::string>("plugin:hyprmosaic:dock:stack_icon_theme") + "|" +
                                           Config::getValue<std::string>(KEY_TRASH_ICON) + "|" + Config::getValue<std::string>("plugin:hyprmosaic:dock:trash_style") + "|" +
                                           Config::getValue<std::string>("plugin:hyprmosaic:dock:trash_papers"));
 
@@ -403,7 +406,7 @@ static void publishDockApps(const std::vector<SItem>& items) {
             for (const bool EMPTY : {true, false}) {
                 const auto ID = trashStateId(EMPTY, DARK);
                 std::string def;
-                if (WHICH == "gtk" || WHICH == "omarchy")
+                if (themedTrash(WHICH))
                     def = EMPTY ? "user-trash" : "user-trash-full";
                 else {
                     const std::string GLASS = STYLE == "light" || STYLE == "dark" || STYLE == "clear" ? STYLE : (DARK ? "light" : "dark");

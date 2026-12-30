@@ -392,10 +392,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         OvInternal::gridTileOrderReload();
         healStuckOverviewSubmap();
 
-        // `omarchy theme set` writes colors.toml and reloads Hyprland, so the
-        // reload IS the theme change as far as this plugin is concerned. Drop
-        // the palette and font caches here and the new theme is on the next
-        // frame rather than up to half a second later.
+        // Apply palette and font changes on the first frame after a reload.
         Hyprdrive::Config::invalidateThemeCache();
 
         // A reload rebuilds the dock's whole layout under whatever is flying,
@@ -842,8 +839,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     Hyprdrive::Ripple::init();
     Hyprdrive::FlightBlur::init();
 
-    // Reload can drop live window alphas until decorations are recomputed.
-    // Re-apply default-opacity (0.985 / 0.85) to already-mapped windows.
+    // Recompute the user's decoration rules for already-mapped windows.
     if (Desktop::globalWindowController())
         Desktop::globalWindowController()->updateAllWindowsDecorations();
 

@@ -81,7 +81,7 @@ static void registerConfigValuesFor() {
     // session. Read on every reload by Integration::reevaluate(); a value that is
     // not one of the three is auto, and `hyprctl hyprmosaic-integration` says so.
     addKey(makeShared<CStringValue>(KEY("integration"),
-                                    "Omarchy integration: auto, omarchy or none (omarchy = use Omarchy's menu, theme files, agents and panel; auto = omarchy on PATH, in ~/.local/share/omarchy/bin or OMARCHY_PATH set, and ~/.local/state/omarchy/current exists)",
+                                    "Omarchy integration: auto, omarchy or none (omarchy = use Omarchy's menu, agents and panel; auto = omarchy on PATH, in ~/.local/share/omarchy/bin or OMARCHY_PATH set, and ~/.local/state/omarchy/current exists)",
                                     Hyprlang::STRING{"auto"}));
     addKey(makeShared<CIntValue>(KEY("gesture_distance"), "gesture distance in pixels", 200, SIntValueOptions{.min = 1}));
     // MAGNETIC DETENT on the 3-finger workspace drag. The accumulator stays
@@ -271,14 +271,7 @@ static void registerConfigValuesFor() {
                                   "show HyprMosaic's icon in the bar's tray (on Omarchy: its bar button): click it for the settings, right-click for the "
                                   "overview, updates and About",
                                   true));
-    // TEXT SIZE (TextScale.hpp; #8). HyprMosaic's own sizes unless the user
-    // asks for another (owner, 2026-11-14: following Omarchy's size by default
-    // made his text "too small ... keep the text size the way it was before
-    // and offer an option for users to change it").
-    // One choice, so going back to the default is one click.
-    addKey(makeShared<CStringValue>(KEY("general:text_size"),
-                                    "HyprMosaic's text size: default (its own sizes), system (Omarchy's [font] base-size in shell.toml; 12 = the default) or custom "
-                                    "(general:text_scale)",
+    addKey(makeShared<CStringValue>(KEY("general:text_size"), "HyprMosaic's text size: default (its own sizes) or custom (general:text_scale)",
                                     Hyprlang::STRING{"default"}));
     addKey(makeShared<CFloatValue>(KEY("general:text_scale"), "the text size used when general:text_size is custom; 1 = HyprMosaic's own sizes", 1.F,
                                    luaRange(0.7F, 1.15F)));
@@ -685,7 +678,7 @@ static void registerConfigValuesFor() {
                                   "the wheel visits only desktops with windows, the first empty one after them and the one shown; false = every desktop number between", false));
     // Desktop switches by cause: off makes that kind of switch instant (no
     // slide or fade), the other kind unaffected. A no-op while Hyprland's
-    // workspaces animation is off (Omarchy's default).
+    // workspaces animation is off.
     addKey(makeShared<CBoolValue>(KEY("animation:desktop_keyboard"),
                                   "animate desktop switches made by a key or scroll bind (Super+1..0, Super+Tab, Super+scroll, move to desktop and follow)", true));
     addKey(makeShared<CBoolValue>(KEY("animation:desktop_focus"),
@@ -730,9 +723,9 @@ static void registerConfigValuesFor() {
     addKey(makeShared<CBoolValue>(KEY("dock:builtin_icons"),
                                   "dock stacks: hyprmosaic's own empty-stack artwork (false = the folder icon)", true));
     addKey(makeShared<CStringValue>(KEY("dock:stack_icon_theme"),
-                                    "dock stacks: icon theme for stacks and their files -- auto (the Omarchy theme's icons on Omarchy, else GTK's), omarchy (alias of auto) or gtk",
+                                    "dock stacks: icon theme for stacks and their files -- auto (Nautilus icon theme when available, otherwise GTK) or gtk",
                                     Hyprlang::STRING{"auto"}));
-    addKey(makeShared<CStringValue>(KEY("dock:trash_icon"), "dock: the Trash's icon -- hyprmosaic (its own artwork), gtk, or omarchy (the Omarchy theme's; gtk elsewhere)", Hyprlang::STRING{"hyprmosaic"}));
+    addKey(makeShared<CStringValue>(KEY("dock:trash_icon"), "dock: the Trash's icon -- hyprmosaic (its own artwork) or gtk", Hyprlang::STRING{"hyprmosaic"}));
     addKey(makeShared<CStringValue>(KEY("dock:trash_style"), "dock: hyprmosaic Trash glass -- auto (follows the theme), light, dark or clear",
                                     Hyprlang::STRING{"auto"}));
     addKey(makeShared<CStringValue>(KEY("dock:trash_papers"), "dock: what fills hyprmosaic's full Trash -- white or color", Hyprlang::STRING{"white"}));

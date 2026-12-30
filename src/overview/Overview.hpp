@@ -786,7 +786,7 @@ class COverview : public IOverview {
     // the instant it unmaps and its tile vanished between two frames -- the
     // compositor animates the real window out, but that happens at the window's
     // own position, which the overview is not showing. This is the overview's
-    // own copy of that animation, on Omarchy's windowsOut curve.
+    // own copy of that animation, using Hyprland's windowsOut settings.
     //
     // The SNAPSHOT is the whole reason this is a framebuffer and not a window
     // pointer: the surface dies at unmap, which is exactly why Hyprland's

@@ -1,13 +1,7 @@
 #pragma once
 
-// INTEGRATION -- THE one answer to "is this an Omarchy desktop?" (native port,
-// docs/native/OMARCHY-AUDIT.md P0-1). HyprMosaic runs on plain Hyprland 0.56 with
-// no Omarchy anywhere, and on Omarchy exactly as it always has; everything that
-// only makes sense on Omarchy (the menu column, `omarchy-launch-tui` agents, the
-// default-agent file, colors.toml, the settings panel, Mosaic's Super+Shift+R
-// takeover...) asks HERE instead of stat()ing its own Omarchy path. A second
-// private check is a second answer, and two answers disagree on exactly the
-// machines that matter: fedora's hyprtest has Omarchy state files and no Omarchy.
+// The menu, agent launcher and settings panel share one desktop detection
+// rule. A previous install can leave its state directory behind.
 //
 // The rule (precedence, values, why both halves of auto) is in IntegrationRule.hpp.
 // In one line: HYPRMOSAIC_NO_OMARCHY=1 > HYPRMOSAIC_INTEGRATION > the config key

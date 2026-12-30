@@ -606,8 +606,8 @@ void COverview::render() {
     OpenProf::gpuMark("cardwp");
 
     // The wallpaper canvas is still the monitor fill; the cards float on top
-    // of it. Blur it the way the Omarchy lockscreen blurs its wallpaper, then
-    // dim 80% black, both faded with open progress so a swipe does not slam
+    // of it. Apply the configured backdrop blur and dim 80% black,
+    // both faded with open progress so a swipe does not slam
     // them on. Cards keep the undimmed, unblurred fill captured above.
     // Flush BEFORE the cards so the scrim cannot land on top of the card fill.
     {
@@ -729,7 +729,7 @@ void COverview::render() {
     // option wiped strip + search-result frost entirely.
     // The detent badge frosts the digit itself, and does so whatever the theme
     // does with window blur -- the same stance the overview BACKDROP already
-    // takes, which blurs the wallpaper even when Omarchy windows do not. So the
+    // takes, which blurs the wallpaper even when window blur is off. So the
     // capture has to run for the badge as well, with the flag forced for its
     // duration exactly as updateBackdropBlurCache forces it around its own.
     //

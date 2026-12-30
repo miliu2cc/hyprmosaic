@@ -670,8 +670,7 @@ SP<Render::ITexture> appIcon(const std::string& iconName, bool tintWhite, bool p
     const auto T0  = Prof::clock::now();
     auto       UP0 = T0;
 
-    // "@<theme>:<name>": that icon from another theme (dock stacks, 2026-09-24:
-    // the stacks and the Trash follow the Omarchy theme's icons, or GTK's).
+    // "@<theme>:<name>" selects a specific theme for file manager icons.
     // Never decoded before its size is known: an icon the size of a wall
     // would be decoded whole, on this thread (ImageGuard.hpp). Refused, it
     // draws as the generic tile below.
@@ -884,14 +883,9 @@ static SP<Render::ITexture> textImpl(const std::string& str, const CHyprColor& c
     if (str.empty())
         return nullptr;
 
-    // Empty family used to rasterise Hyprland's default Sans. Omarchy's font
-    // lives on the fontconfig monospace alias (`omarchy font set`); callers
-    // that do not pin a family inherit that. Bound by REFERENCE: themeFontFamily
-    // hands back its cache, and this runs on every probe.
+    // Keep a reference to the cached family on this hot path.
     const std::string& FAMILY = fontFamily.empty() ? Hyprdrive::Config::themeFontFamily() : fontFamily;
-    // Every caller's size is one drawn against Omarchy's default text size; it
-    // follows the size the system is set to (TextScale.hpp, #8). Before the
-    // cache key, which holds it.
+    // Cache text at its final, scaled size.
     fontSize = Hyprdrive::TextScale::scaled(fontSize, Hyprdrive::Config::themeTextScale());
 
     // A label that FITS is the same pixels at any maxWidth (renderText sizes
@@ -1091,9 +1085,6 @@ SP<Render::ITexture> textWrapped(const std::string& str, const CHyprColor& color
     }
 
     const std::string& FAMILY = fontFamily.empty() ? Hyprdrive::Config::themeFontFamily() : fontFamily;
-    // Every caller's size is one drawn against Omarchy's default text size; it
-    // follows the size the system is set to (TextScale.hpp, #8). Before the
-    // cache key, which holds it.
     fontSize = Hyprdrive::TextScale::scaled(fontSize, Hyprdrive::Config::themeTextScale());
     const std::string  KEY    = std::format("{}\x1f{}\x1f{:x}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}", str, FAMILY, color.getAsHex(), fontSize, maxW, maxH, weight, (italic ? 1 : 0) | (centred ? 2 : 0));
     if (const auto IT = g_wrapCache.find(KEY); IT != g_wrapCache.end())

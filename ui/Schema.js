@@ -74,7 +74,7 @@ var sections = [
       ]},
       { title: "Text", rows: [
         { type: "choice", key: P + "general:text_size", label: "Text size",
-          desc: "Default is HyprMosaic\u2019s own text size. Match the system follows Omarchy\u2019s text size (omarchy display text size). Custom is the size you set below." },
+          desc: "Choose Custom to adjust HyprMosaic\u2019s text size with the slider below." },
         { type: "slider", key: P + "general:text_scale", label: "Custom size", min: 0.7, max: 1.15, step: 0.05, fmt: "percent", when: "textCustom",
           desc: "100% is the default size." }
       ]},
@@ -262,12 +262,11 @@ var sections = [
         { type: "speed", key: P + "anim_scale", label: "Speed", when: "motionOn",
           desc: "Scales every hyprmosaic animation at once." }
       ]},
-      // Hyprland's own desktop slide, by what caused the switch. Off makes that
-      // kind instant; nothing changes while the compositor does not animate
-      // desktops at all (Omarchy's default) or with the overview open.
+      // The per-trigger switches apply while desktop slides are enabled
+      // and the overview is closed.
       { title: "Desktop changes", rows: [
         { type: "toggle", key: "animations:workspaces", label: "Slide between desktops", when: "compositorAnimOn",
-          desc: "Hyprland's own desktop-change animation. Omarchy's look ships it off; the two switches below only act while it is on." },
+          desc: "Use Hyprland's slide animation when switching desktops. Choose which actions trigger it below." },
         { type: "toggle", key: P + "animation:desktop_keyboard", label: "Animate desktop changes from keys", when: "desktopSlideOn",
           desc: "Slide when a key or the scroll wheel changes the desktop: Super+1…0, Super+Tab, Super+scroll, moving a window along with you." },
         { type: "toggle", key: P + "animation:desktop_focus", label: "Animate desktop changes when focus moves", when: "desktopSlideOn",

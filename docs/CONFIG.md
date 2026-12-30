@@ -17,7 +17,7 @@ Prefix: `plugin:hyprmosaic:`
 
 | key | type | default | range | description |
 | --- | --- | --- | --- | --- |
-| `integration` | string | `"auto"` |  | Omarchy integration: auto, omarchy or none (omarchy = use Omarchy's menu, theme files, agents and panel; auto = omarchy on PATH, in ~/.local/share/omarchy/bin or OMARCHY_PATH set, and ~/.local/state/omarchy/current exists) |
+| `integration` | string | `"auto"` |  | Omarchy integration: auto, omarchy or none (omarchy = use Omarchy's menu, agents and panel; auto = omarchy on PATH, in ~/.local/share/omarchy/bin or OMARCHY_PATH set, and ~/.local/state/omarchy/current exists) |
 | `gesture_distance` | int | `200` | >= 1 | gesture distance in pixels |
 | `gesture_detent` | float | `0.35` | 0 .. 0.9 | magnetic detent strength on the 3-finger workspace drag; 0 = linear |
 | `gesture_detent_label` | int | `1` | 0 .. 1 | show the workspace name pill on the card the workspace drag is settling on |
@@ -138,8 +138,8 @@ Prefix: `plugin:hyprmosaic:dock:`
 | `cpu_pulse_color` | color | `0xFFFF3B30` |  | dock: the colour a busy app's dots pulse to (dock:cpu_pulse) |
 | `stack_fan_straight` | bool | `false` |  | dock stacks: fan the files out in a straight column instead of the arc (no sideways drift, no tilt) |
 | `builtin_icons` | bool | `true` |  | dock stacks: hyprmosaic's own empty-stack artwork (false = the folder icon) |
-| `stack_icon_theme` | string | `"auto"` |  | dock stacks: icon theme for stacks and their files -- auto (the Omarchy theme's icons on Omarchy, else GTK's), omarchy (alias of auto) or gtk |
-| `trash_icon` | string | `"hyprmosaic"` |  | dock: the Trash's icon -- hyprmosaic (its own artwork), gtk, or omarchy (the Omarchy theme's; gtk elsewhere) |
+| `stack_icon_theme` | string | `"auto"` |  | dock stacks: icon theme for stacks and their files -- auto (Nautilus icon theme when available, otherwise GTK) or gtk |
+| `trash_icon` | string | `"hyprmosaic"` |  | dock: the Trash's icon -- hyprmosaic (its own artwork) or gtk |
 | `trash_style` | string | `"auto"` |  | dock: hyprmosaic Trash glass -- auto (follows the theme), light, dark or clear |
 | `trash_papers` | string | `"white"` |  | dock: what fills hyprmosaic's full Trash -- white or color |
 | `background_color` | color | `0` |  | hyprgnomedock: pill hue (alpha 0 = theme:background, else the palette file's background, else misc:background_color; opacity is background_opacity) |
@@ -220,7 +220,7 @@ Prefix: `plugin:hyprmosaic:general:`
 | `scratchpad_close_with_overview` | bool | `true` |  | the overview's toggle (Super) hides a shown scratchpad, with its close animation, as it opens or closes the overview. Off: the scratchpad stays up over the overview and after it |
 | `input_method` | bool | `true` |  | type into HyprMosaic's own text fields (the overview's search, the dock menu's filter and Rename, the stack pane) through your input method (fcitx5, ibus) when one is running: its composition and candidate window, as in any app |
 | `tray_icon` | bool | `true` |  | show HyprMosaic's icon in the bar's tray (on Omarchy: its bar button): click it for the settings, right-click for the overview, updates and About |
-| `text_size` | string | `"default"` |  | HyprMosaic's text size: default (its own sizes), system (Omarchy's [font] base-size in shell.toml; 12 = the default) or custom (general:text_scale) |
+| `text_size` | string | `"default"` |  | HyprMosaic's text size: default (its own sizes) or custom (general:text_scale) |
 | `text_scale` | float | `1` | 0.7 .. 1.15 | the text size used when general:text_size is custom; 1 = HyprMosaic's own sizes |
 | `open_tiled` | bool | `false` |  | windows float only when you float them: a window the app opens floating (a dialog, a fixed-size window, Wine and Proton's too) is tiled, on every desktop -- Mosaic desktops always do this; float rules, the hyprmosaic-float tag, splash screens and tool palettes still float |
 

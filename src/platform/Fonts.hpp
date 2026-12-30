@@ -1,22 +1,11 @@
 #pragma once
 
-// FONTCONFIG, ASKED PROPERLY (native port, docs/native/OMARCHY-AUDIT.md A14 /
-// A15). Two questions the plugin used to answer by guessing:
+// Fontconfig resolves the user's monospace family with the same pattern
+// substitutions Pango uses.
 //
-//   * "Which family is the user's monospace?" -- answered on Omarchy by the
-//     first <string> in ~/.config/fontconfig/fonts.conf (where `omarchy font
-//     set` writes it; Config.cpp keeps that path for Omarchy). A regex over
-//     fonts.conf picks up aliases and reject entries just as happily, so off
-//     Omarchy it is FcFontMatch on the pattern, with the config's own
-//     substitutions applied -- the family pango would end up drawing anyway.
-//
-//   * "Is there a font for the UI glyphs?" (Glyphs.hpp) -- the code named
-//     "JetBrainsMono Nerd Font" and hoped. Now every installed family that
-//     covers the folder glyph (U+F07C, which no ligature table uses) is scored
-//     on how many of Glyphs::named() it covers; one that covers at least
-//     MIN_COVERAGE of them is THE icon font, and any codepoint it lacks falls
-//     to Glyphs' own SVG. "JetBrainsMono Nerd Font" wins whenever it
-//     qualifies, so an Omarchy install renders exactly what it always did.
+// Icon candidates must cover the folder glyph (U+F07C) and at least
+// MIN_COVERAGE of Glyphs::named(). Prefer JetBrainsMono Nerd Font when it
+// qualifies. Missing glyphs fall back to the built-in SVGs.
 //
 // fontconfig only -- no Hyprland, pango or cairo -- so tests/unit/fonts_test.cpp
 // runs it on the host against a FONTCONFIG_FILE it writes. Everything here is

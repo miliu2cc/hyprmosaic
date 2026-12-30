@@ -9,8 +9,8 @@
 --   strip      squared). Dock rounding stays 24.
 --   blur       decoration:blur:*                  -> dock/search frost; off when
 --              decoration:blur:enabled is false
---   canvas     plugin:hyprmosaic:blur              -> dimmed, blurred wallpaper behind
---              the cards (its own constants), not window blur
+--   canvas     plugin:hyprmosaic:backdrop         -> dimmed wallpaper behind the cards
+--              with decoration:blur:* parameters even when window blur is off
 --   shadows    decoration:shadow:*                -> plugin shadow at -1
 --   dock pill  theme:background / palette_file /   -> dockBackgroundColor()
 --              misc:background_color, at decoration:inactive_opacity

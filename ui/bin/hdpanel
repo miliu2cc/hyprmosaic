@@ -10,8 +10,6 @@ omarchy-plugin/HyprMosaicPanel.qml in the Omarchy shell and settings/ on plain
 Hyprland -- run this same file. Where the two desktops differ it asks
 integration() (Integration.hpp's answer, through scripts/hyprmosaic-integration)
 and never stat()s an Omarchy path of its own:
-  - compositor animations back on: Omarchy's looknfeel leaves on Omarchy, a
-    snapshot of the user's own `hyprctl animations -j` elsewhere;
   - Mosaic's chords: plugin:hyprmosaic:mosaic:cycle_bind / focus_binds. The
     cycle defaults to Super+Shift+R on both desktops. Automatic directional
     focus binds apply only to Omarchy.
@@ -81,7 +79,6 @@ TILE_ORDERS = [
 ]
 TEXT_SIZES = [
     {"value": "default", "label": "Default"},
-    {"value": "system", "label": "Match the system"},
     {"value": "custom", "label": "Custom"},
 ]
 # plugin:hyprmosaic:search:results_text_size (TextScale::resultsScale).
@@ -279,11 +276,8 @@ KEY_META = [
     _k(PLUGIN + "dock:blur_passes", "int", "dock", -1, min=-1, max=8),
     # Animation
     _k("animations:enabled", "bool", "animation", True),
-    # Hyprland's `workspaces` animation leaf ("Slide between desktops"). Not an
-    # option getoption knows: read from `hyprctl animations` and written as an
-    # hl.animation leaf. Omarchy's looknfeel (and configs copied from it) turn
-    # it off, which leaves the two desktop-change switches below with nothing
-    # to act on.
+    # Read the workspaces leaf from `hyprctl animations` and write it with
+    # hl.animation. The desktop-change switches below depend on this leaf.
     _k("animations:workspaces", "bool", "animation", True),
     _k(PLUGIN + "anim_scale", "float", "animation", 1.0, min=0, max=10),
     _k(PLUGIN + "animation:curve", "enum", "animation", "hyprmosaic", options=CURVES),
@@ -582,29 +576,6 @@ def getoption(key):
     return None
 
 
-# Omarchy looknfeel.lua sets these as overridden leaves. animations.enabled
-# alone does not clear them, so compositor-off has to disable each one and
-# compositor-on has to restore the shipped curves.
-OMARCHY_ANIM_LEAVES = [
-    ("global", True, 10, "default", None),
-    ("border", True, 5.39, "easeOutQuint", None),
-    ("windows", True, 3.79, "easeOutQuint", None),
-    ("windowsIn", True, 4.1, "easeOutQuint", "popin 87%"),
-    ("windowsOut", True, 1.49, "linear", "popin 87%"),
-    ("fadeIn", True, 1.73, "almostLinear", None),
-    ("fadeOut", True, 1.46, "almostLinear", None),
-    ("fade", True, 3.03, "quick", None),
-    ("fadeSwitch", False, None, None, None),
-    ("layers", True, 3.81, "easeOutQuint", None),
-    ("layersIn", True, 4, "easeOutQuint", "fade"),
-    ("layersOut", True, 1.5, "linear", "fade"),
-    ("fadeLayersIn", True, 1.79, "almostLinear", None),
-    ("fadeLayersOut", True, 1.39, "almostLinear", None),
-    ("workspaces", False, None, None, None),
-    ("specialWorkspace", True, 3, "easeOutQuint", "slidevert"),
-]
-
-
 # Why the last eval_lua failed: Hyprland's own words, for ApplyFailed.
 _EVAL_ERROR = ""
 
@@ -671,9 +642,7 @@ def anim_leaf_lua(leaf, enabled, speed=None, curve=None, style=None):
     return "hl.animation({ %s })" % ", ".join(fields)
 
 
-# "Slide between desktops": the workspaces leaf as the switch turns it on.
-# easeOutQuint is Omarchy's windows/layers curve; a config without it gets
-# Hyprland's "default" bezier rather than a name that is not there.
+# "Slide between desktops" uses easeOutQuint when the user has defined it.
 SLIDE_KEY = "animations:workspaces"
 
 
@@ -691,22 +660,6 @@ def workspace_slide_live():
             return bool(a.get("enabled"))
     return None
 
-
-# Extra leaves Omarchy does not override; disable them explicitly so they
-# cannot keep animating via inherit-as-true (internalEnabled -1).
-DISABLE_EXTRA_LEAVES = ("windowsMove",)
-
-
-# ------------------------------------------------- animations off Omarchy (A19)
-#
-# OMARCHY_ANIM_LEAVES is Omarchy's looknfeel.lua, and its beziers
-# (easeOutQuint, almostLinear, quick) exist only because looknfeel defines
-# them: replayed on plain Hyprland it named curves that are not there. So off
-# Omarchy, "animations back on" restores the USER'S tree instead -- every
-# overridden leaf as `hyprctl animations -j` reported it the moment before they
-# were switched off, kept in panel.json as animSnapshot. With no snapshot (they
-# were off before this ran, e.g. since the last boot via 40-panel.lua) the
-# honest restore is a re-parse of the user's own config: set_keys reloads.
 
 def anim_tree():
     """-> (leaves, bezier names) from `hyprctl animations -j`, or ([], set())."""
@@ -727,7 +680,7 @@ def snapshot_animations(store):
     Only while animations are still on: a snapshot of an already-disabled tree
     would "restore" everything to off. Overridden leaves only -- the rest
     inherit from their parent and come back with it."""
-    if omarchy() or getoption("animations:enabled") in (0, False):
+    if getoption("animations:enabled") in (0, False):
         return
     leaves, _ = anim_tree()
     snap = [{k: a.get(k) for k in ("name", "enabled", "speed", "bezier", "style")} for a in leaves if a.get("overridden")]
@@ -736,54 +689,45 @@ def snapshot_animations(store):
 
 
 def anim_disable_names(store):
-    """Every leaf to switch off: Omarchy's list there; elsewhere every leaf the
-    user overrides (live or remembered), plus global, which the rest inherit."""
-    if omarchy():
-        return [leaf for leaf, *_ in OMARCHY_ANIM_LEAVES] + list(DISABLE_EXTRA_LEAVES)
+    """Disable global, the user's overrides and inherited window motion."""
     names = ["global"]
     for a in (store or {}).get("animSnapshot") or []:
         if a.get("name") and a["name"] not in names:
             names.append(a["name"])
-    for leaf in DISABLE_EXTRA_LEAVES:
-        if leaf not in names:
-            names.append(leaf)
+    # Inherited windowsMove can keep animating (internalEnabled -1).
+    if "windowsMove" not in names:
+        names.append("windowsMove")
     return names
 
 
 def anim_restore_lines(store):
-    """hl.animation lines putting the remembered tree back, or None (no
-    snapshot: the caller reloads). A curve that is gone since the snapshot falls
-    back to Hyprland's own `default` rather than naming a missing bezier."""
-    if omarchy():
-        return [anim_leaf_lua(leaf, on, speed, curve, style) for leaf, on, speed, curve, style in OMARCHY_ANIM_LEAVES]
-    snap = (store or {}).get("animSnapshot") or []
-    if not snap:
+    """Replay animation overrides, or request a config reload with None."""
+    overrides = {a["name"]: a for a in (store or {}).get("animSnapshot") or []}
+    if not overrides:
         return None
+    # Disabling windowsMove made it explicit. Restore the values it inherited
+    # from windows or, if windows itself inherited, from global.
+    if "windowsMove" not in overrides:
+        parent = overrides.get("windows") or overrides.get("global")
+        if not parent:
+            return None
+        overrides["windowsMove"] = dict(parent, style="")
     _, beziers = anim_tree()
     lines = []
-    for a in snap:
-        curve = a.get("bezier") or None
-        if curve and beziers and curve not in beziers:
+    for name, a in overrides.items():
+        curve = a.get("bezier") or "default"
+        # hyprctl lists only Bezier definitions. Reload to resolve springs
+        # against the user's current hl.curve declarations.
+        if a.get("enabled") and curve.startswith("spring:"):
+            return None
+        if beziers and curve not in beziers:
             curve = "default"
-        speed = a.get("speed")
-        lines.append(anim_leaf_lua(a["name"], bool(a.get("enabled")), speed if speed else None, curve, a.get("style") or None))
-    # The extra leaves were switched off explicitly, which makes them
-    # overridden: they no longer inherit, so they come back on explicitly too,
-    # at global's speed and curve (what they inherited before).
-    named = {a.get("name") for a in snap}
-    glob = next((a for a in snap if a.get("name") == "global"), None) or {}
-    for leaf in DISABLE_EXTRA_LEAVES:
-        if leaf not in named:
-            curve = glob.get("bezier") or None
-            if curve and beziers and curve not in beziers:
-                curve = "default"
-            lines.append(anim_leaf_lua(leaf, True, glob.get("speed") or 1, curve or "default"))
+        lines.append(anim_leaf_lua(name, a.get("enabled"), a.get("speed") or 1, curve, a.get("style")))
     return lines
 
 
 def compositor_anim_lua(enabled, store=None):
-    """-> (lua, restored). restored is False when the leaves could not be put
-    back from a snapshot and only a reload will (off Omarchy, no snapshot)."""
+    """Return (lua, restored). The caller reloads if the snapshot could not be replayed."""
     lines = ["hl.config({ animations = { enabled = %s } })" % lua_lit(bool(enabled))]
     restored = True
     if enabled:
@@ -804,7 +748,7 @@ _NEEDS_RELOAD = False
 
 
 def apply_live_many(pairs, store=None):
-    """Omarchy uses the Lua config parser; hyprctl keyword is a no-op. eval hl.config."""
+    """Apply settings to the running compositor through its Lua API."""
     global _NEEDS_RELOAD
     anim = None
     slide = None
@@ -826,8 +770,7 @@ def apply_live_many(pairs, store=None):
         store = store if store is not None else load_store()
         if not anim:
             snapshot_animations(store)
-        # Live on must restore leaves because looknfeel.lua (or the user's own
-        # animation lines) is not re-run.
+        # A live toggle needs to restore the user's animation overrides.
         lua, restored = compositor_anim_lua(anim, store)
         if not eval_lua(lua):
             return False
@@ -877,15 +820,22 @@ RETIRED_KEYS = (
 )
 
 
+def normalize_text_size(keys):
+    # Older Lua fragments and saved power profiles can still select this mode.
+    key = PLUGIN + "general:text_size"
+    if keys.get(key) == "system":
+        keys[key] = "default"
+
+
 def load_store():
     if STORE.exists():
         try:
             store = json.loads(STORE.read_text())
-            for key in RETIRED_KEYS:
-                store.get("keys", {}).pop(key, None)
-                for profile in store.get("profiles", {}).values():
-                    if isinstance(profile, dict):
-                        profile.pop(key, None)
+            for keys in (store.get("keys", {}), *store.get("profiles", {}).values()):
+                if isinstance(keys, dict):
+                    normalize_text_size(keys)
+                    for key in RETIRED_KEYS:
+                        keys.pop(key, None)
             return store
         except ValueError:
             pass
@@ -988,22 +938,20 @@ def compose_fragment(machine, existing_path):
 
 def write_panel_fragment(store):
     keys = {k: v for k, v in store.get("keys", {}).items() if k not in RETIRED_KEYS}
+    normalize_text_size(keys)  # refresh --offline reads the store directly.
     anim = keys.pop("animations:enabled", None)
     slide = keys.pop(SLIDE_KEY, None)
     body = [
         "-- hyprmosaic fragment 40-panel -- written by the HyprMosaic settings (hdpanel).",
         "-- MACHINE-OWNED above the raw-snippet marker. Keybindings v2.",
     ]
-    # animations.enabled is a compositor key. Keep it (and leaf disables)
-    # outside hyprmosaic_loaded() so a reload cannot re-enable Omarchy's
-    # looknfeel leaves (or the user's own) before the plugin guard runs.
+    # Keep compositor animation overrides active even while the plugin loads.
     if anim is not None:
         body.append("hl.config({ animations = { enabled = %s } })" % lua_lit(bool(anim)))
         if not anim:
             for leaf in anim_disable_names(store):
                 body.append(anim_leaf_lua(leaf, False))
-    # After the user's own animation lines (fragments load last), so the
-    # switch wins over a looknfeel that turned the leaf off.
+    # Apply the saved slide preference after the user's animation rules.
     if slide is not None and anim is not False:
         body.append(workspace_slide_lua(slide))
     tree = {}
@@ -1477,6 +1425,7 @@ def live_keys():
     slide = workspace_slide_live()
     if slide is not None:
         out[SLIDE_KEY] = slide
+    normalize_text_size(out)
     return out
 
 
@@ -2576,9 +2525,7 @@ def set_keys(pairs, preview=False):
             store["roundedRadius"] = int(value)
     commit_store(store, before, rebind=any(key in RELOAD_KEYS for key, _ in coerced))
     if _NEEDS_RELOAD:
-        # Animations back on with no snapshot to restore them from (off
-        # Omarchy): 40-panel.lua no longer switches them off, so a re-parse
-        # brings back exactly what the user's config says.
+        # 40-panel.lua now lets the user's animation rules take effect again.
         hyprctl("reload")
     return coerced
 

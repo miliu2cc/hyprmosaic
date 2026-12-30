@@ -13,11 +13,8 @@
 // (the dock's Get Info -> App Icon row, the `settings` dispatcher) goes through
 // open(), so the two desktops cannot drift apart.
 //
-// The app also needs the colours hyprmosaic itself draws with, so it looks like
-// the dock and the overview rather than like a stock Qt window. Those are
-// DERIVED (Config.hpp: unset keys read Hyprland's live values, then Omarchy's
-// colors.toml on Omarchy), and re-deriving them in QML would be a second copy of
-// that logic to drift. So the plugin answers it:
+// The app uses the same resolved colours as the dock and overview. The
+// plugin exposes them to QML through these commands:
 //
 //   hyprctl hyprmosaic-theme      background/foreground/... one per line
 //   hyprctl hyprmosaic-theme -j   {"background": "#AARRGGBB", ..., "font": "...",

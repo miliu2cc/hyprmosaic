@@ -6,12 +6,9 @@ without a compositor (native port B1, A18-A20). Part of `make check`.
     its Schema.js / Model.js / mark are the panel's own files (symlinks), so
     the two front ends cannot drift: Quickshell refuses imports from outside the
     app's directory, which is why they are links and not ../ imports;
-  - hdpanel, Omarchy forced: animation leaves and Mosaic binds are what they
-    were before the port (the same lines, Mosaic's inside hyprmosaic_omarchy());
-  - hdpanel, plain Hyprland: auto takes the cycle chord and leaves the arrows free,
-    "none" takes nothing; animations come back from the user's own snapshot,
-    with a vanished curve falling back to `default`, and with no snapshot a
-    reload is asked for instead of Omarchy's curves;
+  - hdpanel's automatic Mosaic binds include the arrow keys only on Omarchy;
+  - both desktops restore the user's animation snapshot, fall back to
+    `default` for vanished curves and request a reload with no snapshot;
   - the hyprmosaic-settings launcher on Omarchy: the panel when the Omarchy
     shell answers, the standalone app when it does not.
 """
@@ -25,6 +22,7 @@ import sys
 import tempfile
 import importlib.util
 from importlib.machinery import SourceFileLoader
+from unittest.mock import patch
 
 # python3 on PATH is this interpreter, not a version manager's shim (issue #15).
 import pathlib as _pl, sys as _sys
@@ -81,11 +79,6 @@ def load(integration):
 path_save = os.environ.get("PATH", "")
 om = load("omarchy")
 check("integration forced omarchy", om.integration() == "omarchy")
-off, _ = om.compositor_anim_lua(False, {})
-on, restored = om.compositor_anim_lua(True, {})
-check("omarchy: off disables Omarchy's leaves + windowsMove",
-      all("leaf = '%s', enabled = false" % l[0] in off for l in om.OMARCHY_ANIM_LEAVES) and "windowsMove" in off)
-check("omarchy: on restores looknfeel's curves", restored and "easeOutQuint" in on and "popin 87%" in on)
 lines = "\n".join(om.mosaic_lua({"keys": {om.MOSAIC_ON: True}}))
 check("omarchy: auto = Super+Shift+R + Super+arrows, under hyprmosaic_omarchy()",
       "if hyprmosaic_omarchy and hyprmosaic_omarchy() then" in lines and "hl.unbind('SUPER + SHIFT + R')" in lines and "SUPER + LEFT" in lines)
@@ -109,20 +102,52 @@ check("none: auto focus binds only inside hyprmosaic_omarchy()",
 lines = om.mosaic_lua({"keys": {om.MOSAIC_ON: True}})
 check("omarchy: the cycle bind is unchanged (Super+Shift+R -> the script beside hdpanel)",
       "hl.bind('SUPER + SHIFT + R', hl.dsp.exec_cmd('/x/hd-layout-cycle'), { description = 'Cycle workspace layout' })" in lines)
-store = {"animSnapshot": [
+
+overrides = [
     {"name": "global", "enabled": True, "speed": 8.0, "bezier": "default", "style": ""},
-    {"name": "windows", "enabled": True, "speed": 4.0, "bezier": "snappy", "style": "popin 80%"},
-]}
-off, _ = na.compositor_anim_lua(False, store)
-check("none: off disables global + the user's own leaves",
-      "leaf = 'global', enabled = false" in off and "leaf = 'windows', enabled = false" in off
-      and "easeOutQuint" not in off and "fadeLayersIn" not in off)
-on, restored = na.compositor_anim_lua(True, store)
-check("none: on restores the snapshot, not looknfeel",
-      restored and "bezier = 'snappy'" in on and "style = 'popin 80%'" in on and "easeOutQuint" not in on)
-check("none: windowsMove comes back explicitly", "leaf = 'windowsMove', enabled = true" in on)
-_, restored = na.compositor_anim_lua(True, {})
-check("none: no snapshot -> reload asked for", restored is False)
+    {"name": "windowsOut", "enabled": True, "speed": 4.0, "bezier": "snappy", "style": "popin 80%"},
+]
+leaves = [dict(a, overridden=True) for a in overrides] + [{"name": "border", "overridden": False}]
+for backend in (om, na):
+    desktop = backend.integration()
+    store = {"keys": {backend.SLIDE_KEY: False}}
+    with patch.object(backend, "getoption", return_value=True), \
+         patch.object(backend, "anim_tree", return_value=(leaves, {"default", "snappy"})) as tree, \
+         patch.object(backend, "eval_lua", return_value=True) as apply:
+        backend.apply_live_many([("animations:enabled", False)], store)
+        check(f"{desktop}: snapshot keeps only overridden animations", store.get("animSnapshot") == overrides)
+        off = apply.call_args.args[0]
+        check(f"{desktop}: off disables global, overrides and windowsMove",
+              re.findall(r"leaf = '([^']+)', enabled = false", off) == ["global", "windowsOut", "windowsMove"])
+        backend.apply_live_many([("animations:enabled", True)], store)
+        on, slide = [call.args[0] for call in apply.call_args_list[-2:]]
+        check(f"{desktop}: on restores the user's closing animation",
+              "leaf = 'windowsOut', enabled = true" in on and "bezier = 'snappy'" in on and "style = 'popin 80%'" in on)
+        check(f"{desktop}: windowsMove inherits global when windows has no override",
+              "leaf = 'windowsMove', enabled = true, speed = 8.0, bezier = 'default'" in on)
+        check(f"{desktop}: saved desktop slide preference wins", "leaf = 'workspaces', enabled = false" in slide)
+        tree.return_value = (leaves, {"default"})
+        on, restored = backend.compositor_anim_lua(True, store)
+        check(f"{desktop}: a missing curve falls back to default",
+              restored and "bezier = 'default', style = 'popin 80%'" in on)
+        _, restored = backend.compositor_anim_lua(True, {})
+        check(f"{desktop}: no snapshot requests a reload", restored is False)
+
+with patch.object(na, "anim_tree", return_value=([], {"default", "snappy"})):
+    windows = dict(overrides[1], name="windows")
+    store = {"animSnapshot": [*overrides, windows]}
+    on, _ = na.compositor_anim_lua(True, store)
+    check("windowsMove inherits the windows curve without its popin style",
+          "leaf = 'windowsMove', enabled = true, speed = 4.0, bezier = 'snappy' }" in on)
+    windows["enabled"] = False
+    on, _ = na.compositor_anim_lua(True, store)
+    check("windowsMove stays off with its parent", "leaf = 'windowsMove', enabled = false" in on)
+    store["animSnapshot"].append(dict(overrides[0], name="windowsMove", speed=2.0))
+    on, _ = na.compositor_anim_lua(True, store)
+    check("explicit windowsMove wins over its parent", "leaf = 'windowsMove', enabled = true, speed = 2.0" in on)
+    _, restored = na.compositor_anim_lua(True, {"animSnapshot": [dict(overrides[0], bezier="spring:snappy")]})
+    check("spring curves are resolved by reloading the config", restored is False)
+
 with tempfile.TemporaryDirectory() as d:
     na.FRAGDIR = pathlib.Path(d)
     na.NATIVE_LAYOUTS = na.FRAGDIR / "45-workspace-layouts.lua"
@@ -255,13 +280,19 @@ with tempfile.TemporaryDirectory() as d:
     offline = load("none")
     offline.FRAGDIR = pathlib.Path(d)
     offline.STORE = offline.FRAGDIR / "panel.json"
-    saved = {"keys": {old_dock_key: True, offline.MOSAIC_CYCLE: "SUPER + M"},
+    text_size = offline.PLUGIN + "general:text_size"
+    saved = {"keys": {old_dock_key: True, offline.MOSAIC_CYCLE: "SUPER + M", text_size: "system"},
+             "profiles": {"ac": {text_size: "system"}, "battery": {text_size: "custom"}},
              "binds": {"minimize": False}, "bindChords": {"restore": "SUPER + ALT + N"}}
     offline.STORE.write_text(json.dumps(saved))
     panel_path = offline.FRAGDIR / offline.PANEL_FRAG
     panel_path.write_text("-- stale bindings\n" + offline.BEGIN + "\n-- keep me\n" + offline.END + "\n")
     offline.main(["hdpanel", "refresh", "--offline"])
     frag = panel_path.read_text()
+    loaded = offline.load_store()
+    check("retired text size falls back to default in the fragment, settings and power profiles",
+          "text_size = 'default'" in frag and loaded["keys"][text_size] == "default"
+          and loaded["profiles"]["ac"][text_size] == "default" and loaded["profiles"]["battery"][text_size] == "custom")
     check("offline refresh: keeps custom chords and disabled switches",
           "hl.bind('SUPER + M'" in frag and "hl.bind('SUPER + ALT + N'" in frag
           and "hl.bind('SUPER + N'" not in frag and "hl.bind('SUPER + SHIFT + R'" not in frag)

@@ -249,11 +249,9 @@ namespace Hyprdrive::Stacks {
     void expectJobFor(const std::string& stackPath);
     // Appended to a stack's tooltip: "Folder not found", a recent trash error, or "".
     std::string tooltipSuffix(const std::string& stackPath);
-    // A stack icon name in the icon theme dock:stack_icon_theme picks: the
-    // Omarchy theme's (default) or GTK's. Returns "@<theme>:<name>" for
-    // OverviewRender::appIcon, or `name` itself for the GTK one.
+    // Auto follows the file manager's theme. GTK uses the bare icon name.
     std::string themedIcon(const std::string& name);
-    // "@<theme>:" for the Trash under dock:trash_icon (omarchy|gtk), "" otherwise.
+    // "@<theme>:" for file manager icons, empty for the main GTK theme.
     std::string themePrefix(const std::string& which);
 
     // ---- the pane's geometry (StackPane.cpp) ---------------------------------

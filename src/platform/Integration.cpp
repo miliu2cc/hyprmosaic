@@ -69,9 +69,7 @@ namespace Hyprdrive::Integration {
             return stat(CAND.c_str(), &st) == 0 && S_ISREG(st.st_mode) && access(CAND.c_str(), X_OK) == 0;
         }
 
-        // The same directory Config.cpp's omarchyTheme() reads colors.toml from:
-        // $XDG_STATE_HOME/omarchy/current, else ~/.local/state/omarchy/current.
-        // A symlink to a theme counts (stat follows it); a dangling one does not.
+        // Auto-detection requires an existing state directory. Follow symlinks.
         bool omarchyState() {
             const char* const STATE = std::getenv("XDG_STATE_HOME");
             const char* const HOME  = std::getenv("HOME");
