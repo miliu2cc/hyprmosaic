@@ -5,7 +5,7 @@ already there is not an error; every other refusal still is.
 Hyprland refuses a second registration of the same gesture ("Gesture will be
 overshadowed by a previous gesture. Previous UP shadows new UP"), and the
 unwrapped call threw, which stopped the rest of the fragment. The issue saw it
-at an Omarchy login on Hyprland 0.57, with the fragment's gestures already
+at a login on Hyprland 0.57, with the fragment's gestures already
 registered once in the same parse.
 
 The fragment runs here under the system `lua` against a stand-in `hl` whose

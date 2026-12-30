@@ -1,7 +1,6 @@
 # HyprMosaic Settings (standalone)
 
-The settings for plain Hyprland, where there is no Omarchy shell to host the
-bar panel. Same rows, same back ends, its own window:
+The settings for Hyprland. Same rows, same back ends, its own window:
 
 - `shell.qml` -- the window (Quickshell `FloatingWindow`, title
   "HyprMosaic Settings"), single-instance IPC (`hyprmosaic-settings` target) and
@@ -14,9 +13,9 @@ bar panel. Same rows, same back ends, its own window:
   files. Quickshell refuses imports from outside the app's directory, so these
   are links rather than `../` imports; `make install` copies them.
 - `hyprmosaic-settings` -- the launcher: `--pane ID`, `--icons APPID`,
-  `--toggle`, `--close`. On Omarchy it hands over to the bar panel.
+  `--toggle`, `--close`.
 - `hyprmosaic-power-watch` -- applies the AC/battery profile when the charger
-  changes (the bar panel does this on Omarchy); started by
+  changes; started by
   `config/hyprmosaic/36-settings-app.lua`.
 
 Colours are hyprmosaic's own derived palette (`hyprctl hyprmosaic-theme -j`), so
@@ -33,6 +32,6 @@ if hl.plugin.hyprmosaic then
 end
 ```
 
-`make install` installs it when Integration says this is not Omarchy
-(`scripts/hyprmosaic-integration`). Run from a checkout:
+`make install` installs it.
+Run from a checkout:
 `settings/hyprmosaic-settings` (uses `ui/bin/hdpanel` beside it).

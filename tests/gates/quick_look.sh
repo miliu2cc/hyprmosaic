@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# quick_look -- Space's file preview (core/QuickLook): Sushi, or Omarchy's Folio,
+# quick_look -- Space's file preview (core/QuickLook): Sushi or Folio,
 # never takes the focus or moves the pointer, grows out of the item and
 # shrinks back into it, and Folio behaves as Sushi does (the same file again
 # closes it, another file swaps it in place, one preview at a time).
 # Protects (user, 2026-12-15): "when pressing space to preview items ... cursor
-# moves to sushi. make sure the new omarchy previewer comes out of the item as
+# moves to sushi. make sure the new previewer comes out of the item as
 # well on preview ... and it's floating, and it doesn't move cursor to the
 # previewer"; "as long as folio is made to behave exactly like sushi is".
 # Driven by `hyprmosaic:debug quicklook ...`: exactly the calls the stack fan's
@@ -62,7 +62,7 @@ rig_start --no-bus --env HOME="$QL/home" --env DBUS_SESSION_BUS_ADDRESS="unix:pa
 QLOG=$RT/hyprmosaic-quicklook.log
 if [ "$CONTROL" = 1 ]; then cfg "{ plugin = { hyprmosaic = { quick_look_keeps_pointer = false, quick_look_from_item = false } } }"; fi
 
-# Omarchy focuses apps that ask to be (Sushi presents itself on every file):
+# The desktop focuses apps that ask to be (Sushi presents itself on every file):
 # that is what moved the pointer.
 cfg "{ misc = { focus_on_activate = true } }"
 # The previewers' rules as HyprMosaic ships them (config/hyprmosaic/25-rules.lua):

@@ -36,11 +36,6 @@
 #                                           -- e.g. a plugin's init-failure toast when the
 #                                           config loads it (--env HYPRMOSAIC_TEST_MISSING_HOOK=<hook>)
 #         [--env K=V]...                    extra environment for Hyprland only, e.g.
-#                                           --env HYPRMOSAIC_NO_OMARCHY=1
-#         [--omarchy]                       a FORCED-Omarchy run: HYPRMOSAIC_INTEGRATION=omarchy
-#                                           and --lua-home (an Omarchy hyprland.lua says
-#                                           require("hypr.hyprmosaic"), which needs ~/.config
-#                                           on package.path; combine with --user-config)
 #         [--lua-home]                      only the package.path half: LUA_PATH(_5_4) =
 #                                           $HOME/.config/?.lua;$HOME/.config/?/init.lua;;
 #                                           (the run's HOME, see --home; Hyprland prepends
@@ -362,7 +357,6 @@ start)
         --no-bus) bus=0 ;;
         --keep-notify) keepnotify=1 ;;
         --env) case $2 in HOME=*) home=${2#HOME=} ;; *=*) envs+=("$2") ;; *) die "start: --env wants K=V" ;; esac; shift ;;
-        --omarchy) envs+=("HYPRMOSAIC_INTEGRATION=omarchy"); luahome=1 ;;
         --lua-home) luahome=1 ;;
         *) die "start: unknown arg $1" ;;
     esac; shift; done

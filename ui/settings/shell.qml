@@ -2,15 +2,15 @@
 //@ pragma Env QT_QUICK_CONTROLS_STYLE=Basic
 //@ pragma Env QT_WAYLAND_DISABLE_WINDOWDECORATION=1
 
-// HYPRMOSAIC SETTINGS -- the standalone app (native port B1). On Omarchy the
+// HYPRMOSAIC SETTINGS -- the standalone app (native port B1).
 // settings are the local.hyprmosaic bar panel; on plain Hyprland there is no
 // shell to host one, so this is a window of its own, run by `qs -p` from the
 // `hyprmosaic-settings` launcher. The page itself is SettingsPage.qml (the
-// panel's renderer, without the Omarchy shell); this file is only the window,
+// settings renderer); this file is only the window,
 // the single-instance IPC, and the deep links.
 //
 // ONE INSTANCE, NOTHING RESIDENT. Closing the window quits the process, as
-// closing the Omarchy panel unloads it. A second launch does not start a
+// closing it unloads it. A second launch does not start a
 // second app: the launcher calls this one's IPC (target hyprmosaic-settings)
 // and only starts qs when nobody answers.
 //

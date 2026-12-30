@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# tray -- the tray icon off Omarchy: the plugin starts ONE hyprmosaic-tray, follows the setting on reload, never respawns a dead one, stops it on unload.
+# tray -- the tray icon: the plugin starts ONE hyprmosaic-tray, follows the setting on reload, never respawns a dead one, stops it on unload.
 # Protects (owner, 2026-11-26: "a tray icon for hyprmosaic so users can easily
 # access their settings"; brief: default on, toggling applies live, survives a
 # reload, exactly one instance, exits when the plugin goes away, no crash-loop
-# respawn). Plain Hyprland only: on Omarchy the bar button is the icon.
+# respawn).
 # The rig's Hyprland has a private session bus (hl.sh); a stub
 # StatusNotifierWatcher (tests/tray/stub_watcher.c) runs on it, so the item's
 # registration and its menu are the real D-Bus traffic a bar would see.
@@ -20,7 +20,6 @@
 #     off + on brings one back
 #   - plugin unload: none within 2 s; load again: one
 #   - Quit Tray Icon in its menu: gone, the setting is off, and a reload keeps it off
-#   - HYPRMOSAIC_INTEGRATION=omarchy: none at all
 # Control (--control): the config turns the setting off from the start -- the
 # "one helper, registered" checks fail as they must.
 source "$(dirname "$0")/lib.sh"
@@ -83,7 +82,7 @@ bus_of() { SU sh -c "tr '\\0' '\\n' < /proc/$1/environ" 2>/dev/null | sed -n 's/
 bq() { SU env DBUS_SESSION_BUS_ADDRESS="$BUS" gdbus call --session "$@"; }
 registered() { SU cat "$RT/watcher.log" 2>/dev/null | grep -c "org.kde.StatusNotifierItem-$1-1"; }
 
-rig_start --config "$CFG" --env HYPRMOSAIC_NO_OMARCHY=1
+rig_start --config "$CFG"
 wait_for 4 '[ "$(ntray)" -ge 1 ]'
 P1=$(tray_pids | head -1)
 check "started: one hyprmosaic-tray of this instance" "$(is "$(ntray)" 1)" "$(ntray) running"
@@ -148,9 +147,4 @@ rig_stop
 check "exit without a core dump" "$(is "$CORES" 0)" "$(head -2 "$GOUT/stop.log" | tr '\n' ' ')"
 check "nothing of this instance left after exit" "$(is "$(ntray)" 0)" "$(ntray) running"
 
-if [ "$CONTROL" != 1 ]; then
-    rig_start --config "$CFG" --env HYPRMOSAIC_INTEGRATION=omarchy
-    sleep 2.5
-    check "Omarchy (forced): no helper -- the bar button is the icon there" "$(is "$(ntray)" 0)" "$(ntray) running"
-fi
 gate_end

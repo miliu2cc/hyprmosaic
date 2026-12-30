@@ -1,35 +1,8 @@
 #pragma once
 
-// A MONITOR'S ROW OF DESKTOPS (user, 2026-11-11: "per monitor workspace blocks
-// - adopt but don't keep empty workspaces generated on config switch"; and on a
-// full block: "no limit").
-//
-// Omarchy 4.5 gives every monitor a BLOCK of desktop numbers
-// (default/hypr/monitor-workspaces.lua: block 0 = 1-10, block 1 = 11-20, ...,
-// keyed by the monitor in ~/.local/state/omarchy/monitor-workspaces) and
-// renumbers into it on every config reload and monitor change. HyprMosaic used
-// one global row 1..N and renumbered back: the two fought. Now each monitor has
-// a Row, and HyprMosaic only ever numbers a desktop inside the row of the
-// monitor it is on (DesktopPlan::check, Verdict::OutsideRow). Omarchy's
-// reconcile never moves a desktop that already sits in its own monitor's block,
-// so every layout HyprMosaic makes is a fixed point of it: no fight.
-//
-// A row is SLOTS: slot 1..capacity are the block's own ids (base+1 ..
-// base+capacity); slot capacity+1, +2, ... are the row's OVERFLOW, ids
-// OVERFLOW_ORIGIN + block*OVERFLOW_SPAN + 1, +2, ... A full block still takes
-// an 11th desktop ("no limit"), and it can never take another monitor's first
-// id (block*10+11 is the next block's). Omarchy sees an overflow id as a guest
-// of a block no monitor owns (block_of_id = (id-1)//10 is ~100000+): merge()'s
-// append_slot finds no room while the block is full, so it stays put; once the
-// block has room HyprMosaic's own compaction pulls it in first, in order --
-// where append_slot would put it.
-//
-// With blocks off (no Omarchy, Omarchy before 4.5, omarchy.lua not loaded)
-// every monitor has the IMPLICIT row: base 0, unbounded, slot == id -- one
-// shared global number line, exactly the pre-blocks behaviour.
-//
-// No Hyprland types: tests/unit/row_test.cpp.
-
+// A row of desktop numbers. Rows are implicit and unbounded: every desktop is
+// numbered on the one global number line. The bounded-row helpers remain so
+// callers that understand rows stay source compatible.
 #include <cstdint>
 
 namespace Hyprdrive {
@@ -44,7 +17,7 @@ namespace Hyprdrive {
         Id   base        = 0;
         Id   capacity    = 0; // the block's own slots; 0 = the implicit, unbounded row
         Id   overflow    = 0; // the id before the first overflow id (bounded rows)
-        bool provisional = false; // block guessed (the monitor is not in Omarchy's file yet)
+        bool provisional = false;
 
         static constexpr Row block(Id index, Id slots, bool provisional = false) {
             return {.base = index * slots, .capacity = slots, .overflow = OVERFLOW_ORIGIN + index * OVERFLOW_SPAN, .provisional = provisional};

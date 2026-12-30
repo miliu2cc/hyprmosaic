@@ -183,7 +183,7 @@ KEY_META = [
     _k(PLUGIN + "general:scratchpad_close_with_overview", "bool", "general", True),
     # Input methods in HyprMosaic's own fields (src/core/Ime.hpp).
     _k(PLUGIN + "general:input_method", "bool", "general", True),
-    # The tray icon (src/platform/TrayIcon.hpp; Omarchy: ui/Panel.qml's bar
+    # The tray icon (src/platform/TrayIcon.hpp).
     # button). `reload`: the plugin starts or stops the helper on a config
     # reload, and the bar button re-reads it on one; a live hl.config is
     # neither. Not part of a power profile: the charger is no reason for the
@@ -356,7 +356,7 @@ BIND_SWITCHES = {
     "settings": (False, "SUPER + COMMA", "hl.plugin.hyprmosaic.settings()", "HyprMosaic settings"),
     # On by default (user, 2026-11-10: "a super + d keybind that moves all
     # windows in the active workspace completely out of view ... leave it on by
-    # default"): ShowDesktop.hpp. Neither Omarchy nor plain Hyprland binds
+    # default"): ShowDesktop.hpp. Neither plain Hyprland binds
     # Super+D; a config that does lends it while this is on.
     "show_desktop": (True, "SUPER + D", "hl.plugin.hyprmosaic.show_desktop()", "Show desktop"),
     # Off by default (user, 2026-12-08: "proper alt+tab to switch between last
@@ -779,7 +779,7 @@ def replace_file(path, text):
     The temp file is CREATED with the destination's mode -- 0600 when there is
     no destination yet -- so a private file is never replaced by a
     umask-default 0644 one. The panel ships on its own (the marketplace copies
-    omarchy-plugin/), so this is its own copy of scripts/fragment.py's
+    checkout), so this is its own copy of scripts/fragment.py's
     replace_file; scripts/private_modes_test.py checks both."""
     path = pathlib.Path(path)
     try:
@@ -1438,7 +1438,7 @@ MODIFIER_KEYS = {"SUPER_L", "SUPER_R", "CONTROL_L", "CONTROL_R", "ALT_L", "ALT_R
 # Keys that may stand alone (no modifier): nothing types them.
 SOLO_KEY_RE = re.compile(r"^(?:F\d{1,2}|PRINT|PAUSE|MENU|SCROLL_LOCK|INSERT|XF86\w+)$", re.I)
 WHEEL_KEYS = {"MOUSE_DOWN": "mouse_down", "MOUSE_UP": "mouse_up"}
-# The number row: hyprctl reports Omarchy's code:10..19 binds with no key.
+# The number row: hyprctl reports code:10..19 binds with no key.
 DIGIT_CODES = {str(n % 10): 9 + n for n in range(1, 11)}
 
 
@@ -1531,7 +1531,7 @@ def bind_hits(b, mask, key):
     kc = int(b.get("keycode") or 0)
     if kc:
         return code is not None and kc == code
-    # hyprctl reports a code:N bind with an empty key and keycode 0 (Omarchy's
+    # hyprctl reports a code:N bind with an empty key and keycode 0 (the
     # Super+1..0): the number keys' are told apart by their description.
     m = re.search(r"workspace (\d+)\b", str(b.get("description") or ""))
     if m and code is not None and 10 <= code <= 19:
@@ -2131,7 +2131,7 @@ def dump():
     try:
         # Beside the copied panel (plugins/local.hyprmosaic/manifest.json), or at
         # the repository root when this runs from a checkout -- a marketplace
-        # install or a dev tree, where hdpanel sits in omarchy-plugin/bin/.
+        # install or a dev tree, where hdpanel sits in the settings tree.
         here = pathlib.Path(__file__).resolve().parent.parent
         mf = next((p for p in (here / "manifest.json", here.parent / "manifest.json") if p.is_file()), None)
         version = json.loads(mf.read_text()).get("version", "") if mf else ""

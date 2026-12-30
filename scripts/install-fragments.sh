@@ -77,8 +77,7 @@ else
 fi
 
 # THE TRAY ICON's helper (src/platform/TrayIcon.hpp), beside the .so, where the
-# plugin looks for it. Installed on Omarchy too, where the plugin never starts
-# it (the bar button is the icon there). Renamed into place: a running helper
+# plugin looks for it. Renamed into place: a running helper
 # keeps the file it was started from, and the next start takes the new one.
 if [ -f "$ROOT/.build/hyprmosaic-tray" ]; then
     mkdir -p "$LIBDIR"
@@ -109,12 +108,8 @@ else
     echo "install-fragments: no .build/hyprmosaic-ime -- run make all first for input methods in HyprMosaic's fields" >&2
 fi
 
-# The require line. Omarchy puts ~/.config on package.path, so its configs say
-# require("hypr.hyprmosaic") and that is what an Omarchy install keeps writing.
-# Plain Hyprland only has the config dir itself (~/.config/hypr/?.lua), where
-# the same file is require("hyprmosaic"). Either existing spelling counts as
-# present: requiring the loader twice under two module names would run every
-# fragment twice.
+# The require line. Either spelling counts as present: requiring the loader
+# twice under two module names would run every fragment twice.
 if [ -f "$HYPRLAND_LUA" ]; then
     if grep -Eq "^[[:space:]]*require[[:space:]]*\\(?[[:space:]]*[\"'](hypr\\.)?hyprmosaic[\"']" "$HYPRLAND_LUA"; then
         echo "hyprland.lua already requires the hyprmosaic loader"

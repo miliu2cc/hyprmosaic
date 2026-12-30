@@ -2,7 +2,7 @@
 """Settings > General > Show tray icon, on hdpanel's side, without a compositor.
 
 The plugin starts and stops the tray helper on a config reload, and the
-Omarchy bar button re-reads the setting on one; a live hl.config is neither.
+A live hl.config is neither.
 So hdpanel must reload when this key changes -- once, not twice -- and not for
 the keys beside it:
   - set false: stored, written into 40-panel.lua, ONE `hyprctl reload`;

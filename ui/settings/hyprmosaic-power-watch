@@ -1,8 +1,8 @@
 #!/bin/bash
 # hyprmosaic-power-watch -- apply the settings' AC / battery profile when the
-# charger comes or goes, on a desktop without the Omarchy shell (native port B1).
+# charger comes or goes (native port B1).
 #
-# On Omarchy the bar panel does this (Panel.qml's onBattery watcher). Off it
+# It
 # nothing of the settings stays running, so 36-settings-app.lua starts this
 # with the session instead. It listens to UPower's OnBattery on the system bus,
 # waits for the state to hold still for 4 s -- a flaky USB-C source flips it
