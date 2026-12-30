@@ -82,7 +82,7 @@ var sections = [
         { type: "choice", dropdown: true, key: P + "general:file_manager", label: "File manager",
           desc: "Where the dock's folders and stacks, Open in Files and Show in Files open. System default follows your desktop's default for folders." },
         { type: "choice", key: P + "quick_look_app", label: "Space preview",
-          desc: "What Space opens on a file in a dock stack or the overview's search. Automatic uses GNOME Sushi when it is installed, otherwise Omarchy's Folio." },
+          desc: "What Space opens on a file in a dock stack or the overview's search. Automatic uses GNOME Sushi when it is installed." },
         { type: "toggle", key: P + "quick_look_keeps_pointer", label: "Preview keeps the pointer",
           desc: "The preview never takes the focus or moves the pointer, so you can hover the next file and press Space again." },
         { type: "toggle", key: P + "quick_look_from_item", label: "Preview grows from the file",
@@ -90,7 +90,7 @@ var sections = [
       ]},
       { title: "Tray", rows: [
         { type: "toggle", key: P + "general:tray_icon", label: "Show tray icon",
-          desc: "HyprMosaic\u2019s icon in your bar\u2019s tray (on Omarchy, its bar button): click it for these settings, right-click for the overview, updates and About." }
+          desc: "HyprMosaic\u2019s icon in your bar\u2019s tray: click it for these settings, right-click for the overview, updates and About." }
       ]}
     ]
   },
@@ -114,7 +114,7 @@ var sections = [
         { type: "toggle", key: P + "hot_corner:enabled", label: "Hot corner",
           desc: "Rest the pointer in a screen corner to open the overview, and again to close it, without touching the keyboard." },
         { type: "choice", key: P + "hot_corner:corner", label: "Corner", when: "hotCornerOn",
-          desc: "Only a corner at the outside edge of your screens counts. The top left is also Omarchy's menu button: a click there still opens the menu." },
+          desc: "Only a corner at the outside edge of your screens counts." },
         { type: "slider", key: P + "hot_corner:delay_ms", label: "Rest time", min: 0, max: 1000, step: 50, unit: "ms", when: "hotCornerOn",
           desc: "How long the pointer rests in the corner before the overview opens." },
         { type: "toggle", key: P + "hot_corner:ripple", label: "Ripple", when: "hotCornerOn",
@@ -414,15 +414,11 @@ var sections = [
         { type: "choice", key: P + "mosaic:zoom_labels", label: "Window titles while holding Super",
           desc: "Hold Super and move the pointer, on any desktop: no titles, the window under the pointer, or every window." }
       ]},
-      // The chords Mosaic takes while it is on (hdpanel chord_options). Auto
-      // is Super+Shift+R for the cycle on every desktop; for the focus keys it is
-      // Omarchy's Super+arrows there and nothing on plain Hyprland, where the
-      // arrows are the user's own.
       { title: "Keys", rows: [
         { type: "choice", key: P + "mosaic:cycle_bind", label: "Cycle key", when: "mosaicOn", custom: "chord",
           desc: "Cycles the current desktop Dwindle → Scrolling → Mosaic. Auto is Super+Shift+R." },
         { type: "choice", key: P + "mosaic:focus_binds", label: "Focus keys", when: "mosaicOn", custom: "arrows",
-          desc: "With the arrow keys, move focus by position on a Mosaic desktop and as usual elsewhere. Auto is Super+arrows on Omarchy and no keys on plain Hyprland." }
+          desc: "Choose a modifier to move focus with the arrow keys. Auto and None keep your existing arrow shortcuts." }
       ]}
     ]
   },
@@ -479,7 +475,7 @@ var sections = [
         { type: "bind", bind: "layout_cycle", chordKey: P + "mosaic:cycle_bind", custom: "chord", label: "Mosaic layout cycle", when: "mosaicOn",
           desc: "Dwindle → Scrolling → Mosaic on the current desktop, while Mosaic is on. Auto is Super+Shift+R." },
         { type: "bind", bind: "focus", chordKey: P + "mosaic:focus_binds", custom: "arrows", label: "Mosaic-aware focus and swap", when: "mosaicOn",
-          desc: "With the arrow keys, move focus by position on a Mosaic desktop and as usual elsewhere; add Shift to swap windows the same way. While Mosaic is on. Auto is Super+arrows on Omarchy and no keys on plain Hyprland." }
+          desc: "Choose a modifier to focus windows by direction. Add Shift to swap windows. Auto and None keep your existing arrow shortcuts." }
       ]},
       { title: "Other", rows: [
         { type: "bind", bind: "other", label: "Other hyprmosaic binds",
@@ -511,7 +507,7 @@ var sections = [
         { type: "toggle", key: P + "search:show_apps", label: "Apps",
           desc: "Apps installed on this computer. One that is open switches to its window." },
         { type: "toggle", key: P + "search:show_menu", label: "Menu and system actions",
-          desc: "The entries of the system menu: settings, screenshots, power and the rest. On Omarchy, the Omarchy menu." },
+          desc: "Include system actions and your custom menu entries in search results." },
         { type: "toggle", key: P + "search:power_actions", label: "Power and session actions",
           desc: "Type lock, log out, restart, shut down or hibernate to get that action; all but Lock ask you to press Enter twice." },
         { type: "toggle", key: P + "search:show_files", label: "Files and folders",
@@ -550,7 +546,7 @@ var sections = [
 
 // "Send feedback", above the signature: GitHub's issue form (.github/
 // ISSUE_TEMPLATE/feedback.yml), opened with the installed version filled in.
-var feedbackUrl = "https://github.com/dragosol/hyprdrive-omarchy/issues/new?template=feedback.yml"
+var feedbackUrl = "https://github.com/miliu2cc/hyprmosaic/issues/new"
 
 var links = [
   { label: "GitHub", detail: "github.com/dragosol", icon: "", url: "https://github.com/dragosol" },

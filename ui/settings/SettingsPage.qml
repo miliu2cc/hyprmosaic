@@ -352,30 +352,21 @@ Item {
     }
   }
 
-  // NATIVE. Schema.js is shared with the Omarchy panel and speaks Omarchy
-  // where that is true there (the hot corner's menu button, Super+Shift+R). Off
-  // Omarchy these rows say what happens here instead -- the chords Mosaic
-  // takes are plugin:hyprmosaic:mosaic:cycle_bind, whose "auto" is Super+Shift+R.
-  readonly property bool omarchyDesktop: (hd.integration || theme.integration || "none") === "omarchy"
+  // Show the configured cycle key in both the description and the confirmation.
   readonly property string mosaicChord: {
     var v = String(k("plugin:hyprmosaic:mosaic:cycle_bind", "auto"))
-    if (v === "auto") return "SUPER + SHIFT + R"
-    return v === "none" ? "" : v
+    if (!v || v === "[[EMPTY]]" || v.toLowerCase() === "auto") return "SUPER + SHIFT + R"
+    return ["none", "off", "false", "0"].indexOf(v.toLowerCase()) >= 0 ? "" : v
   }
   function chordLabel(c) {
     return String(c).split("+").map(function(p) { p = p.trim(); return p.charAt(0) + p.slice(1).toLowerCase() }).join("+")
   }
   function rowDesc(row) {
-    if (omarchyDesktop) return row.desc || ""
     switch (row.key) {
-    case "plugin:hyprmosaic:hot_corner:corner":
-      return "Only a corner at the outside edge of your screens counts."
     case "plugin:hyprmosaic:mosaic:enabled":
       return "Windows gather in the middle of the desktop at their preferred sizes. Drag a corner to resize a window. "
         + (mosaicChord !== "" ? chordLabel(mosaicChord) + " cycles Dwindle → Scrolling → Mosaic."
                               : "Pick a cycle key under Keybinds or make Mosaic the default.")
-    case "animations:workspaces":
-      return "Hyprland's own desktop-change animation (animations:workspaces). The two switches below only act while it is on."
     case "plugin:hyprmosaic:mosaic:default":
       return "New desktops, and any you have not set " + (mosaicChord !== "" ? "with " + chordLabel(mosaicChord) : "with the cycle key")
         + ", start in Mosaic. Off restores the previous default."
@@ -384,7 +375,7 @@ Item {
   }
   // The question a `confirm` row asks before it turns on, or null to just do it.
   function rowConfirm(row) {
-    if (!row.confirm || omarchyDesktop) return row.confirm || null
+    if (!row.confirm) return null
     if (row.key === "plugin:hyprmosaic:mosaic:enabled") {
       if (mosaicChord === "") return null   // nothing outside hyprmosaic changes
       var c = chordLabel(mosaicChord)

@@ -5,16 +5,13 @@
 #                        tray icon's helper (hyprmosaic-tray) and the input-method
 #                        helper (hyprmosaic-ime) with it; a running one ends with
 #                        the session, like the loaded plugin
-#   - the CLIs:          $PREFIX/bin/hyprmosaic-integration, hyprmosaic-layout-cycle
+#   - the layout cycle:  $PREFIX/bin/hyprmosaic-layout-cycle
 #   - the settings app:  $PREFIX/bin/hyprmosaic-settings, $PREFIX/share/hyprmosaic,
-#                        its .desktop entry (plain Hyprland installs)
+#                        its .desktop entry
 #   - the fragments:     ~/.config/hypr/hyprmosaic/  (moved aside, not deleted:
 #                        their raw-snippet blocks are the user's own edits)
 #   - the loader:        ~/.config/hypr/hyprmosaic.lua
 #   - the require block install-fragments appended to ~/.config/hypr/hyprland.lua
-#   - the settings panel, when it was copied there by `make install`. A panel
-#     the marketplace installed is a git checkout: `omarchy plugin remove
-#     local.hyprmosaic` removes that one, and this script says so.
 #
 # Left alone: ~/.local/state/hyprmosaic (favourites, stacks, Mosaic sizes),
 # so a reinstall picks up where it was. Delete it by hand to start fresh.
@@ -26,14 +23,11 @@ set -eu
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
 PREFIX=${PREFIX:-$HOME/.local}
 LIBDIR=$PREFIX/lib/hyprmosaic
-CLI=$PREFIX/bin/hyprmosaic-integration
 FRAGS=$CONFIG/hypr/hyprmosaic
 LOADER=$CONFIG/hypr/hyprmosaic.lua
 HYPRLAND_LUA=$CONFIG/hypr/hyprland.lua
-PANEL=$CONFIG/omarchy/plugins/local.hyprmosaic
 
 if [ -d "$LIBDIR" ]; then rm -rf "$LIBDIR"; echo "removed $LIBDIR"; fi
-if [ -f "$CLI" ]; then rm -f "$CLI"; echo "removed $CLI"; fi
 for f in "$PREFIX/bin/hyprmosaic" "$PREFIX/bin/hyprmosaic-settings" "$PREFIX/bin/hyprmosaic-layout-cycle" "$PREFIX/share/applications/hyprmosaic-settings.desktop"; do
     if [ -f "$f" ] || [ -L "$f" ]; then rm -f "$f"; echo "removed $f"; fi
 done
@@ -51,8 +45,6 @@ fi
 
 if [ -f "$LOADER" ]; then rm -f "$LOADER"; echo "removed $LOADER"; fi
 
-# Either spelling install-fragments writes: require("hypr.hyprmosaic") on
-# Omarchy, require("hyprmosaic") on plain Hyprland.
 # Matched the way install-fragments matches it (review, 2026-11-09): either
 # quote, indentation, `require "x"` without parentheses. A spelling left behind
 # names the loader just removed, and every config parse then fails on it.
@@ -87,15 +79,6 @@ if s2 != s:
     os.replace(tmp, real)
     print(f"removed the hyprmosaic require() from {p} (backup: {p}.hyprmosaic-bak)")
 PY
-fi
-
-if [ -d "$PANEL" ]; then
-    if [ -d "$PANEL/.git" ]; then
-        echo "settings panel installed from the marketplace: run  omarchy plugin remove local.hyprmosaic"
-    else
-        rm -rf "$PANEL"
-        echo "removed settings panel $PANEL"
-    fi
 fi
 
 echo "done -- log out and back in to unload the running plugin"

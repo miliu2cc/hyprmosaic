@@ -1,13 +1,6 @@
 #pragma once
 
-// THE SEARCH ON PLAIN HYPRLAND (native port P1-4/5, docs/native/OMARCHY-AUDIT.md
-// A4-A11). With Integration::omarchy() the search is exactly what it always
-// was: Omarchy's menu, `omarchy-launch-tui` agents, the agents plugins' usage
-// files, Omarchy's default-agent file. Without it, that machinery is either
-// missing or someone else's, and every row it produced did nothing when
-// activated (`bash -c omarchy-system-lock` -> "command not found", silently).
-// This header is the part of the replacement that has no state and no
-// Hyprland in it, so tests/unit/native_search_test.cpp checks it on the host:
+// Stateless rules for the System menu and coding agent launchers.
 //
 //   * which program a name resolves to (PATH, then ~/.local/bin -- where most
 //     agent CLIs install themselves and where a display manager's PATH often
@@ -25,8 +18,6 @@
 //
 // Nothing here forks: resolution is access(X_OK) over PATH's directories, the
 // same thing `command -v` does, from the render thread.
-
-#include "ShellQuote.hpp"
 
 #include <cstdlib>
 #include <functional>

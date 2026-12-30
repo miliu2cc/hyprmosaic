@@ -162,10 +162,8 @@ check: hyprmosaic.so $(TRAY) $(IME)
 	python3 tests/update_cli_test.py
 	python3 tests/update_clean_build_test.py
 	python3 tests/fragment_test.py
-	python3 tests/shell_restart_test.py
 	python3 tests/agent_run_test.py
 	python3 tests/tool_scripts_test.py
-	python3 tests/integration_fallbacks_test.py
 	python3 scripts/gen_tray_icon.py --check
 	python3 tests/tray_helper_test.py $(TRAY)
 	python3 tests/tray_setting_test.py

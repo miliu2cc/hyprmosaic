@@ -1,8 +1,5 @@
-// Host test for NativeSearch.hpp (native port A5/A7): the leading-program
-// parse every off-Omarchy menu row is filtered on, and the terminal choice
-// every off-Omarchy agent row is launched through. The resolver is a stand-in
-// table, so this is about the rules, not about what fedora has installed;
-// search_backend_test.cpp covers the same paths end to end with real stubs.
+// Host test for System menu filtering and terminal selection. The backend
+// test exercises the same paths with stand-in executables.
 #include "NativeSearch.hpp"
 
 #include <cstdio>
@@ -25,7 +22,7 @@ int main() {
     // ---- leadingProgram
     CHECK(leadingProgram("loginctl lock-session") == "loginctl");
     CHECK(leadingProgram("  FOO=1 BAR='a b' exec setsid grim -g x") == "grim");
-    CHECK(leadingProgram("omarchy-launch-walker --x; echo") == "omarchy-launch-walker");
+    CHECK(leadingProgram("xdg-open --x; echo") == "xdg-open");
     CHECK(leadingProgram("'/opt/my tools/run' --go") == "/opt/my tools/run");
     CHECK(leadingProgram("uwsm-app -- foot") == "foot");
     CHECK(leadingProgram("env LANG=C kitty") == "kitty");
@@ -45,7 +42,7 @@ int main() {
     };
 
     CHECK(actionRunnable("grim -g x", R));
-    CHECK(!actionRunnable("omarchy-system-lock", R));
+    CHECK(!actionRunnable("hyprlock", R));
     CHECK(actionRunnable("cd ~ && whatever", R)); // syntax we do not model: shown
     CHECK(requirementsMet({"grim"}, R));
     CHECK(!requirementsMet({"grim", "slurp"}, R));
@@ -81,10 +78,10 @@ int main() {
     have.clear();
     CHECK(!chooseTerminal("", "", "", R).ok());
 
-    // ---- the System rows: every one names what it needs, none is Omarchy's
+    // ---- each System row names the tools it needs
     for (const auto& ROW : systemRows()) {
         CHECK(!ROW.needs.empty());
-        CHECK(std::string_view{ROW.action}.find("omarchy") == std::string_view::npos);
+        CHECK(!ROW.action.empty() && ROW.id.starts_with("system."));
         CHECK(!ROW.icon.empty() && !ROW.label.empty());
     }
 

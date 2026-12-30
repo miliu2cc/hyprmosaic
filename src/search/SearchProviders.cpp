@@ -27,20 +27,7 @@
 namespace SearchProviders {
     namespace {
         constexpr const char* IFACE          = "org.gnome.Shell.SearchProvider2";
-        // X66. 400ms was far too short and it is why categories came and went.
-        // A provider that is not already running has to be D-BUS ACTIVATED
-        // first -- that spawns a whole GTK application -- and none of
-        // Characters, Clocks, Contacts or Settings can do that and answer
-        // inside 400ms. They timed out, were dropped as stale, and the user saw
-        // the apps grid and nothing else; the only categories that ever showed
-        // were the ones something else had happened to warm up, which is why
-        // the set changed between two runs of the same query.
-        //
-        // This does NOT weaken X20's "a slow provider may never stall a frame":
-        // every call here is sd_bus_call_async, so a longer deadline costs the
-        // frame nothing. It only decides how long a late answer is still
-        // wanted. Warming the providers at overview open, so this deadline is
-        // never the thing being waited on, is X51.
+        // Async calls can wait for a slow provider without delaying a frame.
         constexpr uint64_t    CALL_TIMEOUT_US = 8'000'000;
         // GNOME shows a handful per provider; asking for metas on 200 character
         // glyphs would cost more than the panel can ever show.
@@ -236,13 +223,6 @@ namespace SearchProviders {
         std::atomic<int64_t>                      g_busRetryNs{std::chrono::nanoseconds(std::chrono::seconds(5)).count()};
         std::atomic<int64_t>                      g_busFailedAt{0}; // steady_clock ns, 0 = never failed
         std::atomic<uint64_t>                     g_busFailures{0};
-
-        // setActivation(): null = may activate (see the header).
-        std::atomic<bool (*)()>                   g_autoStart{nullptr};
-        bool                                      autoStartAllowed() {
-            const auto FN = g_autoStart.load();
-            return FN ? FN() : true;
-        }
 
         int64_t                                   steadyNs() {
             return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -522,8 +502,7 @@ namespace SearchProviders {
             sd_bus_message* req = nullptr;
             if (sd_bus_message_new_method_call(bus, &req, PROV.busName.c_str(), PROV.objectPath.c_str(), IFACE, "GetResultMetas") < 0)
                 return 0;
-            if (!autoStartAllowed())
-                sd_bus_message_set_auto_start(req, 0); // it just answered; if it has quit since, let it stay quit
+            sd_bus_message_set_auto_start(req, 0); // The provider may have exited after returning IDs.
             auto ARGV = cstrv(missing);
             sd_bus_message_append_strv(req, ARGV.data());
 
@@ -536,37 +515,6 @@ namespace SearchProviders {
             }
             sd_bus_message_unref(req);
             return 0;
-        }
-
-        // X54. A search provider is a D-BUS ACTIVATED service, so if nothing has
-        // talked to it lately it is not running and the first keystroke pays
-        // for launching a whole GTK app. Measured on this guest: 3 rounds of
-        // the same query with 45s of idle between them cost 928/885/887ms --
-        // it goes cold again every time, so this is not a first-search cost,
-        // it is the cost of EVERY search. StartServiceByName does the launch
-        // and nothing else; called at overview open it runs while the open
-        // animation plays and the user is still reaching for the keyboard.
-        std::vector<sd_bus_slot*> w_warmSlots;
-
-        int onWarmed(sd_bus_message*, void*, sd_bus_error*) {
-            return 0;
-        }
-
-        void warmProviders(sd_bus* bus) {
-            for (auto* S : w_warmSlots)
-                sd_bus_slot_unref(S);
-            w_warmSlots.clear();
-
-            for (const auto& PROV : g_providers) {
-                sd_bus_message* req = nullptr;
-                if (sd_bus_message_new_method_call(bus, &req, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "StartServiceByName") < 0)
-                    continue;
-                sd_bus_message_append(req, "su", PROV.busName.c_str(), 0U);
-                sd_bus_slot* slot = nullptr;
-                if (sd_bus_call_async(bus, &slot, req, onWarmed, nullptr, CALL_TIMEOUT_US) >= 0)
-                    w_warmSlots.push_back(slot);
-                sd_bus_message_unref(req);
-            }
         }
 
         void startGeneration(sd_bus* bus) {
@@ -583,7 +531,6 @@ namespace SearchProviders {
             // X20: when the query only got longer, hand back the previous ids so
             // providers narrow instead of searching from scratch.
             const bool EXTENDS = !w_prevQuery.empty() && w_query.starts_with(w_prevQuery);
-            const bool AUTOSTART = autoStartAllowed();
 
             for (size_t i = 0; i < g_providers.size(); ++i) {
                 const auto&     PROV = g_providers[i];
@@ -593,9 +540,7 @@ namespace SearchProviders {
                 if (sd_bus_message_new_method_call(bus, &req, PROV.busName.c_str(), PROV.objectPath.c_str(), IFACE,
                                                    SUB ? "GetSubsearchResultSet" : "GetInitialResultSet") < 0)
                     continue;
-                // Off Omarchy: ask only providers that are already running.
-                if (!AUTOSTART)
-                    sd_bus_message_set_auto_start(req, 0);
+                sd_bus_message_set_auto_start(req, 0); // Typing must never launch a provider's application.
 
                 if (SUB) {
                     auto PREV_ARGV = cstrv(prev[i]);
@@ -620,9 +565,8 @@ namespace SearchProviders {
         void workerMain() {
             sd_bus* bus = nullptr;
             if (sd_bus_open_user(&bus) < 0) {
-                // Nothing queued can ever run without a bus: an ActivateResult
-                // or a warm-up left in g_actions would fire against the NEXT
-                // bus, minutes later, for a query nobody is looking at.
+                // An ActivateResult left in the queue would fire against the
+                // next bus, possibly minutes after the user closed the overview.
                 {
                     std::lock_guard lock(g_mutex);
                     g_actions.clear();
@@ -782,21 +726,6 @@ namespace SearchProviders {
         wake();
     }
 
-    void warm() {
-        // Off Omarchy: launching every provider's app at each open is exactly
-        // what is not wanted (header, setActivation). Not even the worker
-        // starts for it -- the first keystroke does that.
-        if (!autoStartAllowed())
-            return;
-        providers();
-        ensureWorker();
-        {
-            std::lock_guard lock(g_mutex);
-            g_actions.emplace_back([](sd_bus* bus) { warmProviders(bus); });
-        }
-        wake();
-    }
-
     std::vector<SResult> results() {
         std::lock_guard lock(g_mutex);
         return g_results;
@@ -852,10 +781,6 @@ namespace SearchProviders {
         g_running = false;
     }
 
-    void setActivation(bool (*autoStart)()) {
-        g_autoStart = autoStart;
-    }
-
     uint64_t busFailures() {
         return g_busFailures.load();
     }
@@ -865,9 +790,8 @@ namespace SearchProviders {
     }
 }
 
-// Build with:
-//   g++ -std=c++2b -DSEARCHPROVIDERS_TEST SearchProviders.cpp -o /tmp/spv_test \
-//       $(pkg-config --cflags --libs libsystemd)
+// The standalone self-check expects Calculator, Characters and Settings
+// providers to be running on its session bus.
 #ifdef SEARCHPROVIDERS_TEST
     #include <cassert>
     #include <cstdio>
@@ -902,22 +826,13 @@ namespace {
 int main() {
     using namespace SearchProviders;
 
-    // X54 bench. Does a provider go COLD again after an idle gap? If it does,
-    // every keystroke-after-a-pause pays D-Bus activation of a whole GTK app,
-    // and that -- not matching, not layout -- is the wait the user sees.
-    // SP_BENCH=<idle seconds>.
+    // SP_BENCH=<idle seconds> measures running providers across idle gaps.
     if (const char* IDLE = std::getenv("SP_BENCH")) {
         providers();
         const int GAP = std::atoi(IDLE);
-        const bool DO_WARM = std::getenv("SP_WARM") != nullptr;
         for (int round = 0; round < 3; ++round) {
             query("");
             usleep(50'000);
-            // The overview open, then the human reaching for the keyboard.
-            if (DO_WARM) {
-                warm();
-                usleep(300'000);
-            }
             query("heart");
             const long MS = waitFor([] { return fresh().size() >= 4; }, 9000);
             std::printf("round %d: settle %ld ms, %zu fresh\n", round, MS, fresh().size());
@@ -950,9 +865,7 @@ int main() {
         std::printf("  [%s] id=%s name=%s desc=%s icon=%s clip=%s\n", E.providerDesktopId.c_str(), E.id.c_str(), E.name.c_str(), E.description.c_str(), E.icon.c_str(), E.clipboardText.c_str());
     assert(std::ranges::any_of(R, [](const SResult& E) { return E.description.find('4') != std::string::npos || E.clipboardText == "4"; }));
 
-    // The whole point of X19's async requirement: org.gnome.Weather activates
-    // and then never replies (28 s to the D-Bus default). If any of that leaked
-    // into the caller this would not be under a second.
+    // Slow providers must not delay Calculator's results.
     assert(ms < 2000);
 
     // X20: a new query now KEEPS the old rows so the panel refines instead of

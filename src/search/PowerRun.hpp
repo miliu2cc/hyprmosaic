@@ -17,11 +17,10 @@
 namespace Hyprdrive::Power {
 
     // What this file asks the plugin. Every one may be null: null `enabled`
-    // means on, null `omarchy` off, null `luaConfig` off; null `lockHandler`
+    // means on, null `luaConfig` off; null `lockHandler`
     // and `canHibernate` use the real probes (/proc, logind over D-Bus).
     struct SHost {
         bool (*enabled)()      = nullptr; // search:power_actions
-        bool (*omarchy)()      = nullptr;
         bool (*luaConfig)()    = nullptr;
         bool (*lockHandler)()  = nullptr; // a test's stand-in for the /proc scan
         int (*canHibernate)()  = nullptr; // a test's stand-in: 1 yes, 0 no, -1 not known yet

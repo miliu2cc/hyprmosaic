@@ -16,13 +16,6 @@
 #   if hl.plugin.hyprmosaic then hl.bind("SUPER + COMMA", hl.plugin.hyprmosaic.settings()) end
 # opens it.
 #
-# ON OMARCHY the settings are the bar panel (local.hyprmosaic in the Omarchy
-# shell), and this hands over to it: one settings surface per desktop. The
-# Integration rule decides (scripts/hyprmosaic-integration). When the panel does
-# not answer -- no Omarchy shell running, or one without the panel -- this
-# falls back to the standalone app below rather than exit 0 having opened
-# nothing (phase 3 N-omarchy).
-#
 # ONE INSTANCE. A running app is reached through its Quickshell IPC (target
 # hyprmosaic-settings, shell.qml); only when nobody answers is a new `qs`
 # started, with the deep link in its environment.
@@ -40,12 +33,10 @@ esac
 if [ -n "$PREFIX" ] && [ -f "$PREFIX/share/hyprmosaic/settings/shell.qml" ]; then
     QML=$PREFIX/share/hyprmosaic/settings/shell.qml
     LIB=$PREFIX/lib/hyprmosaic
-    CLI=$PREFIX/bin/hyprmosaic-integration
 else
     # A checkout: ui/settings/, with bin/ beside it and scripts/ at the root.
     QML=$HERE/shell.qml
     LIB=$HERE/../bin
-    CLI=$HERE/../../scripts/hyprmosaic-integration
 fi
 
 usage() { sed -n '2,/^set -u/p' "$0" | sed '$d; s/^# \{0,1\}//'; }
@@ -64,23 +55,6 @@ while [ $# -gt 0 ]; do
 done
 
 command -v qs >/dev/null 2>&1 || { echo "hyprmosaic-settings: needs Quickshell (qs) 0.3" >&2; exit 1; }
-
-# --- Omarchy: its panel -------------------------------------------------------
-desktop=none
-if [ -x "$CLI" ]; then desktop=$("$CLI" 2>/dev/null | head -1)
-elif command -v hyprmosaic-integration >/dev/null 2>&1; then desktop=$(hyprmosaic-integration 2>/dev/null | head -1)
-fi
-if [ "$desktop" = omarchy ]; then
-    # `qs ipc call` exits non-zero when no instance of that shell runs, or
-    # it has no such target.
-    case $fn in
-        icons) qs -p /usr/share/omarchy/shell ipc call local.hyprmosaic icons "$arg" ;;
-        pane) qs -p /usr/share/omarchy/shell ipc call local.hyprmosaic open ;;
-        *) qs -p /usr/share/omarchy/shell ipc call local.hyprmosaic "$fn" ;;
-    esac >/dev/null 2>&1 && exit 0
-    [ -f "$QML" ] || { echo "hyprmosaic-settings: the Omarchy shell's local.hyprmosaic panel did not answer (is the shell running?)" >&2; exit 1; }
-    echo "hyprmosaic-settings: the Omarchy panel did not answer; opening the standalone settings" >&2
-fi
 
 # --- the running app, if there is one ----------------------------------------
 if [ -n "$arg" ]; then

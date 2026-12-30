@@ -290,8 +290,8 @@ static const std::string* searchPreviewPath(const std::vector<SSearchRow>& resul
     if (index < 0 || index >= sc<int>(results.size()))
         return nullptr;
     const auto& ROW = results[sc<size_t>(index)];
-    if (ROW.omarchy && ROW.omarchy->canQuickLook && !ROW.omarchy->filePath.empty())
-        return &ROW.omarchy->filePath;
+    if (ROW.backendItem && ROW.backendItem->canQuickLook && !ROW.backendItem->filePath.empty())
+        return &ROW.backendItem->filePath;
     return nullptr;
 }
 

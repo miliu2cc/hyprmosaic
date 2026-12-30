@@ -14,7 +14,7 @@ void flushPass(PHLMONITOR monitor);
 void queueBlur(const CBox& box, int rounding, float roundingPower, float alpha, bool usePrecomputedBlur, int blurPasses = -1);
 
 // Search bar, result cards, and the workspace strip: the same plate the dock
-// wears (Omarchy terminal background, accent border, frost only if window blur
+// wears (dock background, accent border, frost only if window blur
 // is on). Rounding is the caller's -- themeRounding for these surfaces, the
 // Dash-to-Dock 24 stays on the dock itself.
 // lit = the accent ring (hovered / keyboard on it); otherwise the resting tile border.
@@ -117,8 +117,8 @@ SP<Render::ITexture> text(const std::string& str, const CHyprColor& color, int f
 // such a codepoint becomes its plain-Unicode stand-in ("›", "↑") or is dropped
 // (Glyphs::substitute), and one the icon font covers is drawn FROM that font.
 
-// ONE UI GLYPH -- a Font Awesome codepoint the plugin names (""), or an
-// Omarchy menu entry's icon. Drawn from the icon font (Fonts::iconFamily for
+// ONE UI GLYPH -- a Font Awesome codepoint the plugin names (""), or a
+// menu entry's icon. Drawn from the icon font (Fonts::iconFamily for
 // plugin:hyprmosaic:glyph_font; `family` first when the caller names one that
 // is installed) when it covers the codepoint, else hyprmosaic's own SVG of it
 // (Glyphs::svg) at px x px in `color`, else nothing -- nullptr, which every

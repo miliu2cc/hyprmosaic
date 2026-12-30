@@ -380,9 +380,8 @@ namespace Hyprdrive::Stacks {
         }
     }
 
-    // Older stack and Trash settings use "omarchy" for automatic theme selection.
     std::string themePrefix(const std::string& which) {
-        if (which != "auto" && which != "omarchy")
+        if (which != "auto")
             return {};
         const auto THEME = Locations::nautilusIconTheme();
         return THEME.empty() ? "" : "@" + THEME + ":";

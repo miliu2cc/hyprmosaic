@@ -8,7 +8,6 @@
 #include "IOverview.hpp"
 #include "Overview.hpp"
 #include "SearchBackend.hpp"
-#include "SearchProviders.hpp"
 #include "Scratchpad.hpp"
 #include "DockStacks.hpp"
 #include "OverviewGestureDecision.hpp"
@@ -105,8 +104,6 @@ void COverviewGesture::begin(const ITrackpadGesture::STrackpadGestureBegin& e) {
         // Super-tap and the dock button reset the search session; swipe-open
         // was the remaining door, so a query survived close and came back.
         resetSearchSession();
-        // No SearchProviders::warm() here: see X54 in main.cpp. The first
-        // keystroke starts cold providers; an open never launches GTK apps.
         SearchBackend::init();
 
         for (const auto& MONITOR : State::monitorState()->monitors()) {

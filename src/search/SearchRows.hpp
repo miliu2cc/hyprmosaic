@@ -38,8 +38,8 @@ struct SSearchRow {
     std::string                  iconFont;
     const AppSearch::SEntry*     app = nullptr;
     SearchProviders::SResult     provider;
-    std::optional<SearchBackend::SSearchItem> omarchy;
-    int                          column = 0; // 0 = Left (Apps, Actions, Calc, Agents), 1 = Right (Files, Settings)
+    std::optional<SearchBackend::SSearchItem> backendItem;
+    int                          column = 0; // 0 = System, 1 = Files & Folders, 2 = AI & Tools
 
     // THE TOOL PANE (ToolSearch.hpp). Non-zero on every row of a `define` /
     // `tr` query, which then owns the whole results container: 1 = dictionary,
@@ -64,25 +64,25 @@ struct SSearchRow {
 // across sessions: "app:<desktop id>" (canonical, as the dock's per-app lists
 // are keyed), "file:<absolute path>" (files and folders), an agent's
 // "agent:<prefix>", "tool:define" / "tool:translate", "web:google", and
-// "menu:<id>" for the System / Omarchy menu's entries. "" for what cannot be
+// "menu:<id>" for System menu entries. "" for what cannot be
 // pinned or hidden: Back, a calculation, a dictionary sense, a status row.
 inline std::string overviewRowPrefId(const SSearchRow& r) {
     if (r.tool != 0 || r.toolStatus)
         return {};
     if (r.app)
         return r.app->id.empty() ? std::string{} : "app:" + Hyprdrive::AppIdentity::canonical(r.app->id);
-    if (!r.omarchy)
+    if (!r.backendItem)
         return {};
-    const auto& O = *r.omarchy;
-    using K       = SearchBackend::EItemKind;
-    switch (O.kind) {
-        case K::File: return O.id.starts_with("file:") ? O.id : O.filePath.empty() ? std::string{} : "file:" + O.filePath;
-        case K::Agent: return O.id;
+    const auto& ITEM = *r.backendItem;
+    using K          = SearchBackend::EItemKind;
+    switch (ITEM.kind) {
+        case K::File: return ITEM.id.starts_with("file:") ? ITEM.id : ITEM.filePath.empty() ? std::string{} : "file:" + ITEM.filePath;
+        case K::Agent: return ITEM.id;
         case K::Action:
-            if (O.id.starts_with("tool:") || O.id.starts_with("web:"))
-                return O.id;
+            if (ITEM.id.starts_with("tool:") || ITEM.id.starts_with("web:"))
+                return ITEM.id;
             [[fallthrough]];
-        case K::Menu: return O.id.empty() ? std::string{} : "menu:" + O.id;
+        case K::Menu: return ITEM.id.empty() ? std::string{} : "menu:" + ITEM.id;
         default: return {};
     }
 }
@@ -94,9 +94,9 @@ inline std::string overviewRowKey(const SSearchRow& r) {
     std::string k = std::to_string(r.tool) + (r.toolStatus ? "s|" : "|");
     if (r.app)
         k += "app|" + r.app->id;
-    else if (r.omarchy) {
-        const auto& O = *r.omarchy;
-        k += "o" + std::to_string(sc<int>(O.kind)) + "|" + O.id + "|" + O.filePath + "|" + std::to_string(O.power) + "|" + O.actionCommand;
+    else if (r.backendItem) {
+        const auto& ITEM = *r.backendItem;
+        k += "o" + std::to_string(sc<int>(ITEM.kind)) + "|" + ITEM.id + "|" + ITEM.filePath + "|" + std::to_string(ITEM.power) + "|" + ITEM.actionCommand;
     } else
         k += "p|" + r.provider.providerDesktopId + "|" + r.provider.id;
     return k + "|" + r.name;
@@ -108,18 +108,18 @@ inline std::string overviewRowKey(const SSearchRow& r) {
 inline std::string overviewRowPrefGroup(const SSearchRow& r) {
     if (r.app)
         return "apps";
-    if (!r.omarchy || r.tool != 0)
+    if (!r.backendItem || r.tool != 0)
         return {};
-    const auto& O = *r.omarchy;
-    using K       = SearchBackend::EItemKind;
-    switch (O.kind) {
+    const auto& ITEM = *r.backendItem;
+    using K          = SearchBackend::EItemKind;
+    switch (ITEM.kind) {
         case K::File: return "files";
         case K::Calculator: return "calculator";
         case K::Agent: return "agents";
         case K::Action:
-            if (O.id.starts_with("tool:"))
+            if (ITEM.id.starts_with("tool:"))
                 return "tools";
-            if (O.id.starts_with("web:"))
+            if (ITEM.id.starts_with("web:"))
                 return "web";
             return "menu";
         case K::Menu: return "menu";
@@ -216,7 +216,7 @@ inline void overviewAddTagRows(std::vector<SSearchRow>& rows, const std::string&
             row   = SSearchRow{ITEM->name, "", ITEM->icon, ITEM->iconFont, nullptr, {}, *ITEM, 0};
             if (overviewRowPrefId(row) != H.id)
                 continue;
-            group = [](const SSearchRow& r) { return r.column == 0 && !r.app && r.omarchy && r.omarchy->power == 0; };
+            group = [](const SSearchRow& r) { return r.column == 0 && !r.app && r.backendItem && r.backendItem->power == 0; };
         } else
             continue;
         row.description = "tag: " + H.tag;
@@ -334,7 +334,7 @@ inline int overviewLiveSelection(const Search::CSession& S) {
 // MEMOISED GLOBALLY, not per overview: both outputs show the SAME query, so a
 // two-monitor session was building this twice per frame -- and once is already
 // a scored sort of the whole app inventory, a walk of every window per app hit,
-// two stat()s for the menu, a stat() plus two fs::exists per agent, and a copy
+// a check of the menu and available agents, and a copy
 // of the file results out from under a mutex.
 //
 // Nothing about the SELECTION is in here. The rows are what the query and the
@@ -460,7 +460,7 @@ inline std::vector<SSearchRow> overviewToolRows(const ToolSearch::SQuery& TQ) {
         item.description   = S.tag;
         item.actionCommand = S.text;
         item.category      = KIND == 1 ? "Dictionary" : "Translate";
-        r.omarchy          = item;
+        r.backendItem      = item;
         rows.push_back(std::move(r));
     }
     return rows;
@@ -481,10 +481,9 @@ inline std::vector<SSearchRow> overviewSearchRowsLive(Search::CSession& S) {
     }
 
     // ------------------------------------------------------------------------
-    // COLUMN 0: OMARCHY MENU & APPS (Super+Space launcher)
-    // APPS ALWAYS LEAD. Running ones first, so Enter switches to an open window
-    // even when an Omarchy menu row also matches; then apps that are not open
-    // yet; then the menu.
+    // COLUMN 0: APPS AND SYSTEM MENU
+    // Running apps lead so Enter switches to an open window. Other apps
+    // follow, then matching menu entries.
     //
     // User: typing "zen" with Zen closed used to put "Zen setup -> Defaults ->
     // Browser" on top, because menu rows were spliced BETWEEN running and
@@ -528,9 +527,8 @@ inline std::vector<SSearchRow> overviewSearchRowsLive(Search::CSession& S) {
 
     // POWER AND SESSION ACTIONS (PowerActions.hpp, search:power_actions): for
     // a typed query only, never in a browse of the menu. Each takes the place
-    // of the menu's own row for the same thing (Omarchy's Lock / Logout /
-    // Reboot / Shutdown / Hibernate, the System column's Restart / Shut Down),
-    // so one query never offers two Shut Downs, one of them without asking.
+    // of the equivalent System menu row so a single query cannot offer two
+    // Shut Downs, one of them without confirmation.
     std::vector<SSearchRow> powerRows;
     if (!Q.empty() && !MENU_BROWSE && !AGENT_COMMAND) {
         std::vector<std::string_view> replaced;
@@ -550,7 +548,7 @@ inline std::vector<SSearchRow> overviewSearchRowsLive(Search::CSession& S) {
             replaced.insert(replaced.end(), DEF->menuIds.begin(), DEF->menuIds.end());
             powerRows.push_back({item.name, item.description, item.icon, "", nullptr, {}, item, 0});
         }
-        std::erase_if(menuRows, [&](const SSearchRow& r) { return r.omarchy && std::ranges::find(replaced, std::string_view{r.omarchy->id}) != replaced.end(); });
+        std::erase_if(menuRows, [&](const SSearchRow& r) { return r.backendItem && std::ranges::find(replaced, std::string_view{r.backendItem->id}) != replaced.end(); });
     }
 
     // A query that NAMES a power action ("lock", "rebo") is a request for
@@ -583,7 +581,7 @@ inline std::vector<SSearchRow> overviewSearchRowsLive(Search::CSession& S) {
     rows.insert(rows.end(), std::make_move_iterator(menuRows.begin()), std::make_move_iterator(menuRows.end()));
 
     // ------------------------------------------------------------------------
-    // COLUMN 1: FILES & FOLDERS (Omarchy Find Index)
+    // COLUMN 1: FILES & FOLDERS
     // ------------------------------------------------------------------------
     if (SHOW_FILES && !MENU_BROWSE) {
         if (Q.empty()) {
@@ -669,7 +667,7 @@ inline std::vector<SSearchRow> overviewSearchRowsLive(Search::CSession& S) {
     return rows;
 }
 
-// X49. One card per column: Omarchy Menu / System (0), Files & Folders (1), AI & Tools (2).
+// X49. One card per column: System (0), Files & Folders (1), AI & Tools (2).
 struct SSearchSection {
     std::string         title;
     std::string         icon;
@@ -682,7 +680,6 @@ struct SSearchSection {
 inline std::vector<SSearchSection> overviewSearchSections(const std::vector<SSearchRow>& rows) {
     std::vector<SSearchSection> out;
     std::string menuTitle = SearchBackend::menuCurrentRouteTitle();
-    // "Omarchy Menu" on Omarchy, "System" on plain Hyprland (native port A6).
     out.push_back({menuTitle.empty() ? SearchBackend::menuRootTitle() : menuTitle, "system-run", {}, 0, false, 0});
     out.push_back({"Files & Folders", "folder", {}, 0, false, 1});
     out.push_back({"AI & Tools", "utilities-terminal", {}, 0, false, 2});

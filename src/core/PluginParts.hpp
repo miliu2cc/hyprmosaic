@@ -83,7 +83,6 @@ using namespace Hyprutils::String;
 #include <hyprland/src/desktop/view/LayerSurface.hpp>
 
 #include "Compat.hpp"
-#include "Integration.hpp"
 #include "SettingsApp.hpp"
 #include "TrayIcon.hpp"
 #include "AppSearch.hpp"

@@ -57,7 +57,7 @@
 #   overview_gesture_decision_test  OverviewGestureDecision.hpp: open or
 #                     close, for every bound x taken swipe direction.
 #   native_search_test  NativeSearch.hpp: the leading-program parse and the
-#                     terminal choice the search uses off Omarchy.
+#                     terminal choice used by the search.
 #   app_info_test     AppInfo.cpp's Get Info script against stand-in pacman,
 #                     rpm and dpkg: every installed manager is asked in turn.
 #   icon_score_test   IconScore.hpp: the largest SVG design of an icon wins
@@ -136,8 +136,7 @@
 #                     set's first sample is the leg's `from`.
 #   power_actions_test  PowerActions.hpp / PowerRun.cpp: the search's Lock,
 #                     Log Out, Restart, Shut Down and Hibernate rows -- which
-#                     query offers which, the command per environment (Omarchy
-#                     4 / 3, plain, no systemctl, nothing) on stub PATHs, the
+#                     query offers which, command selection on stub PATHs, the
 #                     "Press Enter again" state machine, and each stub's own
 #                     record of the argv it was run with (nothing real runs).
 #   identity_parsers_test  src/apps/identity/'s parsers (KeyValues text and
@@ -281,13 +280,11 @@ run overview_gesture_decision_test tests/unit/overview_gesture_decision_test.cpp
 run hot_corner_test tests/unit/hot_corner_test.cpp
 run desktop_switch_test tests/unit/desktop_switch_test.cpp
 run lua_range_test tests/unit/lua_range_test.cpp
-run row_test tests/unit/row_test.cpp
 run desktop_plan_test tests/unit/desktop_plan_test.cpp
 run strip_cleanup_test tests/unit/strip_cleanup_test.cpp
 run search_prefs_test tests/unit/search_prefs_test.cpp
 run search_row_ref_test tests/unit/search_row_ref_test.cpp
 run overview_menu_model_test tests/unit/overview_menu_model_test.cpp
-run desktop_rows_test tests/unit/desktop_rows_test.cpp
 run placement_model_test tests/unit/placement_model_test.cpp
 run fullscreen_book_test tests/unit/fullscreen_book_test.cpp
 run fullscreen_carry_test tests/unit/fullscreen_carry_test.cpp
@@ -319,7 +316,6 @@ run text_scale_test tests/unit/text_scale_test.cpp
 run ui_scale_test tests/unit/ui_scale_test.cpp
 # shellcheck disable=SC2046
 run thumbs_test tests/unit/thumbs_test.cpp src/stacks/Thumbs.cpp src/core/Workers.cpp -DTHUMBS_SETTLE_MS=250 -pthread $(pkg-config --cflags --libs glib-2.0)
-run integration_test tests/unit/integration_test.cpp
 run native_search_test tests/unit/native_search_test.cpp
 # shellcheck disable=SC2046
 run glyphs_test tests/unit/glyphs_test.cpp src/platform/Glyphs.cpp $(pkg-config --cflags --libs librsvg-2.0)

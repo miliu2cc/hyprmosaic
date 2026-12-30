@@ -79,29 +79,31 @@ def load(integration):
 path_save = os.environ.get("PATH", "")
 om = load("omarchy")
 check("integration forced omarchy", om.integration() == "omarchy")
-lines = "\n".join(om.mosaic_lua({"keys": {om.MOSAIC_ON: True}}))
-check("omarchy: auto = Super+Shift+R + Super+arrows, under hyprmosaic_omarchy()",
-      "if hyprmosaic_omarchy and hyprmosaic_omarchy() then" in lines and "hl.unbind('SUPER + SHIFT + R')" in lines and "SUPER + LEFT" in lines)
-
 na = load("none")
 check("integration forced none", na.integration() == "none")
-lines = "\n".join(na.mosaic_lua({"keys": {na.MOSAIC_ON: True, na.MOSAIC_CYCLE: "none", na.MOSAIC_FOCUS: "none"}}))
-check("none: chords 'none' bind nothing", "hl.bind(" not in lines and "hl.unbind(" not in lines)
-lines = na.mosaic_lua({"keys": {na.MOSAIC_ON: True, na.MOSAIC_CYCLE: "SUPER + M", na.MOSAIC_FOCUS: "SUPER + ALT"}})
-txt = "\n".join(lines)
-check("none: an explicit chord is bound unguarded",
-      "hl.unbind('SUPER + M')" in txt and "'SUPER + ALT + LEFT'" in txt and "hyprmosaic_omarchy" not in txt)
-lines = na.mosaic_lua({"keys": {na.MOSAIC_ON: True, na.MOSAIC_CYCLE: "auto", na.MOSAIC_FOCUS: "auto"}})
-cyc = [l for l in lines if l.startswith("hl.") and "SUPER + SHIFT + R" in l]
-check("none: auto cycle = Super+Shift+R, unbind-then-bind, not desktop-guarded (J4/A18)",
-      cyc == ["hl.unbind('SUPER + SHIFT + R')",
-              "hl.bind('SUPER + SHIFT + R', hl.dsp.exec_cmd('/x/hd-layout-cycle'), { description = 'Cycle workspace layout' })"], repr(cyc))
-check("none: auto focus binds only inside hyprmosaic_omarchy()",
-      all(l.startswith("    ") for l in lines if ("hl.bind(" in l or "hl.unbind(" in l) and "SUPER + SHIFT + R" not in l)
-      and any("SUPER + LEFT" in l for l in lines))
-lines = om.mosaic_lua({"keys": {om.MOSAIC_ON: True}})
-check("omarchy: the cycle bind is unchanged (Super+Shift+R -> the script beside hdpanel)",
-      "hl.bind('SUPER + SHIFT + R', hl.dsp.exec_cmd('/x/hd-layout-cycle'), { description = 'Cycle workspace layout' })" in lines)
+
+for backend in (om, na):
+    desktop = backend.integration()
+    auto = backend.mosaic_lua({"keys": {backend.MOSAIC_CYCLE: "auto", backend.MOSAIC_FOCUS: "auto"}})
+    check(f"{desktop}: auto only binds the workspace layout cycle",
+          [line for line in auto if line.strip().startswith("hl.")] == [
+              "hl.unbind('SUPER + SHIFT + R')",
+              "hl.bind('SUPER + SHIFT + R', hl.dsp.exec_cmd('/x/hd-layout-cycle'), { description = 'Cycle workspace layout' })",
+          ], repr(auto))
+    check(f"{desktop}: disabled chords leave all shortcuts alone",
+          not backend.mosaic_lua({"keys": {backend.MOSAIC_CYCLE: "none", backend.MOSAIC_FOCUS: "none"}}))
+    check(f"{desktop}: disabling Mosaic releases explicit shortcuts",
+          not backend.mosaic_lua({"keys": {backend.MOSAIC_ON: False, backend.MOSAIC_FOCUS: "SUPER"}}))
+    custom = backend.mosaic_lua({"keys": {backend.MOSAIC_CYCLE: "SUPER + M", backend.MOSAIC_FOCUS: "SUPER + ALT"}})
+    check(f"{desktop}: custom bindings are independent of desktop detection",
+          "hl.unbind('SUPER + M')" in custom and all("hyprmosaic_omarchy" not in line for line in custom))
+    for arrow, direction in (("LEFT", "l"), ("RIGHT", "r"), ("UP", "u"), ("DOWN", "d")):
+        check(f"{desktop}: {arrow} binds both focus and swap",
+              any(line.startswith(f"hl.bind('SUPER + ALT + {arrow}', hl.plugin.hyprmosaic.focus('{direction}')") for line in custom)
+              and any(line.startswith(f"hl.bind('SUPER + ALT + SHIFT + {arrow}', hl.plugin.hyprmosaic.swap('{direction}')") for line in custom))
+    shifted = "\n".join(backend.mosaic_lua({"keys": {backend.MOSAIC_FOCUS: "SUPER + SHIFT"}}))
+    check(f"{desktop}: focus with Shift does not bind swap on top of it",
+          shifted.count("hl.plugin.hyprmosaic.focus(") == 4 and "hl.plugin.hyprmosaic.swap(" not in shifted)
 
 overrides = [
     {"name": "global", "enabled": True, "speed": 8.0, "bezier": "default", "style": ""},
@@ -148,13 +150,29 @@ with patch.object(na, "anim_tree", return_value=([], {"default", "snappy"})):
     _, restored = na.compositor_anim_lua(True, {"animSnapshot": [dict(overrides[0], bezier="spring:snappy")]})
     check("spring curves are resolved by reloading the config", restored is False)
 
-with tempfile.TemporaryDirectory() as d:
-    na.FRAGDIR = pathlib.Path(d)
-    na.NATIVE_LAYOUTS = na.FRAGDIR / "45-workspace-layouts.lua"
-    na.write_native_layouts({"10": "scrolling", "2": "mosaic"})
-    check("none: 45-workspace-layouts.lua round-trips", na.native_layouts() == {"10": "scrolling", "2": "mosaic"})
-    t = na.NATIVE_LAYOUTS.read_text()
-    check("none: layouts sorted by workspace number", t.index('"2"') < t.index('"10"'))
+for backend in (om, na):
+    desktop = backend.integration()
+    with tempfile.TemporaryDirectory() as d:
+        backend.FRAGDIR = pathlib.Path(d)
+        path = backend.FRAGDIR / backend.LAYOUTS_FRAG
+        chosen = {"10": "scrolling", "2": "mosaic", "-1": "dwindle", "4": "mosaic"}
+        backend.write_workspace_layouts(chosen)
+        check(f"{desktop}: layout rules round-trip", backend.workspace_layouts() == chosen)
+        original = path.read_text()
+        check(f"{desktop}: layouts sorted by workspace number",
+              original.index('"-1"') < original.index('"2"') < original.index('"10"'))
+        live = [{"id": 1, "tiledLayout": "mosaic"}, {"id": 2, "tiledLayout": "mosaic"},
+                {"id": 10, "tiledLayout": "scrolling"}]
+        with patch.object(backend, "hyprctl", return_value=json.dumps(live)), patch.object(backend, "eval_lua") as apply:
+            backend.revert_mosaic_workspaces("scrolling", chosen_too=False)
+            fallback = "hl.workspace_rule({ workspace = '1', layout = 'scrolling' })"
+            check(f"{desktop}: disabling the default preserves explicit choices",
+                  path.read_text() == original and apply.call_args.args == (fallback,))
+            backend.revert_mosaic_workspaces("scrolling", chosen_too=True)
+            check(f"{desktop}: disabling Mosaic resets saved Mosaic rules, including inactive workspaces",
+                  backend.workspace_layouts() == {**chosen, "2": "dwindle", "4": "dwindle"})
+            check(f"{desktop}: live rules distinguish inherited and explicit layouts",
+                  apply.call_args.args == (fallback + "\nhl.workspace_rule({ workspace = '2', layout = 'dwindle' })",))
 os.environ["PATH"] = path_save
 
 

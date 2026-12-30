@@ -75,14 +75,6 @@ using namespace ConfigPart;
 static void registerConfigValuesFor() {
     using namespace ::Config::Values;
 
-    // NATIVE PORT P0-1 (Integration.hpp). The standing answer to "is this
-    // Omarchy?": auto detects (an omarchy install and its state dir), omarchy and
-    // none force it. HYPRMOSAIC_NO_OMARCHY=1 / HYPRMOSAIC_INTEGRATION beat it for a
-    // session. Read on every reload by Integration::reevaluate(); a value that is
-    // not one of the three is auto, and `hyprctl hyprmosaic-integration` says so.
-    addKey(makeShared<CStringValue>(KEY("integration"),
-                                    "Omarchy integration: auto, omarchy or none (omarchy = use Omarchy's menu, agents and panel; auto = omarchy on PATH, in ~/.local/share/omarchy/bin or OMARCHY_PATH set, and ~/.local/state/omarchy/current exists)",
-                                    Hyprlang::STRING{"auto"}));
     addKey(makeShared<CIntValue>(KEY("gesture_distance"), "gesture distance in pixels", 200, SIntValueOptions{.min = 1}));
     // MAGNETIC DETENT on the 3-finger workspace drag. The accumulator stays
     // linear in finger travel; only the value handed to viewOffset is warped,
@@ -256,7 +248,7 @@ static void registerConfigValuesFor() {
                                   "the overview's toggle (Super) hides a shown scratchpad, with its close animation, as it opens or closes the overview. Off: "
                                   "the scratchpad stays up over the overview and after it",
                                   true));
-    // INPUT METHODS IN HYPRMOSAIC'S FIELDS (Ime.hpp; hyprdrive-omarchy#20). On
+    // INPUT METHODS IN HYPRMOSAIC'S FIELDS (Ime.hpp). On
     // by default: with no input method running it changes nothing. Off: the
     // fields read the keys themselves, as before.
     addKey(makeShared<CBoolValue>(KEY("general:input_method"),
@@ -265,11 +257,9 @@ static void registerConfigValuesFor() {
                                   true));
     // THE TRAY ICON (TrayIcon.hpp; owner, 2026-11-26: "a tray icon for
     // hyprmosaic so users can easily access their settings"). On by default.
-    // Off Omarchy a StatusNotifierItem helper; on Omarchy the bar button
-    // (ui/Panel.qml) shows or hides. hdpanel reloads when it changes.
+    // hdpanel reloads when it changes.
     addKey(makeShared<CBoolValue>(KEY("general:tray_icon"),
-                                  "show HyprMosaic's icon in the bar's tray (on Omarchy: its bar button): click it for the settings, right-click for the "
-                                  "overview, updates and About",
+                                  "show HyprMosaic's icon in the bar's tray: click it for the settings, right-click for the overview, updates and About",
                                   true));
     addKey(makeShared<CStringValue>(KEY("general:text_size"), "HyprMosaic's text size: default (its own sizes) or custom (general:text_scale)",
                                     Hyprlang::STRING{"default"}));
@@ -356,13 +346,12 @@ static void registerConfigValuesFor() {
                                     "window titles while Super is held and the pointer moves, on any desktop (the zoomed-out canvas too): none, hover (the window "
                                     "under the pointer) or all",
                                     Hyprlang::STRING{"hover"}));
-    // hdpanel writes these bindings to 40-panel.lua. Auto uses Super+Shift+R
-    // for cycling everywhere and Super+arrows for focus on Omarchy only.
+    // The panel binds the layout cycle by default. Arrow bindings are opt-in.
     addKey(makeShared<CStringValue>(KEY("mosaic:cycle_bind"),
                                     "mosaic: the chord that cycles Dwindle -> Scrolling -> Mosaic -- auto (SUPER + SHIFT + R), none, or a chord like SUPER + M",
                                     Hyprlang::STRING{"auto"}));
     addKey(makeShared<CStringValue>(KEY("mosaic:focus_binds"),
-                                    "mosaic: modifier for mosaic-aware focus on the arrow keys -- auto (SUPER on Omarchy, none elsewhere), none, or a modifier like SUPER or SUPER + ALT",
+                                    "mosaic: auto and none leave arrow keys unbound by HyprMosaic. Set a modifier like SUPER or SUPER + ALT for directional focus. Add Shift to swap windows",
                                     Hyprlang::STRING{"auto"}));
     addKey(makeShared<CBoolValue>(KEY("search:quick_jump"), "show letter hints on matching windows and select them with Super plus the letter", true));
     addKey(makeShared<CBoolValue>(KEY("search:browse_on_click"),
@@ -386,7 +375,7 @@ static void registerConfigValuesFor() {
                                   "search tags: a result's right-click menu can Add Tag, and typing a tag lists the result even when its name does not match (off keeps the tags, unused)",
                                   true));
     addKey(makeShared<CBoolValue>(KEY("search:show_apps"), "overview search lists apps", true));
-    addKey(makeShared<CBoolValue>(KEY("search:show_menu"), "overview search lists the system menu's entries (the Omarchy menu on Omarchy)", true));
+    addKey(makeShared<CBoolValue>(KEY("search:show_menu"), "overview search lists the system menu's entries", true));
     addKey(makeShared<CBoolValue>(KEY("search:show_files"), "overview search lists files and folders", true));
     addKey(makeShared<CBoolValue>(KEY("search:show_tools"), "overview search lists AI & Tools: the calculator, AI agents, Define and Translate, web search", true));
     addKey(makeShared<CBoolValue>(KEY("search:easter_egg"), "overview search: type a letter and backspace five times in four seconds and the pill plays search:easter_egg_video (off unless you turn it on)", false));
@@ -399,15 +388,13 @@ static void registerConfigValuesFor() {
                                     Hyprlang::STRING{""}));
     addKey(makeShared<CStringValue>(KEY("terminal"), "terminal used to launch Terminal=true desktop entries; empty falls back to $TERMINAL",
                                     Hyprlang::STRING{""}));
-    // NATIVE PORT A7. The terminal an AI agent row opens in when this is not
-    // Omarchy (on Omarchy agents go through omarchy-launch-tui, unchanged).
     // A command the agent's argv is appended to ("kitty", "foot --app-id ai"),
     // or a line with {cmd} where it goes ("wezterm start --cwd ~ -- {cmd}").
     // Empty detects: plugin:hyprmosaic:terminal, $TERMINAL, xdg-terminal-exec,
     // then kitty, foot, alacritty, ghostty, wezterm, konsole, gnome-terminal,
     // ptyxis -- each told to run a program its own way (NativeSearch.hpp).
     addKey(makeShared<CStringValue>(KEY("search:terminal"),
-                                    "terminal AI agent rows open in off Omarchy: a command the agent is appended to, or one with {cmd}; empty = plugin:hyprmosaic:terminal, $TERMINAL, xdg-terminal-exec, kitty, foot, alacritty...",
+                                    "terminal for AI agents: a command the agent is appended to, or one with {cmd}. Empty tries plugin:hyprmosaic:terminal, $TERMINAL, xdg-terminal-exec, kitty, foot, alacritty...",
                                     Hyprlang::STRING{""}));
     addKey(makeShared<CIntValue>(KEY("input:scroll_event_delay"), "minimum delay (ms) between discrete scroll steps (wheel workspace nav and trackpad focus stepping)", 200, SIntValueOptions{.min = 0}));
     addKey(makeShared<CFloatValue>(KEY("input:touchpad_scroll_factor"), "overview touchpad scroll factor", 1.F,
@@ -584,7 +571,7 @@ static void registerConfigValuesFor() {
                                   true));
     addKey(makeShared<CIntValue>(KEY("drag:spring_delay_ms"), "how long a drag is held over a dock app or a screen edge before it springs", 1500,
                                  SIntValueOptions{.min = 200, .max = 10000}));
-    // Hold to swap and the hot corner (user, 2026-10-13, asked for on r/omarchy).
+    // Hold to swap and the hot corner (user, 2026-10-13).
     // Overview.cpp (updateSwapHold), HotCorner.cpp.
     addKey(makeShared<CBoolValue>(KEY("drag:hold_to_swap"),
                                   "in the overview, a window dragged and held over another window (in the grid or the desktop strip) for hold_to_swap_ms swaps "
@@ -822,7 +809,7 @@ static void registerConfigValuesFor() {
                                   true));
     // QUICK LOOK (QuickLook.hpp; user, 2026-12-15): Space's file preview.
     addKey(makeShared<CStringValue>(KEY("quick_look_app"),
-                                    "the previewer Space opens on a file (dock stacks, overview search): auto (GNOME Sushi if installed, else Omarchy's Folio), sushi or folio",
+                                    "the previewer Space opens on a file (dock stacks, overview search): auto (GNOME Sushi if installed, else Folio), sushi or folio",
                                     Hyprlang::STRING{"auto"}));
     addKey(makeShared<CBoolValue>(KEY("quick_look_keeps_pointer"),
                                   "the preview never takes the focus or moves the pointer, so you can hover the next item and press Space again", true));

@@ -24,7 +24,7 @@ Covered: **42 of 81** rows (35 fully, 7 partly); 39 not covered, each with its r
 | Others stay still while one window is drag-resized; rearrange after release [10-14] | not covered: needs a sampled drag-resize with the rig pointer (corner hit-target positions); next batch |
 | Keyboard resize (Super +/-) may rearrange live [10-14] | not covered: the binds are Omarchy/user config, not in the vanilla rig config |
 | Resize has a CALCULATED LIMIT; past it the desktop darkens and drops to hybrid [10-14] | not covered: the darkening is a pixel effect during a live drag; the limit needs a drag past it (next batch) |
-| Super+arrow focus and Super+direction/drag swap as in dwindle [10-14, 10-16, 10-24] | not covered: focus_binds = auto is Omarchy-only; next batch with explicit binds |
+| Directional focus and swap with explicit arrow shortcuts [10-14, 10-16, 10-24] | `settings_app_test.py` checks generated bindings. The end-to-end keyboard and drag paths have no gate yet. |
 | Drag to the cluster centre puts it in the centre; any side is a valid drop [10-16, 10-27] | not covered: Super+drag drop targets, next batch |
 | Corner resize always available; Super+right-drag resizes [10-11, 10-27] | not covered: as above |
 | Dragging past the screen edge expands only as far as the cursor moves [10-27] | not covered: as above |

@@ -101,9 +101,8 @@ struct CSession {
         // draws while it holds more rows than the trim lets it show. Only
         // overviewTrimSectionsToFit moves it, and only to keep the selection
         // inside the drawn window: an arrow past the last drawn row, or a walk
-        // back up the menu onto a root row behind "+N" (System on Omarchy, the
-        // 10th root row), scrolls the column instead of highlighting a row
-        // nobody can see.
+        // back up the menu onto a root row behind "+N", scrolls the column
+        // to keep the highlighted row visible.
         size_t           colTop[3] = {0, 0, 0};
 
         // User, 2026-08-06: "make the first search result the first thing that

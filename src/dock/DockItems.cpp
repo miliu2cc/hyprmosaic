@@ -99,7 +99,7 @@ static std::string trashStateId(bool empty, bool darkDock) {
 
 // Keep the dock and the settings preview in sync for older themed Trash icons.
 static bool themedTrash(const std::string& icon) {
-    return icon == "gtk" || icon == "omarchy";
+    return icon == "gtk";
 }
 
 std::vector<SItem> buildDockItems() {

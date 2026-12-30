@@ -3,7 +3,6 @@
 
 #include "Compat.hpp"
 #include "Config.hpp"
-#include "Integration.hpp"
 #include "Launch.hpp"
 #include "globals.hpp"
 
@@ -77,20 +76,14 @@ namespace Hyprdrive::SettingsApp {
             const bool        LIGHT  = Config::isLightTheme();
             if (format == IPC::Socket1::FORMAT_JSON)
                 return std::format(R"({{"background": "{}", "foreground": "{}", "muted": "{}", "accent": "{}", "accentText": "{}", "selection": "{}", "urgent": "{}", )"
-                                   R"("font": "{}", "rounding": {}, "light": {}, "integration": "{}"}})",
+                                   R"("font": "{}", "rounding": {}, "light": {}}})",
                                    qtColor(BG), qtColor(FG), qtColor(MUTED), qtColor(ACCENT), qtColor(ON_ACC), qtColor(SEL), qtColor(URGENT), jsonEscape(FONT), ROUND,
-                                   LIGHT ? "true" : "false", Integration::omarchy() ? "omarchy" : "none");
+                                   LIGHT ? "true" : "false");
             return std::format("background: {}\nforeground: {}\nmuted: {}\naccent: {}\naccentText: {}\nselection: {}\nurgent: {}\nfont: {}\nrounding: {}\nlight: {}\n",
                                qtColor(BG), qtColor(FG), qtColor(MUTED), qtColor(ACCENT), qtColor(ON_ACC), qtColor(SEL), qtColor(URGENT), FONT, ROUND,
                                LIGHT ? "true" : "false");
         }
 
-        // The Omarchy shell's IPC for the local.hyprmosaic panel (Panel.qml's
-        // IpcHandler), for an Omarchy install, which has no standalone app to
-        // fall back to. `qs ipc call` exits non-zero when no Omarchy shell
-        // answers (or it has no such panel); that is said in a notification
-        // instead of an "ok" that opened nothing. The arguments are sh's "$@",
-        // never part of the script: an app id is one argument whatever is in it.
         // Hyprland's modifier bits, named as a bind is written (SUPER + ALT).
         std::string modNames(Input::ModifierMask mask) {
             static constexpr std::pair<Input::eKeyboardModifiers, const char*> NAMES[] = {
@@ -135,15 +128,6 @@ namespace Hyprdrive::SettingsApp {
             return out;
         }
 
-        bool omarchyCall(std::vector<std::string> args) {
-            static constexpr const char* SCRIPT =
-                R"(/usr/bin/qs -p /usr/share/omarchy/shell ipc call local.hyprmosaic "$@" >/dev/null 2>&1 ||)"
-                R"( exec hyprctl notify 3 8000 0 "HyprMosaic settings: the Omarchy shell did not answer, so its settings panel could not open")";
-            args.insert(args.begin(), {"-c", SCRIPT, "hyprmosaic-settings"});
-            Hyprutils::OS::CProcess("/bin/sh", args).runAsync();
-            return true;
-        }
-
         bool nativeCall(std::vector<std::string> args) {
             std::string bin = launcher();
             if (bin.empty())
@@ -179,17 +163,7 @@ namespace Hyprdrive::SettingsApp {
         return {};
     }
 
-    // ON OMARCHY the launcher, when it is installed, is still the way in: it
-    // hands over to the panel and opens the standalone app itself when the
-    // panel does not answer (hyprmosaic-settings, "ON OMARCHY"). Only without
-    // it is the panel called directly.
-    static bool viaPanelOnly() {
-        return Integration::omarchy() && launcher().empty();
-    }
-
     bool available() {
-        if (Integration::omarchy())
-            return true;
         // The dock's info menu asks while it lays itself out, which can be every
         // frame it is open: the PATH walk is remembered for two seconds, so an
         // install made while the menu is up shows on its next opening.
@@ -204,13 +178,6 @@ namespace Hyprdrive::SettingsApp {
     }
 
     bool open(std::string_view pane, std::string_view iconApp) {
-        if (viaPanelOnly()) {
-            // The panel has no "open on section" call; Icons-with-an-app is the
-            // one deep link it knows (Panel.qml `icons`).
-            if (!iconApp.empty())
-                return omarchyCall({"icons", std::string{iconApp}});
-            return omarchyCall({"open"});
-        }
         if (!iconApp.empty())
             return nativeCall({"--icons", std::string{iconApp}});
         if (!pane.empty())
@@ -228,10 +195,7 @@ namespace Hyprdrive::SettingsApp {
         if (arg == "open")
             ok = open();
         else if (arg == "toggle" || arg == "close") {
-            if (viaPanelOnly())
-                ok = omarchyCall({arg});
-            else
-                ok = nativeCall({"--" + arg});
+            ok = nativeCall({"--" + arg});
         } else if (arg.starts_with("pane ") && arg.size() > 5)
             ok = open(std::string_view{arg}.substr(5), {});
         else if (arg.starts_with("icons ") && arg.size() > 6)

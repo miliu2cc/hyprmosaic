@@ -1,5 +1,5 @@
 -- hyprmosaic fragment 00-plugin -- load the plugin, and the guards every later
--- fragment uses: hyprmosaic_loaded() and hyprmosaic_integration()/hyprmosaic_omarchy().
+-- fragment uses: hyprmosaic_loaded().
 --
 -- MACHINE-OWNED above the raw-snippet marker; USER-OWNED below it. Everything
 -- above BEGIN is rewritten wholesale when this fragment is regenerated;
@@ -57,7 +57,7 @@ end
 -- hl.config runs at parse time and the plugin:hyprmosaic:* keys do not exist
 -- until the .so has registered them, so an unguarded config block throws
 -- "unknown config key" for every property on boot and on reload.
--- pairs() not ipairs(): omarchy-menu-keybindings scans this file with a stub
+-- pairs() not ipairs(): a keybinding scanner may read this file with a stub
 -- `hl` whose __index always returns a value, and ipairs never terminates on
 -- that table. Super+K (the keybindings menu) hung in this loop.
 function hyprmosaic_loaded()
@@ -73,73 +73,4 @@ function hyprmosaic_loaded()
         end
     end
     return false
-end
-
--- "omarchy" | "none" -- Integration.hpp's answer, for fragments: is this an
--- Omarchy desktop? The plugin's hl.plugin.hyprmosaic.integration() when it is
--- loaded (it also sees plugin:hyprmosaic:integration); otherwise the same rule
--- here, minus the config key (which cannot exist without the plugin):
---   HYPRMOSAIC_NO_OMARCHY=1 -> none; HYPRMOSAIC_INTEGRATION=omarchy|none -> that;
---   else omarchy only if an Omarchy install is there (an `omarchy` file on PATH,
---   ~/.local/share/omarchy/bin/omarchy, or $OMARCHY_PATH set) AND the omarchy
---   state dir exists. (Lua cannot test the exec bit without spawning, and Hyprland reaps
---   its own children, so "on PATH" here is "a readable file named omarchy".)
--- The type checks are for Omarchy's keybinding scanner, whose stub `hl`
--- answers every lookup with a table.
-function hyprmosaic_integration()
-    local ok, name = pcall(function()
-        return hl.plugin.hyprmosaic.integration()
-    end)
-    if ok and (name == "omarchy" or name == "none") then
-        return name
-    end
-
-    if os.getenv("HYPRMOSAIC_NO_OMARCHY") == "1" then
-        return "none"
-    end
-    local forced = os.getenv("HYPRMOSAIC_INTEGRATION")
-    if forced == "omarchy" or forced == "none" then
-        return forced
-    end
-
-    local on_path = false
-    for dir in string.gmatch(os.getenv("PATH") or "", "[^:]+") do
-        if file_exists(dir .. "/omarchy") then
-            on_path = true
-            break
-        end
-    end
-    if not on_path then
-        local op = os.getenv("OMARCHY_PATH")
-        on_path = file_exists(home .. "/.local/share/omarchy/bin/omarchy") or (op ~= nil and op ~= "")
-    end
-    local state = os.getenv("XDG_STATE_HOME")
-    if not state or state == "" then
-        state = home .. "/.local/state"
-    end
-    -- io.open on a directory succeeds on Linux, so this is "exists".
-    return (on_path and file_exists(state .. "/omarchy/current")) and "omarchy" or "none"
-end
-
--- OMARCHY'S PER-MONITOR WORKSPACE BLOCKS (4.5+: monitor-workspaces.lua gives
--- each monitor ten desktop numbers of its own). The plugin numbers each
--- monitor's desktops inside its block when Omarchy's module is loaded, and on
--- one global row otherwise. Said at parse and again on hyprland.start /
--- config.reloaded, so it does not matter whether this fragment is sourced
--- before or after omarchy.lua; the plugin forgets it before every parse.
-local function hd_blocks()
-    local mw = package.loaded["default.hypr.monitor-workspaces"]
-    local slots = type(mw) == "table" and (tonumber(mw.slots) or 10) or 0
-    pcall(function()
-        hl.plugin.hyprmosaic.workspace_blocks(slots)
-    end)
-end
-hd_blocks()
-pcall(function()
-    hl.on("hyprland.start", hd_blocks)
-    hl.on("config.reloaded", hd_blocks)
-end)
-
-function hyprmosaic_omarchy()
-    return hyprmosaic_integration() == "omarchy"
 end

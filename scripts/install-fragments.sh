@@ -1,24 +1,16 @@
 #!/usr/bin/env bash
-# Install HyprMosaic: the .so, the Lua fragments and their loader, a require()
-# from ~/.config/hypr/hyprland.lua -- and, ON OMARCHY ONLY, the settings panel.
-#
-# One script for both desktops (native port P0-3); off Omarchy the settings
-# are the standalone app (settings/) instead of the panel (B1). Which one this
-# is comes from
-# scripts/hyprmosaic-integration (Integration.hpp's rule: HYPRMOSAIC_NO_OMARCHY /
-# HYPRMOSAIC_INTEGRATION, else `omarchy` on PATH and its state dir). On plain
-# Hyprland nothing under ~/.config/omarchy is created or touched.
+# Install HyprMosaic: the .so, the Lua fragments and their loader, the
+# standalone settings app, and the require() line in ~/.config/hypr/hyprland.lua.
 #
 # Appearance is not installed. The plugin reads Hyprland's live theme values
-# (borders, rounding, blur, shadows); Omarchy already writes those on
-# `omarchy theme set` and reloads the compositor.
+# (borders, rounding, blur, shadows).
 #
 #   scripts/install-fragments.sh            live install (`make install` runs this)
 #   scripts/install-fragments.sh DIR        fragments only, for tests
 #
-# Env: PREFIX (default ~/.local) -- the .so goes to $PREFIX/lib/hyprmosaic and the
-# hyprmosaic-integration CLI to $PREFIX/bin; 00-plugin.lua is written with that
-# PREFIX so the loader finds the .so wherever it went.
+# Env: PREFIX (default ~/.local) -- the .so goes to $PREFIX/lib/hyprmosaic;
+# 00-plugin.lua is written with that PREFIX so the loader finds the .so
+# wherever it went.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # The checkout this install is of. `hyprmosaic update` installs from an export
@@ -37,19 +29,12 @@ LOADER_DEST=$CONFIG/hypr/hyprmosaic.lua
 HYPRLAND_LUA=$CONFIG/hypr/hyprland.lua
 HYPRLAND_CONF=$CONFIG/hypr/hyprland.conf
 LIBDIR=$PREFIX/lib/hyprmosaic
-INTEGRATION_CLI=$ROOT/scripts/hyprmosaic-integration
 
 [ -d "$SRC" ] || { echo "install-fragments: no $SRC" >&2; exit 1; }
 case $PREFIX in
     /*) ;;
     *) echo "install-fragments: PREFIX must be absolute (got $PREFIX)" >&2; exit 1 ;;
 esac
-
-# omarchy | none, and why -- printed, because "why did it (not) install the
-# panel" is the first question anyone will have.
-INTEGRATION=$(sh "$INTEGRATION_CLI" --why) || INTEGRATION=none
-DESKTOP=$(printf '%s\n' "$INTEGRATION" | sed -n 1p)
-echo "integration: $DESKTOP ($(printf '%s\n' "$INTEGRATION" | sed -n 's/^reason: //p'))"
 
 mkdir -p "$DEST"
 
@@ -134,9 +119,8 @@ if [ -f "$HYPRLAND_LUA" ]; then
     if grep -Eq "^[[:space:]]*require[[:space:]]*\\(?[[:space:]]*[\"'](hypr\\.)?hyprmosaic[\"']" "$HYPRLAND_LUA"; then
         echo "hyprland.lua already requires the hyprmosaic loader"
     else
-        if [ "$DESKTOP" = omarchy ]; then MODULE=hypr.hyprmosaic; else MODULE=hyprmosaic; fi
-        printf '\n-- HyprMosaic (overview + dock). Fragments live in hypr/hyprmosaic/.\nrequire("%s")\n' "$MODULE" >> "$HYPRLAND_LUA"
-        echo "added require(\"$MODULE\") to $HYPRLAND_LUA"
+        printf '\n-- HyprMosaic (overview + dock). Fragments live in hypr/hyprmosaic/.\nrequire("hyprmosaic")\n' >> "$HYPRLAND_LUA"
+        echo "added require(\"hyprmosaic\") to $HYPRLAND_LUA"
     fi
 elif [ -f "$HYPRLAND_CONF" ]; then
     # HYPRLANG USERS. Hyprland 0.56 reads hyprland.lua when it exists and
@@ -158,9 +142,6 @@ EOF
 else
     echo "install-fragments: no $HYPRLAND_LUA -- add at its end: require(\"hyprmosaic\")" >&2
 fi
-
-install -Dm755 "$INTEGRATION_CLI" "$PREFIX/bin/hyprmosaic-integration"
-echo "cli: $PREFIX/bin/hyprmosaic-integration"
 
 # `hyprmosaic update` (ui/bin/hyprmosaic): on PATH, and beside hdpanel
 # in lib/ where the settings app finds it. It reads what was installed, and from
@@ -187,216 +168,55 @@ PY
 echo "cli: $PREFIX/bin/hyprmosaic (hyprmosaic update)"
 
 PLUGIN_SRC=$ROOT/ui
-PLUGIN_DEST=$CONFIG/omarchy/plugins/local.hyprmosaic
-# THE PANEL IS AN OMARCHY SHELL PLUGIN: it imports qs.Commons/qs.Ui from the
-# Omarchy shell and cannot run anywhere else (audit B1). Off Omarchy it is not
-# copied, and -- the point -- ~/.config/omarchy is never created: an empty
-# omarchy tree in a plain home is exactly the half-signal that makes other
-# tools (and the old detection) think Omarchy is there.
-#
-# OFF OMARCHY THE SETTINGS ARE THE STANDALONE APP instead (settings/): the
-# same Schema.js rows and hdpanel/hdicons back ends in a Quickshell window of
-# its own. Quickshell refuses imports from outside the directory its root QML
-# is in (they resolve to qrc:/qs-blackhole), so the panel's Schema.js, Model.js
-# and mark go INTO that directory -- in the checkout as symlinks, here as
-# copies (install follows the links):
-#   $PREFIX/share/hyprmosaic/settings/        shell.qml, SettingsPage.qml,
-#                                            Schema.js, Model.js, the mark
-#   $PREFIX/lib/hyprmosaic/                   hdpanel, hdicons, hyprmosaic-power-watch,
-#                                            hd-layout-cycle (a link to the one in bin)
-#   $PREFIX/bin/hyprmosaic-layout-cycle       Super+Shift+R's layout cycle (A18); 40-panel.lua
-#                                            binds it there while Mosaic is on
-#   $PREFIX/bin/hyprmosaic-settings           the launcher (one instance, deep links)
-#   $PREFIX/share/applications/hyprmosaic-settings.desktop
-if [ "$DESKTOP" != omarchy ]; then
-    echo "omarchy plugin: skipped (integration: $DESKTOP)"
-    SHARE=$PREFIX/share/hyprmosaic
-    for f in shell.qml SettingsPage.qml Schema.js Model.js hyprmosaic-icon.png; do
-        install -Dm644 "$ROOT/ui/settings/$f" "$SHARE/settings/$f"
-    done
-    for f in hdpanel hdicons; do
-        install -Dm755 "$PLUGIN_SRC/bin/$f" "$LIBDIR/$f"
-    done
-    # The layout cycle is a command of its own here (A18): on PATH, and what
-    # hdpanel binds Super+Shift+R to. lib/ keeps a link under the old name, which a
-    # 40-panel.lua written before this release binds by path.
-    install -Dm755 "$PLUGIN_SRC/bin/hd-layout-cycle" "$PREFIX/bin/hyprmosaic-layout-cycle"
-    rm -f "$LIBDIR/hd-layout-cycle"
-    ln -s ../../bin/hyprmosaic-layout-cycle "$LIBDIR/hd-layout-cycle"
-    echo "layout cycle: $PREFIX/bin/hyprmosaic-layout-cycle"
-    install -Dm755 "$ROOT/ui/settings/hyprmosaic-power-watch" "$LIBDIR/hyprmosaic-power-watch"
-    subst() { # file mode dest -- @HYPRMOSAIC_PREFIX@ -> PREFIX, as for the fragments
-        python3 -c 'import sys; sys.stdout.write(sys.stdin.read().replace("@HYPRMOSAIC_PREFIX@", sys.argv[1]))' "$PREFIX" < "$1" > "$3.tmp"
-        chmod "$2" "$3.tmp" && mv -f "$3.tmp" "$3"
-    }
-    mkdir -p "$PREFIX/bin" "$PREFIX/share/applications"
-    subst "$ROOT/ui/settings/hyprmosaic-settings" 755 "$PREFIX/bin/hyprmosaic-settings"
-    sed "s|^Exec=hyprmosaic-settings\$|Exec=$PREFIX/bin/hyprmosaic-settings|" "$ROOT/ui/settings/hyprmosaic-settings.desktop" \
-        > "$PREFIX/share/applications/hyprmosaic-settings.desktop"
-    echo "settings app: $PREFIX/bin/hyprmosaic-settings (QML in $SHARE)"
-    # The search tools (`define`, `tr`) come switched ON with the native
-    # install -- unless already set either way (hdpanel seed never overrides).
-    # They need curl and jq.
-    if "$LIBDIR/hdpanel" seed plugin:hyprmosaic:search:dictionary true plugin:hyprmosaic:search:translate true >/dev/null 2>&1; then
-        echo "search tools: Dictionary + Translate on (Settings > Overview > Search)"
-    else
-        echo "search tools: could not seed defaults (hdpanel seed failed)" >&2
-    fi
-    # Mosaic comes ON with the native install too (user, 2026-10-18): Super+Shift+R
-    # cycles Dwindle -> Scrolling -> Mosaic. Desktops keep their own layout
-    # until you switch one; mosaic:default (new desktops in Mosaic) stays off.
-    if "$LIBDIR/hdpanel" seed plugin:hyprmosaic:mosaic:enabled true >/dev/null 2>&1; then
-        echo "mosaic: on (Super+Shift+R cycles Dwindle -> Scrolling -> Mosaic; Settings > Mosaic)"
-    else
-        echo "mosaic: could not seed the default (hdpanel seed failed)" >&2
-    fi
-    for t in curl jq; do
-        command -v "$t" >/dev/null 2>&1 || echo "search tools: needs $t (define/translate)" >&2
-    done
-    # This version's 40-panel.lua, from the settings already saved (hdpanel
-    # refresh, which changes none of them): a switch a release turns on by
-    # default -- Super+D's show desktop -- is bound without a visit to them.
-    if "$LIBDIR/hdpanel" refresh >/dev/null 2>&1; then
-        echo "keybinds: 40-panel.lua rewritten from your settings (show desktop on Super+D unless you turned it off)"
-    else
-        echo "keybinds: could not rewrite 40-panel.lua (hdpanel refresh failed)" >&2
-    fi
-    command -v qs >/dev/null 2>&1 || echo "settings app: needs Quickshell 0.3 (qs) to run" >&2
-    exit 0
-fi
-
-# INSTALLED HELPERS (marketplace review, 2026-12-04: the install ran hdpanel
-# from the live checkout, so a concurrent checkout could run another revision
-# and rewrite the keybindings). hdpanel and hd-layout-cycle are copied from
-# ROOT -- an update's export of the commit it built -- into $LIBDIR, beside
-# the hyprmosaic CLI above, and a marketplace install runs and binds those
-# copies: none of it is in the checkout, and none of it goes with the export.
-# Renamed into place, as the plugin is: a running one keeps the file it opened.
-mkdir -p "$LIBDIR"
-for f in hdpanel hd-layout-cycle; do
-    install -m755 "$ROOT/ui/bin/$f" "$LIBDIR/.$f.$$"
-    mv -f "$LIBDIR/.$f.$$" "$LIBDIR/$f"
+SHARE=$PREFIX/share/hyprmosaic
+for f in shell.qml SettingsPage.qml Schema.js Model.js hyprmosaic-icon.png; do
+    install -Dm644 "$ROOT/ui/settings/$f" "$SHARE/settings/$f"
 done
-
-# INSTALLED FROM THE MARKETPLACE: `omarchy plugin add` cloned this very
-# repository into $PLUGIN_DEST, and its root manifest.json points the shell at
-# ui/Panel.qml. The panel is already installed -- it IS this
-# checkout -- and copying ui/ over the clone's root would dirty it
-# and break `omarchy plugin update`.
-MARKETPLACE=0
-if [ -d "$PLUGIN_DEST" ] && [ "$(cd "$PLUGIN_DEST" && pwd -P)" = "$(cd "$CHECKOUT" && pwd -P)" ]; then
-    MARKETPLACE=1
-fi
-if [ "$MARKETPLACE" = 1 ]; then
-    echo "omarchy plugin: $PLUGIN_DEST is this checkout (marketplace install) -- panel already in place"
-elif [ -d "$PLUGIN_SRC" ]; then
-    # The Omarchy shell watches this directory with inotify and re-initialises
-    # EVERY installed plugin whenever a loadable source (manifest.json, *.qml,
-    # *.js) is written. Three of the files below are loadable, and they land
-    # within ~2ms of each other, well inside the shell's 150ms reload debounce
-    # -- so the shell reloads against a half-copied plugin, and that reload
-    # spawns ~500 processes (measured). Pause the watcher across the copy and
-    # fire exactly one reload once everything is in place.
-    # See omacom/omarchy#12601 and #11923.
-    RELOAD_PAUSE=$(command -v omarchy-plugin-reload-pause || true)
-    if [ -n "$RELOAD_PAUSE" ]; then
-        "$RELOAD_PAUSE" on >/dev/null
-        trap '"$RELOAD_PAUSE" off >/dev/null 2>&1 || true' EXIT INT TERM
-    fi
-
-    mkdir -p "$PLUGIN_DEST/bin"
-    # ONE MANIFEST: the marketplace refuses a repository with a second
-    # manifest.json near the top, so the copied panel's is generated from the
-    # root one, with the entry point moved to where Panel.qml lands here.
-    python3 - "$ROOT/manifest.json" "$PLUGIN_DEST/manifest.json" <<'PY'
-import json, os, sys
-m = json.load(open(sys.argv[1]))
-m["entryPoints"] = {k: v.split("/")[-1] for k, v in m.get("entryPoints", {}).items()}
-text = json.dumps(m, indent=2, ensure_ascii=False) + "\n"
-# Unchanged, untouched: a rewrite is a plugin reload in the shell for nothing.
-try:
-    if open(sys.argv[2]).read() == text:
-        sys.exit(0)
-except OSError:
-    pass
-# Atomic (review, 2026-11-09): the shell reads this manifest whenever it likes.
-tmp = sys.argv[2] + ".tmp"
-with open(tmp, "w") as fh:
-    fh.write(text)
-os.replace(tmp, sys.argv[2])
-PY
-    # -C: a file whose content did not change keeps its time, so a reinstall
-    # of the same panel does not read as a newer one (hdpanel shell-stale).
-    install -C -Dm644 "$PLUGIN_SRC/Panel.qml" "$PLUGIN_DEST/Panel.qml"
-    install -C -Dm644 "$PLUGIN_SRC/HyprMosaicPanel.qml" "$PLUGIN_DEST/HyprMosaicPanel.qml"
-    install -C -Dm644 "$PLUGIN_SRC/Schema.js" "$PLUGIN_DEST/Schema.js"
-    install -C -Dm644 "$PLUGIN_SRC/Model.js" "$PLUGIN_DEST/Model.js"
-    install -C -Dm644 "$PLUGIN_SRC/README.md" "$PLUGIN_DEST/README.md"
-    install -C -Dm644 "$PLUGIN_SRC/hyprmosaic-icon.png" "$PLUGIN_DEST/hyprmosaic-icon.png"
-    install -C -Dm755 "$PLUGIN_SRC/bin/hdpanel" "$PLUGIN_DEST/bin/hdpanel"
-    install -C -Dm755 "$PLUGIN_SRC/bin/hdicons" "$PLUGIN_DEST/bin/hdicons"
-    install -C -Dm755 "$PLUGIN_SRC/bin/hyprmosaic" "$PLUGIN_DEST/bin/hyprmosaic"
-    # Super+Shift+R's layout cycle while the panel's Mosaic switch is on; 40-panel.lua
-    # binds it by this path (hdpanel's LAYOUT_CYCLE, beside hdpanel itself).
-    install -C -Dm755 "$PLUGIN_SRC/bin/hd-layout-cycle" "$PLUGIN_DEST/bin/hd-layout-cycle"
-    echo "omarchy plugin: $PLUGIN_DEST"
-
-    if [ -n "$RELOAD_PAUSE" ]; then
-        "$RELOAD_PAUSE" off >/dev/null
-        trap - EXIT INT TERM
-        # Everything is on disk now: one deliberate reload instead of a
-        # mid-copy one. Skipped if the shell is not running.
-        if pgrep -x quickshell >/dev/null 2>&1; then
-            touch "$PLUGIN_DEST/manifest.json"
-            echo "shell reload: 1 (watcher paused during copy)"
-        fi
-    fi
-fi
-
-# A PANEL OLDER THAN ITS FILES (user, 2026-11-10: "the setting is not
-# visible"). The Omarchy shell compiles the settings panel once and keeps it:
-# its plugin reload on the copy above rebuilds from that old copy
-# (omacom/omarchy#6981), so a new panel shows only after the shell restarts.
-# Restart it now when it started before the panel's QML/JS last changed, with
-# Omarchy's own omarchy-restart-shell (it refuses while the session is locked).
-# `hyprmosaic update` sets HYPRMOSAIC_SHELL_RESTART=0 and restarts it after the
-# plugin reload instead, so the new panel and the new plugin start together.
-#
-# hdpanel is the copy installed from ROOT: in $LIBDIR for a marketplace
-# install, never the checkout's (above), else the copied panel's. It is told
-# where the panel the shell loads is (HYPRMOSAIC_UI_DIR: for shell-stale, which
-# only reads its QML/JS times) and what Super+Shift+R binds (HYPRMOSAIC_LAYOUT_CYCLE:
-# the hd-layout-cycle installed beside it).
-if [ "$MARKETPLACE" = 1 ]; then
-    PANEL_CTL=$LIBDIR/hdpanel
-    PANEL_UI=$CHECKOUT/ui
-    PANEL_CYCLE=$LIBDIR/hd-layout-cycle
-else
-    PANEL_CTL=$PLUGIN_DEST/bin/hdpanel
-    PANEL_UI=$PLUGIN_DEST
-    PANEL_CYCLE=$PLUGIN_DEST/bin/hd-layout-cycle
-fi
-# Passed to hdpanel alone, never exported: omarchy-restart-shell below starts
-# the shell from this environment.
-panel_ctl() {
-    HYPRMOSAIC_UI_DIR=$PANEL_UI HYPRMOSAIC_LAYOUT_CYCLE=$PANEL_CYCLE "$PANEL_CTL" "$@"
+for f in hdpanel hdicons; do
+    install -Dm755 "$PLUGIN_SRC/bin/$f" "$LIBDIR/$f"
+done
+# The layout cycle is a command of its own here (A18): on PATH, and what
+# hdpanel binds Super+Shift+R to. lib/ keeps a link under the old name, which a
+# 40-panel.lua written before this release binds by path.
+install -Dm755 "$PLUGIN_SRC/bin/hd-layout-cycle" "$PREFIX/bin/hyprmosaic-layout-cycle"
+rm -f "$LIBDIR/hd-layout-cycle"
+ln -s ../../bin/hyprmosaic-layout-cycle "$LIBDIR/hd-layout-cycle"
+echo "layout cycle: $PREFIX/bin/hyprmosaic-layout-cycle"
+install -Dm755 "$ROOT/ui/settings/hyprmosaic-power-watch" "$LIBDIR/hyprmosaic-power-watch"
+subst() { # file mode dest -- @HYPRMOSAIC_PREFIX@ -> PREFIX, as for the fragments
+    python3 -c 'import sys; sys.stdout.write(sys.stdin.read().replace("@HYPRMOSAIC_PREFIX@", sys.argv[1]))' "$PREFIX" < "$1" > "$3.tmp"
+    chmod "$2" "$3.tmp" && mv -f "$3.tmp" "$3"
 }
+mkdir -p "$PREFIX/bin" "$PREFIX/share/applications"
+subst "$ROOT/ui/settings/hyprmosaic-settings" 755 "$PREFIX/bin/hyprmosaic-settings"
+sed "s|^Exec=hyprmosaic-settings\$|Exec=$PREFIX/bin/hyprmosaic-settings|" "$ROOT/ui/settings/hyprmosaic-settings.desktop" \
+    > "$PREFIX/share/applications/hyprmosaic-settings.desktop"
+echo "settings app: $PREFIX/bin/hyprmosaic-settings (QML in $SHARE)"
+# The search tools (`define`, `tr`) come switched ON with the native
+# install -- unless already set either way (hdpanel seed never overrides).
+# They need curl and jq.
+if "$LIBDIR/hdpanel" seed plugin:hyprmosaic:search:dictionary true plugin:hyprmosaic:search:translate true >/dev/null 2>&1; then
+    echo "search tools: Dictionary + Translate on (Settings > Overview > Search)"
+else
+    echo "search tools: could not seed defaults (hdpanel seed failed)" >&2
+fi
+# Mosaic comes ON with the native install too (user, 2026-10-18): Super+Shift+R
+# cycles Dwindle -> Scrolling -> Mosaic. Desktops keep their own layout
+# until you switch one; mosaic:default (new desktops in Mosaic) stays off.
+if "$LIBDIR/hdpanel" seed plugin:hyprmosaic:mosaic:enabled true >/dev/null 2>&1; then
+    echo "mosaic: on (Super+Shift+R cycles Dwindle -> Scrolling -> Mosaic; Settings > Mosaic)"
+else
+    echo "mosaic: could not seed the default (hdpanel seed failed)" >&2
+fi
+for t in curl jq; do
+    command -v "$t" >/dev/null 2>&1 || echo "search tools: needs $t (define/translate)" >&2
+done
 # This version's 40-panel.lua, from the settings already saved (hdpanel
-# refresh, which changes none of them): a switch a release turns on by default
-# -- Super+D's show desktop -- is bound without a visit to them.
-if [ -x "$PANEL_CTL" ]; then
-    if panel_ctl refresh >/dev/null 2>&1; then
-        echo "keybinds: 40-panel.lua rewritten from your settings (show desktop on Super+D unless you turned it off)"
-    else
-        echo "keybinds: could not rewrite 40-panel.lua (hdpanel refresh failed)" >&2
-    fi
+# refresh, which changes none of them): a switch a release turns on by
+# default -- Super+D's show desktop -- is bound without a visit to them.
+if "$LIBDIR/hdpanel" refresh >/dev/null 2>&1; then
+    echo "keybinds: 40-panel.lua rewritten from your settings (show desktop on Super+D unless you turned it off)"
+else
+    echo "keybinds: could not rewrite 40-panel.lua (hdpanel refresh failed)" >&2
 fi
-if [ "${HYPRMOSAIC_SHELL_RESTART:-1}" != 0 ] && [ -x "$PANEL_CTL" ] &&
-   command -v omarchy-restart-shell >/dev/null 2>&1 && why=$(panel_ctl shell-stale); then
-    echo "shell restart: $why"
-    if omarchy-restart-shell; then
-        echo "shell restart: done -- the settings panel is the new one"
-    else
-        echo "shell restart: not done (see above); run omarchy-restart-shell to see the new settings" >&2
-    fi
-fi
+command -v qs >/dev/null 2>&1 || echo "settings app: needs Quickshell 0.3 (qs) to run" >&2

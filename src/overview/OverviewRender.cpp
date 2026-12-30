@@ -413,7 +413,7 @@ namespace {
     uint64_t                 g_warmInvGen = 0;
     constexpr int            WARM_TICK_MS = 25;
 
-    // The rows a first letter can bring up besides apps: the Omarchy menu's
+    // The rows a first letter can bring up besides apps: the System menu's
     // matches for each letter, and the "Ask <agent>" rows. Gathered once per
     // refill (the menu search is an in-memory scan).
     // Cached per inventory generation: the 3 s recheck would otherwise run the
@@ -481,7 +481,6 @@ namespace {
         for (const auto& M : State::monitorState()->monitors())
             if (M)
                 key += std::format("|{}", M->m_scale);
-        key += "|" + SearchBackend::menuRootTitle(); // column 0's heading follows Integration
         key += std::format("|{}", Hyprdrive::Config::getSearchResultsTextScale()); // the results' own text size
         return key;
     }
@@ -946,8 +945,7 @@ static bool glyphFontCovers(char32_t cp) {
     return Hyprdrive::Fonts::iconCovers(Hyprdrive::Config::glyphFontSetting(), cp);
 }
 
-// A family the caller named for a glyph ("JetBrainsMono Nerd Font" from an
-// Omarchy menu entry), checked once: FcFontList per family, then remembered.
+// Check the font named by a menu entry once and cache it by family.
 static bool familyInstalled(const std::string& family) {
     static std::unordered_map<std::string, bool> known;
     if (const auto IT = known.find(family); IT != known.end())
@@ -1042,12 +1040,8 @@ SP<Render::ITexture> glyph(const std::string& str, const CHyprColor& color, int 
         return true;
     };
 
-    // 1. The font the caller NAMED (an Omarchy menu entry's own font), by ITS
-    //    coverage. It used to be asked only whether it was installed, while
-    //    coverage was the icon font's: a menu glyph the icon font has and the
-    //    named font lacks was drawn in the named font -- pango then fell back
-    //    to whatever answered first (a box, or the "fl" ligature) -- and one the
-    //    named font has but the icon font lacks never reached it at all.
+    // 1. Check the menu entry's own font for coverage before drawing in it.
+    //    Pango's fallback for private-use characters can be a box or a ligature.
     if (!family.empty() && familyInstalled(family) &&
         ALLCOVERED([&](char32_t cp) { return Hyprdrive::Fonts::familyCovers(family, cp); }))
         return textImpl(str, color, px, false, family, 0, weight);
@@ -1165,9 +1159,7 @@ void queueBlur(const CBox& box, int rounding, float roundingPower, float alpha, 
     if (box.empty())
         return;
 
-    // Same switch window frost and dock frost use. Search/strip chrome used to
-    // queue a live dual-kawase even when decoration:blur:enabled was off, so a
-    // squared Omarchy theme still got a frosted pill.
+    // Search and strip chrome follow the same blur switch as windows and the dock.
     if (!Hyprdrive::Config::getValue<bool>("decoration:blur:enabled"))
         return;
 

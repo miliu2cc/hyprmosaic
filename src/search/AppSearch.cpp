@@ -601,21 +601,13 @@ namespace AppSearch {
             return args;
         }
 
-        // Chromium --app=URL (Omarchy's omarchy-launch-webapp execs that) sets
-        // the Wayland app_id to chrome-{host}_{path}-Default, with '/' in the
-        // path turned into '_'. Omarchy webapp .desktop files have no
-        // StartupWMClass, so the dock would otherwise see a running window and
-        // no Icon=.
+        // Chromium --app=URL sets app_id to chrome-{host}_{path}-Default.
+        // Use that stem to match launchers lacking StartupWMClass.
         std::string chromeAppClassStem(const std::string& exec) {
             std::string url;
-            const auto  ARGS = splitArgs(stripFieldCodes(exec));
-            for (size_t i = 0; i < ARGS.size(); ++i) {
-                if (ARGS[i].starts_with("--app=")) {
-                    url = ARGS[i].substr(6);
-                    break;
-                }
-                if (ARGS[i] == "omarchy-launch-webapp" && i + 1 < ARGS.size()) {
-                    url = ARGS[i + 1];
+            for (const auto& arg : splitArgs(stripFieldCodes(exec))) {
+                if (arg.starts_with("--app=")) {
+                    url = arg.substr(6);
                     break;
                 }
             }

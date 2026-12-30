@@ -320,7 +320,7 @@ EScrollAction getHorizontalScrollAction(ELayout layout);
 int           getWallpaperMode();
 EBackdrop     getBackdrop();
 std::string   getTerminal();
-std::string   getSearchTerminal(); // plugin:hyprmosaic:search:terminal (AI agent rows off Omarchy)
+std::string   getSearchTerminal(); // plugin:hyprmosaic:search:terminal (AI agent rows)
 bool          getSpatialOverview();
 bool          getSearchQuickJump();
 bool          getMosaicAdaptive();

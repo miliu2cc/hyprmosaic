@@ -2,7 +2,6 @@
 #include "TrayIcon.hpp"
 
 #include "Config.hpp"
-#include "Integration.hpp"
 #include "PluginPaths.hpp"
 #include "globals.hpp"
 
@@ -43,7 +42,7 @@ namespace Hyprdrive::TrayIcon {
             if (const char* E = std::getenv("HYPRMOSAIC_TRAY"); E && std::strcmp(E, "0") == 0)
                 return false;
             static auto& ON = Config::valueRef<Hyprlang::INT>(KEY);
-            return *ON != 0 && !Integration::omarchy();
+            return *ON != 0;
         }
 
         void stop() {

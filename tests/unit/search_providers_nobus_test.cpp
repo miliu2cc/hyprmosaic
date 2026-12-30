@@ -58,9 +58,7 @@ int main() {
     // The crash: every one of these used to replace a joinable std::thread.
     for (int i = 0; i < 50; ++i) {
         const uint64_t BEFORE = busFailures();
-        if (i % 3 == 0)
-            warm();
-        else if (i % 3 == 1)
+        if (i % 3 != 2)
             query(i % 2 ? "abc" : "abcd");
         else
             activate(SResult{.providerBus = "org.example.Nope"}, "x"); // unknown provider: a no-op, must not start anything odd
