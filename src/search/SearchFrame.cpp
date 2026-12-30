@@ -26,7 +26,7 @@ Search::SFrameRows Search::frameRows(CSession& S, PHLMONITOR monitor, MONITORID 
 
     // Typing arms first-app selection; results land over the next frames, so
     // the spend lives here -- once, on the first frame that actually has an
-    // Omarchy/apps row. Not Browsing: auto-select is for Enter, not SPACE.
+    // app or menu row. Auto-selection is for Enter, never SPACE.
     if (S.nav.selectFirstPending) {
         const int FIRST = overviewFirstAppIndex(RESULTS);
         if (FIRST >= 0) {
@@ -134,8 +134,8 @@ void Search::publish(CSession& S, MONITORID view, SSearchLayout&& LAYOUT, size_t
     S.layoutOn(view)     = std::move(LAYOUT);
 
     if (QUERIED && S.nav.selection >= 0 && S.nav.selection < sc<int>(RESULTS.size())) {
-        if (RESULTS[S.nav.selection].omarchy && !RESULTS[S.nav.selection].omarchy->filePath.empty()) {
-            SearchBackend::updateSushiIfActive(RESULTS[S.nav.selection].omarchy->filePath);
-        }
+        const auto& ITEM = RESULTS[S.nav.selection].backendItem;
+        if (ITEM && !ITEM->filePath.empty())
+            SearchBackend::updateSushiIfActive(ITEM->filePath);
     }
 }

@@ -413,7 +413,7 @@ namespace {
     uint64_t                 g_warmInvGen = 0;
     constexpr int            WARM_TICK_MS = 25;
 
-    // The rows a first letter can bring up besides apps: the Omarchy menu's
+    // The rows a first letter can bring up besides apps: the System menu's
     // matches for each letter, and the "Ask <agent>" rows. Gathered once per
     // refill (the menu search is an in-memory scan).
     // Cached per inventory generation: the 3 s recheck would otherwise run the
@@ -481,7 +481,6 @@ namespace {
         for (const auto& M : State::monitorState()->monitors())
             if (M)
                 key += std::format("|{}", M->m_scale);
-        key += "|" + SearchBackend::menuRootTitle(); // column 0's heading follows Integration
         key += std::format("|{}", Hyprdrive::Config::getSearchResultsTextScale()); // the results' own text size
         return key;
     }
@@ -670,8 +669,7 @@ SP<Render::ITexture> appIcon(const std::string& iconName, bool tintWhite, bool p
     const auto T0  = Prof::clock::now();
     auto       UP0 = T0;
 
-    // "@<theme>:<name>": that icon from another theme (dock stacks, 2026-09-24:
-    // the stacks and the Trash follow the Omarchy theme's icons, or GTK's).
+    // "@<theme>:<name>" selects a specific theme for file manager icons.
     // Never decoded before its size is known: an icon the size of a wall
     // would be decoded whole, on this thread (ImageGuard.hpp). Refused, it
     // draws as the generic tile below.
@@ -884,14 +882,9 @@ static SP<Render::ITexture> textImpl(const std::string& str, const CHyprColor& c
     if (str.empty())
         return nullptr;
 
-    // Empty family used to rasterise Hyprland's default Sans. Omarchy's font
-    // lives on the fontconfig monospace alias (`omarchy font set`); callers
-    // that do not pin a family inherit that. Bound by REFERENCE: themeFontFamily
-    // hands back its cache, and this runs on every probe.
+    // Keep a reference to the cached family on this hot path.
     const std::string& FAMILY = fontFamily.empty() ? Hyprdrive::Config::themeFontFamily() : fontFamily;
-    // Every caller's size is one drawn against Omarchy's default text size; it
-    // follows the size the system is set to (TextScale.hpp, #8). Before the
-    // cache key, which holds it.
+    // Cache text at its final, scaled size.
     fontSize = Hyprdrive::TextScale::scaled(fontSize, Hyprdrive::Config::themeTextScale());
 
     // A label that FITS is the same pixels at any maxWidth (renderText sizes
@@ -952,8 +945,7 @@ static bool glyphFontCovers(char32_t cp) {
     return Hyprdrive::Fonts::iconCovers(Hyprdrive::Config::glyphFontSetting(), cp);
 }
 
-// A family the caller named for a glyph ("JetBrainsMono Nerd Font" from an
-// Omarchy menu entry), checked once: FcFontList per family, then remembered.
+// Check the font named by a menu entry once and cache it by family.
 static bool familyInstalled(const std::string& family) {
     static std::unordered_map<std::string, bool> known;
     if (const auto IT = known.find(family); IT != known.end())
@@ -1048,12 +1040,8 @@ SP<Render::ITexture> glyph(const std::string& str, const CHyprColor& color, int 
         return true;
     };
 
-    // 1. The font the caller NAMED (an Omarchy menu entry's own font), by ITS
-    //    coverage. It used to be asked only whether it was installed, while
-    //    coverage was the icon font's: a menu glyph the icon font has and the
-    //    named font lacks was drawn in the named font -- pango then fell back
-    //    to whatever answered first (a box, or the "fl" ligature) -- and one the
-    //    named font has but the icon font lacks never reached it at all.
+    // 1. Check the menu entry's own font for coverage before drawing in it.
+    //    Pango's fallback for private-use characters can be a box or a ligature.
     if (!family.empty() && familyInstalled(family) &&
         ALLCOVERED([&](char32_t cp) { return Hyprdrive::Fonts::familyCovers(family, cp); }))
         return textImpl(str, color, px, false, family, 0, weight);
@@ -1091,9 +1079,6 @@ SP<Render::ITexture> textWrapped(const std::string& str, const CHyprColor& color
     }
 
     const std::string& FAMILY = fontFamily.empty() ? Hyprdrive::Config::themeFontFamily() : fontFamily;
-    // Every caller's size is one drawn against Omarchy's default text size; it
-    // follows the size the system is set to (TextScale.hpp, #8). Before the
-    // cache key, which holds it.
     fontSize = Hyprdrive::TextScale::scaled(fontSize, Hyprdrive::Config::themeTextScale());
     const std::string  KEY    = std::format("{}\x1f{}\x1f{:x}\x1f{}\x1f{}\x1f{}\x1f{}\x1f{}", str, FAMILY, color.getAsHex(), fontSize, maxW, maxH, weight, (italic ? 1 : 0) | (centred ? 2 : 0));
     if (const auto IT = g_wrapCache.find(KEY); IT != g_wrapCache.end())
@@ -1174,9 +1159,7 @@ void queueBlur(const CBox& box, int rounding, float roundingPower, float alpha, 
     if (box.empty())
         return;
 
-    // Same switch window frost and dock frost use. Search/strip chrome used to
-    // queue a live dual-kawase even when decoration:blur:enabled was off, so a
-    // squared Omarchy theme still got a frosted pill.
+    // Search and strip chrome follow the same blur switch as windows and the dock.
     if (!Hyprdrive::Config::getValue<bool>("decoration:blur:enabled"))
         return;
 

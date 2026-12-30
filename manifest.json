@@ -5,26 +5,5 @@
   "version": "1.9.74.1",
   "author": "HyprMosaic contributors",
   "license": "GPL-3.0-only",
-  "description": "HyprMosaic is a modified version of Hyprdrive by dragosol. Spatial overview, dock, search, adaptive Mosaic layout and settings for Hyprland.",
-  "kinds": [
-    "bar-widget"
-  ],
-  "activation": "on-demand",
-  "entryPoints": {
-    "barWidget": "ui/Panel.qml"
-  },
-  "barWidget": {
-    "displayName": "HyprMosaic",
-    "description": "Overview, dock, animation, motion blur, gestures and performance.",
-    "category": "System",
-    "aliases": [
-      "hyprmosaic",
-      "overview",
-      "dock",
-      "gestures",
-      "trackpad"
-    ],
-    "allowMultiple": false,
-    "defaultSection": "right"
-  }
+  "description": "HyprMosaic is a modified version of Hyprdrive by dragosol. Spatial overview, dock, search, adaptive Mosaic layout and settings for Hyprland."
 }

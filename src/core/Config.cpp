@@ -75,14 +75,6 @@ using namespace ConfigPart;
 static void registerConfigValuesFor() {
     using namespace ::Config::Values;
 
-    // NATIVE PORT P0-1 (Integration.hpp). The standing answer to "is this
-    // Omarchy?": auto detects (an omarchy install and its state dir), omarchy and
-    // none force it. HYPRMOSAIC_NO_OMARCHY=1 / HYPRMOSAIC_INTEGRATION beat it for a
-    // session. Read on every reload by Integration::reevaluate(); a value that is
-    // not one of the three is auto, and `hyprctl hyprmosaic-integration` says so.
-    addKey(makeShared<CStringValue>(KEY("integration"),
-                                    "Omarchy integration: auto, omarchy or none (omarchy = use Omarchy's menu, theme files, agents and panel; auto = omarchy on PATH, in ~/.local/share/omarchy/bin or OMARCHY_PATH set, and ~/.local/state/omarchy/current exists)",
-                                    Hyprlang::STRING{"auto"}));
     addKey(makeShared<CIntValue>(KEY("gesture_distance"), "gesture distance in pixels", 200, SIntValueOptions{.min = 1}));
     // MAGNETIC DETENT on the 3-finger workspace drag. The accumulator stays
     // linear in finger travel; only the value handed to viewOffset is warped,
@@ -124,34 +116,31 @@ static void registerConfigValuesFor() {
     //   1. its key below, when set (alpha 0, the default, = unset);
     //   2. theme:palette_file, when set (colors.toml-style key = "#hex" lines,
     //      a pywal colors.json or a matugen JSON export);
-    //   3. on Omarchy (Integration::omarchy()), the current theme's
-    //      colors.toml -- exactly what every build before this one read;
-    //   4. otherwise derived from Hyprland's own live values:
+    //   3. otherwise derived from Hyprland's own live values:
     //      misc:background_color, general:col.active_border /
     //      col.inactive_border, group:groupbar:text_color -- each only where
     //      it still reads against the background.
     // A reload re-resolves all of it (invalidateThemeCache), so a theme tool
     // that rewrites the file and runs `hyprctl reload` retints every surface.
-    addKey(makeShared<CColorValue>(KEY("theme:background"), "palette: plate/background colour (alpha 0 = palette file, Omarchy colors.toml, else misc:background_color)",
+    addKey(makeShared<CColorValue>(KEY("theme:background"), "palette: plate/background colour (alpha 0 = palette file, else misc:background_color)",
                                    (Hyprlang::INT)0));
     addKey(makeShared<CColorValue>(KEY("theme:foreground"),
-                                   "palette: text colour (alpha 0 = palette file, Omarchy colors.toml, else group:groupbar:text_color if it reads on the background, else white/near-black)",
+                                   "palette: text colour (alpha 0 = palette file, else group:groupbar:text_color if it reads on the background, else white/near-black)",
                                    (Hyprlang::INT)0));
-    addKey(makeShared<CColorValue>(KEY("theme:muted"), "palette: secondary text (alpha 0 = palette file, Omarchy colors.toml, else general:col.inactive_border if it reads, else a fg/bg mix)",
+    addKey(makeShared<CColorValue>(KEY("theme:muted"), "palette: secondary text (alpha 0 = palette file, else general:col.inactive_border if it reads, else a fg/bg mix)",
                                    (Hyprlang::INT)0));
-    addKey(makeShared<CColorValue>(KEY("theme:accent"), "palette: accent for headings, rings and badges (alpha 0 = palette file, Omarchy colors.toml, else the highlight colour)",
+    addKey(makeShared<CColorValue>(KEY("theme:accent"), "palette: accent for headings, rings and badges (alpha 0 = palette file, else the highlight colour)",
                                    (Hyprlang::INT)0));
-    addKey(makeShared<CColorValue>(KEY("theme:selection"), "palette: selected-row fill (alpha 0 = palette file, Omarchy colors.toml, else the highlight at 35%)",
+    addKey(makeShared<CColorValue>(KEY("theme:selection"), "palette: selected-row fill (alpha 0 = palette file, else the highlight at 35%)",
                                    (Hyprlang::INT)0));
-    addKey(makeShared<CColorValue>(KEY("theme:urgent"), "palette: destructive/urgent colour (alpha 0 = palette file, Omarchy colors.toml red, else a soft red)",
+    addKey(makeShared<CColorValue>(KEY("theme:urgent"), "palette: destructive/urgent colour (alpha 0 = palette file, else a soft red)",
                                    (Hyprlang::INT)0));
     addKey(makeShared<CStringValue>(KEY("theme:palette_file"),
                                     "palette file for the theme:* roles: colors.toml-style (key = \"#hex\"), pywal colors.json or matugen JSON; ~ expands; empty = none",
                                     Hyprlang::STRING{""}));
     // THE FONT (A14, P2-9). Empty = misc:font_family when it is pinned (not
-    // Hyprland's "Sans" default), else the Omarchy monospace on Omarchy
-    // (fonts.conf, as before), else what fontconfig resolves "monospace" to.
-    addKey(makeShared<CStringValue>(KEY("font"), "font family for overview/dock text; empty = misc:font_family if set, else the fontconfig monospace (Omarchy: omarchy font set)",
+    // Hyprland's "Sans" default), else what fontconfig resolves "monospace" to.
+    addKey(makeShared<CStringValue>(KEY("font"), "font family for overview/dock text; empty = misc:font_family if set, else the fontconfig monospace",
                                     Hyprlang::STRING{""}));
     // THE GLYPH FONT (A15, P1-6; Glyphs.hpp, Fonts.hpp).
     addKey(makeShared<CStringValue>(KEY("glyph_font"),
@@ -259,7 +248,7 @@ static void registerConfigValuesFor() {
                                   "the overview's toggle (Super) hides a shown scratchpad, with its close animation, as it opens or closes the overview. Off: "
                                   "the scratchpad stays up over the overview and after it",
                                   true));
-    // INPUT METHODS IN HYPRMOSAIC'S FIELDS (Ime.hpp; hyprdrive-omarchy#20). On
+    // INPUT METHODS IN HYPRMOSAIC'S FIELDS (Ime.hpp). On
     // by default: with no input method running it changes nothing. Off: the
     // fields read the keys themselves, as before.
     addKey(makeShared<CBoolValue>(KEY("general:input_method"),
@@ -268,20 +257,11 @@ static void registerConfigValuesFor() {
                                   true));
     // THE TRAY ICON (TrayIcon.hpp; owner, 2026-11-26: "a tray icon for
     // hyprmosaic so users can easily access their settings"). On by default.
-    // Off Omarchy a StatusNotifierItem helper; on Omarchy the bar button
-    // (ui/Panel.qml) shows or hides. hdpanel reloads when it changes.
+    // hdpanel reloads when it changes.
     addKey(makeShared<CBoolValue>(KEY("general:tray_icon"),
-                                  "show HyprMosaic's icon in the bar's tray (on Omarchy: its bar button): click it for the settings, right-click for the "
-                                  "overview, updates and About",
+                                  "show HyprMosaic's icon in the bar's tray: click it for the settings, right-click for the overview, updates and About",
                                   true));
-    // TEXT SIZE (TextScale.hpp; #8). HyprMosaic's own sizes unless the user
-    // asks for another (owner, 2026-11-14: following Omarchy's size by default
-    // made his text "too small ... keep the text size the way it was before
-    // and offer an option for users to change it").
-    // One choice, so going back to the default is one click.
-    addKey(makeShared<CStringValue>(KEY("general:text_size"),
-                                    "HyprMosaic's text size: default (its own sizes), system (Omarchy's [font] base-size in shell.toml; 12 = the default) or custom "
-                                    "(general:text_scale)",
+    addKey(makeShared<CStringValue>(KEY("general:text_size"), "HyprMosaic's text size: default (its own sizes) or custom (general:text_scale)",
                                     Hyprlang::STRING{"default"}));
     addKey(makeShared<CFloatValue>(KEY("general:text_scale"), "the text size used when general:text_size is custom; 1 = HyprMosaic's own sizes", 1.F,
                                    luaRange(0.7F, 1.15F)));
@@ -366,13 +346,12 @@ static void registerConfigValuesFor() {
                                     "window titles while Super is held and the pointer moves, on any desktop (the zoomed-out canvas too): none, hover (the window "
                                     "under the pointer) or all",
                                     Hyprlang::STRING{"hover"}));
-    // hdpanel writes these bindings to 40-panel.lua. Auto uses Super+Shift+R
-    // for cycling everywhere and Super+arrows for focus on Omarchy only.
+    // The panel binds the layout cycle by default. Arrow bindings are opt-in.
     addKey(makeShared<CStringValue>(KEY("mosaic:cycle_bind"),
                                     "mosaic: the chord that cycles Dwindle -> Scrolling -> Mosaic -- auto (SUPER + SHIFT + R), none, or a chord like SUPER + M",
                                     Hyprlang::STRING{"auto"}));
     addKey(makeShared<CStringValue>(KEY("mosaic:focus_binds"),
-                                    "mosaic: modifier for mosaic-aware focus on the arrow keys -- auto (SUPER on Omarchy, none elsewhere), none, or a modifier like SUPER or SUPER + ALT",
+                                    "mosaic: auto and none leave arrow keys unbound by HyprMosaic. Set a modifier like SUPER or SUPER + ALT for directional focus. Add Shift to swap windows",
                                     Hyprlang::STRING{"auto"}));
     addKey(makeShared<CBoolValue>(KEY("search:quick_jump"), "show letter hints on matching windows and select them with Super plus the letter", true));
     addKey(makeShared<CBoolValue>(KEY("search:browse_on_click"),
@@ -396,7 +375,7 @@ static void registerConfigValuesFor() {
                                   "search tags: a result's right-click menu can Add Tag, and typing a tag lists the result even when its name does not match (off keeps the tags, unused)",
                                   true));
     addKey(makeShared<CBoolValue>(KEY("search:show_apps"), "overview search lists apps", true));
-    addKey(makeShared<CBoolValue>(KEY("search:show_menu"), "overview search lists the system menu's entries (the Omarchy menu on Omarchy)", true));
+    addKey(makeShared<CBoolValue>(KEY("search:show_menu"), "overview search lists the system menu's entries", true));
     addKey(makeShared<CBoolValue>(KEY("search:show_files"), "overview search lists files and folders", true));
     addKey(makeShared<CBoolValue>(KEY("search:show_tools"), "overview search lists AI & Tools: the calculator, AI agents, Define and Translate, web search", true));
     addKey(makeShared<CBoolValue>(KEY("search:easter_egg"), "overview search: type a letter and backspace five times in four seconds and the pill plays search:easter_egg_video (off unless you turn it on)", false));
@@ -409,15 +388,13 @@ static void registerConfigValuesFor() {
                                     Hyprlang::STRING{""}));
     addKey(makeShared<CStringValue>(KEY("terminal"), "terminal used to launch Terminal=true desktop entries; empty falls back to $TERMINAL",
                                     Hyprlang::STRING{""}));
-    // NATIVE PORT A7. The terminal an AI agent row opens in when this is not
-    // Omarchy (on Omarchy agents go through omarchy-launch-tui, unchanged).
     // A command the agent's argv is appended to ("kitty", "foot --app-id ai"),
     // or a line with {cmd} where it goes ("wezterm start --cwd ~ -- {cmd}").
     // Empty detects: plugin:hyprmosaic:terminal, $TERMINAL, xdg-terminal-exec,
     // then kitty, foot, alacritty, ghostty, wezterm, konsole, gnome-terminal,
     // ptyxis -- each told to run a program its own way (NativeSearch.hpp).
     addKey(makeShared<CStringValue>(KEY("search:terminal"),
-                                    "terminal AI agent rows open in off Omarchy: a command the agent is appended to, or one with {cmd}; empty = plugin:hyprmosaic:terminal, $TERMINAL, xdg-terminal-exec, kitty, foot, alacritty...",
+                                    "terminal for AI agents: a command the agent is appended to, or one with {cmd}. Empty tries plugin:hyprmosaic:terminal, $TERMINAL, xdg-terminal-exec, kitty, foot, alacritty...",
                                     Hyprlang::STRING{""}));
     addKey(makeShared<CIntValue>(KEY("input:scroll_event_delay"), "minimum delay (ms) between discrete scroll steps (wheel workspace nav and trackpad focus stepping)", 200, SIntValueOptions{.min = 0}));
     addKey(makeShared<CFloatValue>(KEY("input:touchpad_scroll_factor"), "overview touchpad scroll factor", 1.F,
@@ -489,15 +466,13 @@ static void registerConfigValuesFor() {
     // X30. The reference's autohide numbers, verbatim. `intellihide` is false
     // there and inert while off, so it is not a key here.
     addKey(makeShared<CBoolValue>(KEY("dock:autohide"), "hyprgnomedock: hide the dock until the bottom edge is pressed (D2D autohide)", true));
-    // The owner, 2026-11-12 (issues #11, #12): "setting for first option with a
-    // sub-setting for games and screensaver only", and 2026-11-13: "by default
-    // dock should be 'only keep it away from games and screensaver' and the
-    // first setting on hiding it from everything fullscreen should be off".
+    // The owner, 2026-11-12 (issues #11, #12): the dock keeps away from games
+    // by default, and hiding it from everything fullscreen is off by default.
     // An app checked in its Get Info keeps it away whatever these say
     // (DockFullscreen.cpp).
     addKey(makeShared<CBoolValue>(KEY("dock:hide_over_fullscreen"), "the dock keeps away while any fullscreen window is shown", false));
     addKey(makeShared<CBoolValue>(KEY("dock:hide_over_games"),
-                                  "the dock keeps away while a fullscreen game or the screensaver is shown (implied by hide_over_fullscreen)", true));
+                                  "the dock keeps away while a fullscreen game is shown (implied by hide_over_fullscreen)", true));
     addKey(makeShared<CFloatValue>(KEY("dock:pressure_threshold"),
                                    "hyprgnomedock: px of motion pushed into the bottom edge before the dock reveals (D2D pressure-threshold)", 100.F,
                                    luaRange(0.F, 2000.F)));
@@ -596,7 +571,7 @@ static void registerConfigValuesFor() {
                                   true));
     addKey(makeShared<CIntValue>(KEY("drag:spring_delay_ms"), "how long a drag is held over a dock app or a screen edge before it springs", 1500,
                                  SIntValueOptions{.min = 200, .max = 10000}));
-    // Hold to swap and the hot corner (user, 2026-10-13, asked for on r/omarchy).
+    // Hold to swap and the hot corner (user, 2026-10-13).
     // Overview.cpp (updateSwapHold), HotCorner.cpp.
     addKey(makeShared<CBoolValue>(KEY("drag:hold_to_swap"),
                                   "in the overview, a window dragged and held over another window (in the grid or the desktop strip) for hold_to_swap_ms swaps "
@@ -690,7 +665,7 @@ static void registerConfigValuesFor() {
                                   "the wheel visits only desktops with windows, the first empty one after them and the one shown; false = every desktop number between", false));
     // Desktop switches by cause: off makes that kind of switch instant (no
     // slide or fade), the other kind unaffected. A no-op while Hyprland's
-    // workspaces animation is off (Omarchy's default).
+    // workspaces animation is off.
     addKey(makeShared<CBoolValue>(KEY("animation:desktop_keyboard"),
                                   "animate desktop switches made by a key or scroll bind (Super+1..0, Super+Tab, Super+scroll, move to desktop and follow)", true));
     addKey(makeShared<CBoolValue>(KEY("animation:desktop_focus"),
@@ -735,22 +710,22 @@ static void registerConfigValuesFor() {
     addKey(makeShared<CBoolValue>(KEY("dock:builtin_icons"),
                                   "dock stacks: hyprmosaic's own empty-stack artwork (false = the folder icon)", true));
     addKey(makeShared<CStringValue>(KEY("dock:stack_icon_theme"),
-                                    "dock stacks: icon theme for stacks and their files -- auto (the Omarchy theme's icons on Omarchy, else GTK's), omarchy (alias of auto) or gtk",
+                                    "dock stacks: icon theme for stacks and their files -- auto (Nautilus icon theme when available, otherwise GTK) or gtk",
                                     Hyprlang::STRING{"auto"}));
-    addKey(makeShared<CStringValue>(KEY("dock:trash_icon"), "dock: the Trash's icon -- hyprmosaic (its own artwork), gtk, or omarchy (the Omarchy theme's; gtk elsewhere)", Hyprlang::STRING{"hyprmosaic"}));
+    addKey(makeShared<CStringValue>(KEY("dock:trash_icon"), "dock: the Trash's icon -- hyprmosaic (its own artwork) or gtk", Hyprlang::STRING{"hyprmosaic"}));
     addKey(makeShared<CStringValue>(KEY("dock:trash_style"), "dock: hyprmosaic Trash glass -- auto (follows the theme), light, dark or clear",
                                     Hyprlang::STRING{"auto"}));
     addKey(makeShared<CStringValue>(KEY("dock:trash_papers"), "dock: what fills hyprmosaic's full Trash -- white or color", Hyprlang::STRING{"white"}));
 
     addKey(makeShared<CColorValue>(KEY("dock:background_color"),
-                                   "hyprgnomedock: pill hue (alpha 0 = theme:background, else the palette file's background, else misc:background_color -- on Omarchy its theme's; opacity is background_opacity)",
+                                   "hyprgnomedock: pill hue (alpha 0 = theme:background, else the palette file's background, else misc:background_color; opacity is background_opacity)",
                                    (Hyprlang::INT)0));
-    // -1 follows unfocused windows: decoration:inactive_opacity (on Omarchy times
-    // its default-opacity 0.85), the same glass as idle windows.
+    // -1 follows unfocused windows: decoration:inactive_opacity, the same glass
+    // as idle windows.
     // A pin of 0.19 was Dash-to-Dock glass; without window blur that left
     // the pill almost invisible.
     addKey(makeShared<CFloatValue>(KEY("dock:background_opacity"),
-                                   "hyprgnomedock: pill alpha (-1 = follow unfocused windows: decoration:inactive_opacity, times Omarchy's default-opacity 0.85 on Omarchy)", -1.F,
+                                   "hyprgnomedock: pill alpha (-1 = follow unfocused windows: decoration:inactive_opacity)", -1.F,
                                    luaRange(-1.F, 1.F)));
     // X29. The dock's frost is blur-my-shell's `[dash-to-dock]`, not the desktop's
     // window blur: sigma 30, brightness 0.60, live (static-blur false), and no
@@ -834,7 +809,7 @@ static void registerConfigValuesFor() {
                                   true));
     // QUICK LOOK (QuickLook.hpp; user, 2026-12-15): Space's file preview.
     addKey(makeShared<CStringValue>(KEY("quick_look_app"),
-                                    "the previewer Space opens on a file (dock stacks, overview search): auto (GNOME Sushi if installed, else Omarchy's Folio), sushi or folio",
+                                    "the previewer Space opens on a file (dock stacks, overview search): auto (GNOME Sushi if installed, else Folio), sushi or folio",
                                     Hyprlang::STRING{"auto"}));
     addKey(makeShared<CBoolValue>(KEY("quick_look_keeps_pointer"),
                                   "the preview never takes the focus or moves the pointer, so you can hover the next item and press Space again", true));

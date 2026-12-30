@@ -4,7 +4,7 @@
 // menu: the tray protocol waybar, Quickshell bars (Serpantinum, Caelestia, ...),
 // KDE, AGS and ironbar all host. Left click opens the settings; the menu has
 // Settings..., Open Overview, Check for Updates..., About HyprMosaic and Quit
-// Tray Icon. On Omarchy the bar button (ui/Panel.qml) is this instead, and the
+// Tray Icon.
 // plugin does not start this helper there.
 //
 // WHY A PROCESS OF ITS OWN. D-Bus in the compositor would put a socket, its

@@ -20,7 +20,6 @@ check() { if [ "$1" = 0 ]; then :; else echo "FAIL: $2"; fails=$((fails + 1)); f
 
 mkdir -p "$T/root/scripts" "$T/root/config" "$T/home/.config/hypr" "$T/bin" "$T/run"
 cp "$ROOT/scripts/install-fragments.sh" "$ROOT/scripts/fragment.py" "$T/root/scripts/"
-[ -e "$ROOT/scripts/hyprmosaic-integration" ] && cp "$ROOT/scripts/hyprmosaic-integration" "$T/root/scripts/"
 cp "$ROOT/manifest.json" "$T/root/" 2>/dev/null
 cp "$ROOT/config/hyprmosaic.lua" "$T/root/config/"
 cp -r "$ROOT/config/hyprmosaic" "$T/root/config/"
@@ -54,7 +53,7 @@ chmod +x "$T/bin/hyprctl"
 
 env -i HOME="$T/home" XDG_CONFIG_HOME="$T/home/.config" XDG_STATE_HOME="$T/home/.local/state" \
     XDG_RUNTIME_DIR="$T/run" \
-    PATH="$T/bin:/usr/bin:/bin" PREFIX="$T/home/.local" KEEP_DEBUG=1 HYPRMOSAIC_NO_OMARCHY=1 \
+    PATH="$T/bin:/usr/bin:/bin" PREFIX="$T/home/.local" KEEP_DEBUG=1 \
     bash "$T/root/scripts/install-fragments.sh" > "$T/out" 2>&1
 check $? "install-fragments.sh exits 0: $(tail -3 "$T/out")"
 [ ! -e "$T/home/hyprctl.log" ]

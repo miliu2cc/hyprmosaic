@@ -78,25 +78,25 @@ OM::SResultFacts COverview::resultFacts(const Search::SRowRef& ref, Search::SRow
         r.inDock   = r.dockable && Hyprdrive::Dock::isFavorite(ROW.app->id);
         return r;
     }
-    if (!ROW.omarchy)
+    if (!ROW.backendItem)
         return OM::SResultFacts{}; // a provider row: no menu
-    const auto& O = *ROW.omarchy;
-    using K       = SearchBackend::EItemKind;
-    switch (O.kind) {
+    const auto& ITEM = *ROW.backendItem;
+    using K          = SearchBackend::EItemKind;
+    switch (ITEM.kind) {
         case K::Menu: r.kind = OM::EResult::MenuEntry; break;
         case K::Back: return OM::SResultFacts{};
         case K::Action:
-            r.kind = O.id.starts_with("tool:") ? OM::EResult::Tool : O.id.starts_with("web:") ? OM::EResult::Web : OM::EResult::Action;
+            r.kind = ITEM.id.starts_with("tool:") ? OM::EResult::Tool : ITEM.id.starts_with("web:") ? OM::EResult::Web : OM::EResult::Action;
             break;
         case K::Agent:
             r.kind       = OM::EResult::Agent;
-            r.canDefault = SearchBackend::canBeDefaultAgent(O) && !SearchBackend::isDefaultAgent(O);
+            r.canDefault = SearchBackend::canBeDefaultAgent(ITEM) && !SearchBackend::isDefaultAgent(ITEM);
             break;
         case K::Calculator: r.kind = OM::EResult::Calculator; break;
         case K::File: {
             std::error_code ec;
-            r.kind         = !O.filePath.empty() && std::filesystem::is_directory(O.filePath, ec) ? OM::EResult::Folder : OM::EResult::File;
-            r.canQuickLook = O.canQuickLook;
+            r.kind         = !ITEM.filePath.empty() && std::filesystem::is_directory(ITEM.filePath, ec) ? OM::EResult::Folder : OM::EResult::File;
+            r.canQuickLook = ITEM.canQuickLook;
             break;
         }
         default: return OM::SResultFacts{};
@@ -151,7 +151,7 @@ Hyprdrive::OverlayMenu::SReply COverview::runResultAction(const std::string& act
                 return;
             }
     };
-    const std::string PATH = ROW && ROW->omarchy ? ROW->omarchy->filePath : std::string{};
+    const std::string PATH = ROW && ROW->backendItem ? ROW->backendItem->filePath : std::string{};
 
     // SEARCH TAGS: Add Tag… asks in the menu's place (the dock's Rename
     // field), its Enter adds; Remove Tag takes one off. The result stays the
@@ -222,8 +222,8 @@ Hyprdrive::OverlayMenu::SReply COverview::runResultAction(const std::string& act
             (void)::Config::Actions::moveToWorkspace(destination, true, W);
             onWorkspaceChange();
         }
-    } else if (action == OM::R_DEFAULT && ROW && ROW->omarchy) {
-        SearchBackend::setDefaultAgent(*ROW->omarchy);
+    } else if (action == OM::R_DEFAULT && ROW && ROW->backendItem) {
+        SearchBackend::setDefaultAgent(*ROW->backendItem);
         refresh();
     }
     return {};

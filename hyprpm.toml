@@ -1,5 +1,4 @@
-# NATIVE: one build for plain Hyprland and Omarchy alike (Integration.hpp
-# decides at runtime). hyprpm builds the .so and copies nothing else, so the .so
+# NATIVE: one build for plain Hyprland. hyprpm builds the .so and copies nothing else, so the .so
 # carries what it needs (the scratchpad glyph is #embed-ded). What hyprpm cannot
 # install is the Lua fragments -- the overview submap and the 3-finger gestures;
 # Super tap and the dock work without them. For those, from a checkout:

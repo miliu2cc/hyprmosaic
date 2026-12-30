@@ -380,9 +380,6 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         // copied onto its plugin:hyprmosaic: twin here and nowhere else, so the
         // rest of the codebase only ever knows the new name. ONE RELEASE.
         Hyprdrive::Compat::adoptLegacyValues();
-        // Straight after: everything below may ask Integration::omarchy(), and
-        // plugin:hyprmosaic:integration (or the env) may have just changed.
-        Hyprdrive::Integration::reevaluate();
         // A reload writes the user's render:new_render_scheduling back.
         Hyprdrive::FramePacing::apply();
         // A reload can drop plugin-registered beziers, and may have changed the
@@ -392,10 +389,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         OvInternal::gridTileOrderReload();
         healStuckOverviewSubmap();
 
-        // `omarchy theme set` writes colors.toml and reloads Hyprland, so the
-        // reload IS the theme change as far as this plugin is concerned. Drop
-        // the palette and font caches here and the new theme is on the next
-        // frame rather than up to half a second later.
+        // Apply palette and font changes on the first frame after a reload.
         Hyprdrive::Config::invalidateThemeCache();
 
         // A reload rebuilds the dock's whole layout under whatever is flying,
@@ -767,20 +761,11 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     Hyprdrive::Config::registerConfig();
     // Its keys exist now: the overview's tile order (also on every reload).
     OvInternal::gridTileOrderReload();
-    // The Omarchy-or-not answer, now that its key exists, and the hyprctl
-    // command scripts ask it through (Integration.hpp).
-    Hyprdrive::Integration::init();
-    // ...which the search asks on every row build, through plain function
-    // pointers because SearchBackend.cpp and SearchProviders.cpp are linked
-    // into host tests that have no Integration or Config (SearchBackend.hpp
-    // SHost; SearchProviders.hpp setActivation). Live reads, not a snapshot:
-    // a reload that flips plugin:hyprmosaic:integration is on the next frame.
+    // Let the standalone search backend read live terminal preferences.
     SearchBackend::setHost({
-        .omarchy          = [] { return Hyprdrive::Integration::omarchy(); },
         .terminalTemplate = [] { return Hyprdrive::Config::getSearchTerminal(); },
         .appTerminal      = [] { return Hyprdrive::Config::getTerminal(); },
     });
-    SearchProviders::setActivation([] { return Hyprdrive::Integration::omarchy(); });
     // `hyprctl hyprmosaic-theme`: the derived palette, for the settings app.
     Hyprdrive::SettingsApp::init();
     // The tray icon off Omarchy (TrayIcon.hpp): a helper process it starts and
@@ -842,8 +827,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     Hyprdrive::Ripple::init();
     Hyprdrive::FlightBlur::init();
 
-    // Reload can drop live window alphas until decorations are recomputed.
-    // Re-apply default-opacity (0.985 / 0.85) to already-mapped windows.
+    // Recompute the user's decoration rules for already-mapped windows.
     if (Desktop::globalWindowController())
         Desktop::globalWindowController()->updateAllWindowsDecorations();
 
@@ -903,7 +887,6 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     // never here -- the config keys are registered by now, but nothing is asked.
     Hyprdrive::Power::setHost({
         .enabled   = [] { return Hyprdrive::Config::getSearchPowerActions(); },
-        .omarchy   = [] { return Hyprdrive::Integration::omarchy(); },
         .luaConfig = [] { return ::Config::mgr() && ::Config::mgr()->type() == ::Config::CONFIG_LUA; },
         .log       = [](const std::string& line) { Log::logger->log(Log::INFO, "[hyprmosaic] {}", line); },
     });
@@ -930,7 +913,6 @@ APICALL EXPORT void PLUGIN_EXIT() {
     Hyprdrive::ShowDesktop::shutdown();
     Hyprdrive::WindowPlacement::shutdown();
     Hyprdrive::OwnSizeTile::shutdown();
-    Hyprdrive::Integration::shutdown(); // its hyprctl lambda lives in this .so
     Hyprdrive::SettingsApp::shutdown(); // likewise
     Hyprdrive::TrayIcon::shutdown();    // closes the helper's lifeline: it exits
     Hyprdrive::Ime::shutdown();         // its surface's focus handed back, its socket closed: it exits

@@ -2,22 +2,14 @@
 
 // THE SETTINGS, SEEN FROM THE COMPOSITOR (native port B1, A17).
 //
-// There are two settings surfaces and the compositor never draws either:
-//   - on Omarchy, the local.hyprmosaic bar panel inside the Omarchy shell
-//     (ui/Panel.qml), reached over the shell's IPC;
-//   - everywhere else, the standalone Quickshell app (settings/, launched by
-//     `hyprmosaic-settings`), which talks to the same bin/hdpanel and
-//     bin/hdicons back ends the panel does.
-// Which one is Integration's answer -- nothing here stat()s an Omarchy path of
-// its own. Anything in the plugin that wants to send the user to a setting
+// The settings are the standalone Quickshell app (settings/, launched by
+// `hyprmosaic-settings`), which talks to the same bin/hdpanel and bin/hdicons
+// back ends. Anything in the plugin that wants to send the user to a setting
 // (the dock's Get Info -> App Icon row, the `settings` dispatcher) goes through
-// open(), so the two desktops cannot drift apart.
+// open().
 //
-// The app also needs the colours hyprmosaic itself draws with, so it looks like
-// the dock and the overview rather than like a stock Qt window. Those are
-// DERIVED (Config.hpp: unset keys read Hyprland's live values, then Omarchy's
-// colors.toml on Omarchy), and re-deriving them in QML would be a second copy of
-// that logic to drift. So the plugin answers it:
+// The app uses the same resolved colours as the dock and overview. The
+// plugin exposes them to QML through these commands:
 //
 //   hyprctl hyprmosaic-theme      background/foreground/... one per line
 //   hyprctl hyprmosaic-theme -j   {"background": "#AARRGGBB", ..., "font": "...",
@@ -39,9 +31,8 @@ namespace Hyprdrive::SettingsApp {
     // made when a menu opens, never per frame.
     std::string launcher();
 
-    // Is there anything to open? Omarchy: always (its panel). Elsewhere: the
-    // app is installed. The dock hides its App Icon row when this is false,
-    // rather than offering a row that does nothing.
+    // Is there anything to open? The app is installed. The dock hides its App
+    // Icon row when this is false, rather than offering a row that does nothing.
     bool available();
 
     // Open the settings. `pane` is a Schema.js section id ("" = wherever it

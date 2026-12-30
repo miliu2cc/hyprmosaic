@@ -11,7 +11,6 @@
 #include <hyprland/src/render/pass/RendererHintsPassElement.hpp>
 #include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 #include "ShowDesktop.hpp"
-#include "Integration.hpp"
 #include "OverviewInternal.hpp"
 #include "Mosaic.hpp"
 #include "FullscreenGuard.hpp"
@@ -91,16 +90,8 @@ namespace OverviewDetail {
     };
 }
 
-// Omarchy lockscreen (shell/plugins/lock/LockView.qml MultiEffect):
-//   blur: 1.0, blurMax: 128, blurMultiplier: 1.25, contrast: -0.08
-// Dual-kawase size * 2^passes ≈ 128px; contrast 0.92 ≈ 1 - 0.08; no grain.
-// Independent of decoration:blur:enabled — the lockscreen blurs even when
-// Omarchy windows do not.
 // The overview's 80% black over the blurred backdrop (baked into the cache).
-constexpr float BACKDROP_DIM             = 0.80F;
-constexpr int   LOCKSCREEN_BLUR_SIZE     = 8;
-constexpr int   LOCKSCREEN_BLUR_PASSES   = 4;
-constexpr float LOCKSCREEN_BLUR_CONTRAST = 0.92F;
+constexpr float BACKDROP_DIM = 0.80F;
 // DEPTH (cardDepth): how much smaller a card behind another is drawn, fully under it.
 static constexpr float DEPTH_SHRINK = 0.12F;
 

@@ -9,21 +9,19 @@
 --   strip      squared). Dock rounding stays 24.
 --   blur       decoration:blur:*                  -> dock/search frost; off when
 --              decoration:blur:enabled is false
---   canvas     plugin:hyprmosaic:blur              -> dimmed, blurred wallpaper behind
---              the cards (its own constants), not window blur
+--   canvas     plugin:hyprmosaic:backdrop         -> dimmed wallpaper behind the cards
+--              with decoration:blur:* parameters even when window blur is off
 --   shadows    decoration:shadow:*                -> plugin shadow at -1
 --   dock pill  theme:background / palette_file /   -> dockBackgroundColor()
 --              misc:background_color, at decoration:inactive_opacity
---              (Omarchy: its colors.toml, times default-opacity 0.85)
 --   type       plugin font / misc:font_family /    -> themeFontFamily()
---              fontconfig monospace (Omarchy: its font)
+--              fontconfig monospace
 --   dock dots  the same accent                    -> dockIndicatorColor()
 --   dock radius dock:corner_radius (24)           -> dockCornerRadius()
 --               the pill and its highlights keep the original Dash-to-Dock
 --               rounding; they do not follow decoration:rounding.
 --
--- Those keys follow your Hyprland config (on Omarchy, `omarchy theme set`
--- writes them and reloads). Do not set col_highlight or dock colours here: a
+-- Those keys follow your Hyprland config. Do not set col_highlight or dock colours here: a
 -- pin would freeze the last value and stop following the theme.
 -- To pin deliberately, put the key in the raw-snippet block below.
 

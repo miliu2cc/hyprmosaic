@@ -8,8 +8,8 @@ import Quickshell.Services.UPower
 import "Model.js" as Model
 import "Schema.js" as Schema
 
-// THE HYPRMOSAIC SETTINGS, STANDALONE (native port B1). The Omarchy panel
-// (ui/HyprMosaicPanel.qml) without the Omarchy shell: the same
+// THE HYPRMOSAIC SETTINGS, STANDALONE (native port B1). The same rows and
+// backends as the rest of HyprMosaic, in its own window:
 // Schema.js rows in the same order, the same conditions, controls and
 // hdpanel/hdicons conversation, but nothing from qs.Commons / qs.Ui. What the
 // shell provided is provided here:
@@ -41,7 +41,7 @@ Item {
 
   // NATIVE. THE KEYBOARD STAYS WITH THE KEY HANDLER. Alt+1..8, Up/Down and
   // type-to-search live on `keys`, which only hears what reaches it: the
-  // focused item or one of its children. In the panel the Omarchy shell hands
+  // focused item or one of its children. The shell hands
   // focus to it; here nothing did -- shell.qml's `focus: true` on this page
   // kept the window's focus on the page itself, above `keys`, so from the
   // first frame no key did anything until the search field was used and left
@@ -92,7 +92,7 @@ Item {
     function space(px) { var n = Number(px) * scale; return n <= 0 ? 0 : Math.max(1, Math.round(n)) }
     readonly property QtObject font: QtObject {
       // The UI face is the desktop's (Qt's default, i.e. fontconfig's sans);
-      // the Omarchy shell draws in its monospace, which is Omarchy's look, not
+      // the desktop draws in its monospace, which is its look, not
       // plain Hyprland's.
       readonly property string family: Qt.application.font.family
       readonly property int caption: Math.round(10 * ui.scale)
@@ -105,7 +105,7 @@ Item {
   }
 
   // NATIVE. The section and button glyphs are Nerd Font code points, which an
-  // Omarchy desktop always has and a plain one may not (audit A15): without one
+  // A desktop may not have one (audit A15): without one
   // they would draw as boxes, so they are left out and the labels carry it.
   // HYPRMOSAIC_SETTINGS_GLYPHS=0 forces that, for testing.
   readonly property bool glyphs: {
@@ -352,30 +352,21 @@ Item {
     }
   }
 
-  // NATIVE. Schema.js is shared with the Omarchy panel and speaks Omarchy
-  // where that is true there (the hot corner's menu button, Super+Shift+R). Off
-  // Omarchy these rows say what happens here instead -- the chords Mosaic
-  // takes are plugin:hyprmosaic:mosaic:cycle_bind, whose "auto" is Super+Shift+R.
-  readonly property bool omarchyDesktop: (hd.integration || theme.integration || "none") === "omarchy"
+  // Show the configured cycle key in both the description and the confirmation.
   readonly property string mosaicChord: {
     var v = String(k("plugin:hyprmosaic:mosaic:cycle_bind", "auto"))
-    if (v === "auto") return "SUPER + SHIFT + R"
-    return v === "none" ? "" : v
+    if (!v || v === "[[EMPTY]]" || v.toLowerCase() === "auto") return "SUPER + SHIFT + R"
+    return ["none", "off", "false", "0"].indexOf(v.toLowerCase()) >= 0 ? "" : v
   }
   function chordLabel(c) {
     return String(c).split("+").map(function(p) { p = p.trim(); return p.charAt(0) + p.slice(1).toLowerCase() }).join("+")
   }
   function rowDesc(row) {
-    if (omarchyDesktop) return row.desc || ""
     switch (row.key) {
-    case "plugin:hyprmosaic:hot_corner:corner":
-      return "Only a corner at the outside edge of your screens counts."
     case "plugin:hyprmosaic:mosaic:enabled":
       return "Windows gather in the middle of the desktop at their preferred sizes. Drag a corner to resize a window. "
         + (mosaicChord !== "" ? chordLabel(mosaicChord) + " cycles Dwindle → Scrolling → Mosaic."
                               : "Pick a cycle key under Keybinds or make Mosaic the default.")
-    case "animations:workspaces":
-      return "Hyprland's own desktop-change animation (animations:workspaces). The two switches below only act while it is on."
     case "plugin:hyprmosaic:mosaic:default":
       return "New desktops, and any you have not set " + (mosaicChord !== "" ? "with " + chordLabel(mosaicChord) : "with the cycle key")
         + ", start in Mosaic. Off restores the previous default."
@@ -384,7 +375,7 @@ Item {
   }
   // The question a `confirm` row asks before it turns on, or null to just do it.
   function rowConfirm(row) {
-    if (!row.confirm || omarchyDesktop) return row.confirm || null
+    if (!row.confirm) return null
     if (row.key === "plugin:hyprmosaic:mosaic:enabled") {
       if (mosaicChord === "") return null   // nothing outside hyprmosaic changes
       var c = chordLabel(mosaicChord)
@@ -769,7 +760,6 @@ Item {
   readonly property bool pluginBehind: missingCount > 0 || pluginOff
   readonly property string updPath: ctlPath === "" || Quickshell.env("HYPRMOSAIC_MANAGED") === "1" ? "" : ctlPath.replace(/[^\/]*$/, "hyprmosaic")
   readonly property bool updAvailable: !!(upd && upd.available)
-  readonly property bool updOmarchy: !!(upd && upd.flavor === "omarchy")
   readonly property string updInstalled: upd && upd.installed ? upd.installed : ""
   readonly property string updLatest: upd && upd.latest && upd.latest.version ? upd.latest.version : ""
   readonly property string updReleaseUrl: upd && upd.latest && upd.latest.url ? upd.latest.url : (upd && upd.installUrl ? upd.installUrl : "")
@@ -786,23 +776,7 @@ Item {
   readonly property string updPendingUrl: updPending && updPending.url ? updPending.url : ""
   readonly property string updStatusText: {
     var t = "You have v" + updInstalled + "."
-    if (!updOmarchy) {
-      if (updLatestNewer) t += " v" + updLatest + " is out on GitHub."
-      return t
-    }
-    if (updPending && updPending.version && updPending.version === updLatest)
-      t += " v" + updLatest + " is waiting for marketplace approval."
-    else if (updPending)
-      t += " An update is waiting for marketplace approval."
-    if (updApproved && updApproved.version)
-      t += updApprovedNewer ? " The marketplace has approved v" + updApproved.version + ": update to it with the command below."
-                            : " The newest version the marketplace has approved is v" + updApproved.version + "."
-    else if (updApprovedWrongLine)
-      t += " The marketplace has approved no version for Hyprland " + updLine + " yet."
-    else
-      t += " No newer version is approved on the marketplace yet."
-    if (updLatestNewer)
-      t += " Or install v" + updLatest + " straight from GitHub without waiting for the marketplace."
+    if (updLatestNewer) t += " v" + updLatest + " is out on GitHub."
     return t
   }
   onUpdPathChanged: {
@@ -813,7 +787,7 @@ Item {
   }
 
   function updateClicked() {
-    if (updOmarchy || updDirty) { updOpen = !updOpen; return }
+    if (updDirty) { updOpen = !updOpen; return }
     updateInTerminal([], upd && upd.installUrl ? upd.installUrl : updReleaseUrl)
   }
   // The update itself runs in the user's terminal, where it asks before
@@ -2828,7 +2802,7 @@ Item {
               // UPDATE AVAILABLE (user, 2026-10-24): `hyprmosaic update --check`
               // says a newer release is out. Native: a click runs the update in
               // the user's terminal (it asks y/n first), or opens the install
-              // instructions when no terminal is found. Omarchy: a click opens
+              // instructions when no terminal is found. A click opens
               // the card below -- the marketplace's side of it.
               Rectangle {
                 id: updPill
@@ -2896,9 +2870,7 @@ Item {
         }
 
 
-        // THE UPDATE CARD (Omarchy, user 2026-10-24): which version the
-        // marketplace approved, whether the newest one is still waiting for it,
-        // the command for the approved one, or the newest straight from GitHub.
+        // THE UPDATE CARD (user 2026-10-24): which version is available.
         Rectangle {
           id: updCard
           anchors.top: brand.bottom
@@ -3007,11 +2979,11 @@ Item {
               Text { anchors.centerIn: parent; textFormat: Text.PlainText
                      text: root.updDirty
                        ? "Discard local changes and install v" + root.updLatest
-                       : (root.updOmarchy ? "Install v" + root.updLatest + " from GitHub now" : "Install v" + root.updLatest)
+                       : "Install v" + root.updLatest
                      color: ghMouse.containsMouse ? root.bg : root.accent
                      font.family: root.fontFamily; font.pixelSize: ui.font.caption; font.weight: Font.DemiBold }
               MouseArea { id: ghMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                          onClicked: root.updateInTerminal((root.updOmarchy ? ["--github"] : []).concat(root.updDirty ? ["--discard-local"] : []), root.updReleaseUrl) }
+                          onClicked: root.updateInTerminal((root.updDirty ? ["--discard-local"] : []), root.updReleaseUrl) }
             }
           }
         }

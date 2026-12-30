@@ -6,8 +6,7 @@
 // Two previewers, one behaviour:
 //   Sushi  GNOME's previewer, over the interface Nautilus calls
 //          (org.gnome.NautilusPreviewer2.ShowFile / Close, D-Bus activated).
-//   Folio  Omarchy's file manager's previewer, `folio preview FILE`
-//          (app_id folio-preview), which replaces Sushi from Omarchy 4.6.
+//   Folio  the Folio previewer, `folio preview FILE` (app_id folio-preview).
 //          It has no D-Bus side, so this end gives it Sushi's semantics:
 //          the same file again closes it, another file swaps it in place.
 // Which one: `plugin:hyprmosaic:quick_look_app` -- auto (Sushi if installed,

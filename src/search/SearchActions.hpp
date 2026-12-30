@@ -47,17 +47,18 @@ inline void overviewSettleMenuStep(Search::CSession& S, const std::string& from 
     const auto NEXT = overviewSearchRows(S);
     int        sel  = NEXT.empty() ? -1 : 0;
     for (int i = 0; i < sc<int>(NEXT.size()); ++i) {
-        if (NEXT[sc<size_t>(i)].column != 0)
+        const auto& ROW = NEXT[sc<size_t>(i)];
+        if (ROW.column != 0)
             continue;
-        if (NEXT[sc<size_t>(i)].omarchy && NEXT[sc<size_t>(i)].omarchy->kind == SearchBackend::EItemKind::Back)
+        if (ROW.backendItem && ROW.backendItem->kind == SearchBackend::EItemKind::Back)
             continue;
         sel = i;
         break;
     }
     if (!from.empty()) {
         for (int i = 0; i < sc<int>(NEXT.size()); ++i) {
-            if (NEXT[sc<size_t>(i)].column == 0 && NEXT[sc<size_t>(i)].omarchy && NEXT[sc<size_t>(i)].omarchy->kind == SearchBackend::EItemKind::Menu &&
-                NEXT[sc<size_t>(i)].omarchy->id == from) {
+            const auto& ROW = NEXT[sc<size_t>(i)];
+            if (ROW.column == 0 && ROW.backendItem && ROW.backendItem->kind == SearchBackend::EItemKind::Menu && ROW.backendItem->id == from) {
                 sel = i;
                 break;
             }
@@ -66,7 +67,7 @@ inline void overviewSettleMenuStep(Search::CSession& S, const std::string& from 
     S.nav.selection = sel;
 }
 
-// Activating a result runs the corresponding app, Omarchy action, agent prompt,
+// Activating a result runs the corresponding app, menu action, agent prompt,
 // calculator copy, or file open. Submenu navigation returns false so the overview
 // stays open while drilling down into the hierarchy. For an already-open app,
 // Enter focuses that window unless newInstance is set (Shift+Enter).
@@ -124,7 +125,8 @@ inline bool activateSearchResult(Search::CSession& S, const Search::SRowRef& row
     if (index < 0 || index >= sc<int>(RESULTS.size()))
         return false;
 
-    const auto& ROW = RESULTS[index];
+    const auto& ROW  = RESULTS[index];
+    const auto& ITEM = ROW.backendItem;
 
     // LEARNING (SearchPrefs.hpp, search:learn): a result run for a typed
     // query -- Enter, a click, the result menu's Open -- is one pick of it
@@ -135,8 +137,8 @@ inline bool activateSearchResult(Search::CSession& S, const Search::SRowRef& row
 
     // A tool row that rewrites the query (AI & Tools "Define" / "Translate"):
     // the panel turns into the tool, and the overview stays up to show it.
-    if (ROW.omarchy && ROW.omarchy->kind == SearchBackend::EItemKind::Action && ROW.omarchy->actionCommand.starts_with(OVERVIEW_QUERY_REWRITE)) {
-        S.query.text             = ROW.omarchy->actionCommand.substr(OVERVIEW_QUERY_REWRITE.size());
+    if (ITEM && ITEM->kind == SearchBackend::EItemKind::Action && ITEM->actionCommand.starts_with(OVERVIEW_QUERY_REWRITE)) {
+        S.query.text             = ITEM->actionCommand.substr(OVERVIEW_QUERY_REWRITE.size());
         S.query.active           = true;
         S.nav.zone               = EOverviewNavZone::Search;
         S.nav.selection          = -1;
@@ -154,14 +156,14 @@ inline bool activateSearchResult(Search::CSession& S, const Search::SRowRef& row
     if (ROW.toolStatus)
         return false;
 
-    if (ROW.omarchy && ROW.omarchy->power != 0)
-        return activatePowerRow(S, index, static_cast<Hyprdrive::Power::EAction>(ROW.omarchy->power));
+    if (ITEM && ITEM->power != 0)
+        return activatePowerRow(S, index, static_cast<Hyprdrive::Power::EAction>(ITEM->power));
 
-    if (ROW.omarchy) {
-        if (ROW.omarchy->kind == SearchBackend::EItemKind::Menu || ROW.omarchy->kind == SearchBackend::EItemKind::Back) {
-            const bool DRILL = ROW.omarchy->kind == SearchBackend::EItemKind::Menu;
+    if (ITEM) {
+        if (ITEM->kind == SearchBackend::EItemKind::Menu || ITEM->kind == SearchBackend::EItemKind::Back) {
+            const bool DRILL = ITEM->kind == SearchBackend::EItemKind::Menu;
             const auto LEFT  = DRILL ? std::string{} : SearchBackend::menuCurrentRoute();
-            SearchBackend::activate(*ROW.omarchy);
+            SearchBackend::activate(*ITEM);
             if (DRILL && !S.query.text.empty()) {
                 // The drill clears the query the windows were filtered by, so
                 // the membership gate has to hear about it like any other edit:
@@ -175,7 +177,7 @@ inline bool activateSearchResult(Search::CSession& S, const Search::SRowRef& row
             overviewSettleMenuStep(S, LEFT);
             return false;
         }
-        return SearchBackend::activate(*ROW.omarchy);
+        return SearchBackend::activate(*ITEM);
     } else if (ROW.app) {
         if (!newInstance) {
             if (const auto W = overviewWindowForApp(*ROW.app)) {

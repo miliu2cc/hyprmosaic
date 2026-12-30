@@ -209,8 +209,8 @@ std::string   getGestureDetentSound();
 // a second palette.
 //
 //   highlightColor()        accent ring: col_highlight, else theme:accent, else
-//                           general:col.active_border when the user (or Omarchy)
-//                           set it, else the palette file's accent, else a quiet
+//                           general:col.active_border when explicitly set,
+//                           else the palette file's accent, else a quiet
 //                           fg/bg mix -- never Hyprland's stock white frame
 //   themeRounding()         decoration:rounding (0 is squared, and is valid)
 //   themeRoundingPower()    decoration:rounding_power
@@ -218,18 +218,15 @@ std::string   getGestureDetentSound();
 //   cpuPulseColor()         dock:cpu_pulse_color (red unless set)
 //   dockBackgroundColor()   the terminal's glass: dock:background_color, else
 //                           theme:background, else Ghostty's background (its
-//                           config + includes + theme), else the palette
-//                           (theme:palette_file, or colors.toml on Omarchy), else
-//                           misc:background_color; opacity: dock:background_opacity,
-//                           else Ghostty's background-opacity, else 0.85 x
+//                           config + includes + theme), else theme:palette_file,
+//                           else misc:background_color. Opacity follows dock:background_opacity,
+//                           else Ghostty's background-opacity, else
 //                           decoration:inactive_opacity
 //   theme*()                the six roles: theme:<role> key, else
-//                           theme:palette_file, else Omarchy's colors.toml (on
-//                           Omarchy only), else derived from Hyprland (see the
+//                           theme:palette_file, else derived from Hyprland (see the
 //                           theme:* keys' registration in Config.cpp)
 //   themeFontFamily()       plugin:hyprmosaic:font, else misc:font_family if
-//                           pinned, else Omarchy's fontconfig monospace (omarchy
-//                           font set) on Omarchy, else FcFontMatch("monospace")
+//                           pinned, else FcFontMatch("monospace")
 //   glyphFontSetting()      plugin:hyprmosaic:glyph_font (auto|builtin|family),
 //                           for Fonts::iconFamily / OverviewRender::glyph
 //   dockCornerRadius()      dock:corner_radius (default 24; the pill is not a window)
@@ -245,7 +242,7 @@ CHyprColor    highlightForeground();
 int           themeRounding();
 float         themeRoundingPower();
 const std::string& themeFontFamily();
-float         themeTextScale(); // 1 = HyprMosaic's own sizes; Omarchy's [font] base-size / 12 (TextScale.hpp)
+float         themeTextScale(); // 1 unless general:text_size selects the custom scale
 const std::string& glyphFontSetting();
 CHyprColor    dockIndicatorColor();
 CHyprColor    cpuPulseColor(); // dock:cpu_pulse_color, what a busy app's dots pulse to
@@ -262,14 +259,8 @@ CHyprColor    themeSelectedRing(); // a ring for the selected row when its fill 
 CHyprColor    themeSelectedText();
 CHyprColor    themeUrgent();
 
-// Everything above that reads a FILE or asks fontconfig -- the palette
-// (theme:palette_file / Omarchy's colors.toml), the fontconfig monospace, the
-// set-by-user state of the Hyprland keys the derivation reads -- is cached behind a 500ms re-stat, because
-// those sit under per-card colour reads and a stat() per colour per card per
-// frame is thousands of syscalls a second. The poll alone would show a theme
-// change up to half a second late; it never does, because `omarchy theme set`
-// reloads Hyprland and the reload listener calls this first. The poll only
-// covers a file edited underneath a theme that is already current.
+// Reloads invalidate the palette, font and explicit-setting caches immediately.
+// The 500 ms poll also catches palette edits made between reloads.
 void          invalidateThemeCache();
 // The number invalidateThemeCache() bumps, for a cache that lives outside
 // Config.cpp (BorderFade's `border` curve) to re-read on the same reload.
@@ -329,7 +320,7 @@ EScrollAction getHorizontalScrollAction(ELayout layout);
 int           getWallpaperMode();
 EBackdrop     getBackdrop();
 std::string   getTerminal();
-std::string   getSearchTerminal(); // plugin:hyprmosaic:search:terminal (AI agent rows off Omarchy)
+std::string   getSearchTerminal(); // plugin:hyprmosaic:search:terminal (AI agent rows)
 bool          getSpatialOverview();
 bool          getSearchQuickJump();
 bool          getMosaicAdaptive();

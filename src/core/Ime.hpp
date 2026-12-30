@@ -1,6 +1,6 @@
 #pragma once
 
-// INPUT METHODS IN HYPRMOSAIC'S OWN TEXT FIELDS (hyprdrive-omarchy#20).
+// INPUT METHODS IN HYPRMOSAIC'S OWN TEXT FIELDS .
 //
 // The overview's search, the dock menu's filter and Rename fields and the stack
 // pane are drawn by the plugin and read keys in the key hook (TextInput::keyFor),

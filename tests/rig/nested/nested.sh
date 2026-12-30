@@ -1,59 +1,143 @@
-#!/bin/bash
-# nested.sh start|stop|sig|h ARGS...|shot [FILE]  -- a throwaway Hyprland for hyprmosaic tests.
-# Render code goes here BEFORE the live session (a zero box to a pass element, or
-# a config read before registration, aborts the compositor).
-N=$(dirname "$(readlink -f "$0")")
-CFG="$N/hyprland.lua"
-RUN="${XDG_RUNTIME_DIR:-/tmp}/hyprmosaic-nested"; mkdir -p "$RUN"
-find_pid() { pgrep -f -x "Hyprland -c $CFG" | head -1; }
-find_sig() {
-  local pid; pid=$(find_pid); [ -z "$pid" ] && return 1
-  hyprctl instances | awk -v p="$pid" '/^instance /{s=$2; sub(":","",s)} /pid:/{ if ($2==p) print s }'
+#!/usr/bin/env bash
+# nested.sh start [--so PATH] | stop | sig | sock | log | h ARGS... | shot [FILE]
+# Example: nested.sh h dispatch 'hl.dsp.exec_cmd("foot")'
+set -eu -o pipefail
+
+die() { echo "nested: $*" >&2; exit 1; }
+here=$(dirname "$(readlink -f "$0")")
+root=$(realpath "$here/../../..")
+cfg="$here/hyprland.lua"
+# A private runtime keeps systemctl --user and plugin state off the host.
+# Leave room in sun_path for /hypr/<signature>/.socket2.sock (82 bytes).
+key=$(sha256sum <<< "$cfg")
+run="${XDG_RUNTIME_DIR:?}/hm-${key:0:6}"
+
+# A manually launched compositor could use the same config. Only manage the
+# one started with this checkout's private runtime, even before IPC is ready.
+find_pid() {
+    local pid
+    while read -r pid; do
+        if [[ $(ps -ww -o args= -p "$pid") == "Hyprland -c $cfg" ]] &&
+            grep -zFxq "XDG_RUNTIME_DIR=$run" "/proc/$pid/environ" 2>/dev/null; then
+            echo "$pid"
+            return 0
+        fi
+    done < <(pgrep -u "$UID" -f '^Hyprland -c ')
+    return 1
 }
-sock() { local s; s="$(find_sig)"; [ -z "$s" ] && return 1; hyprctl instances | awk -v s="$s" '$0 ~ s {f=1} f && /wl socket/ {print $3; exit}'; }
-case "$1" in
-  start)
-    [ -n "$(find_pid)" ] && { echo "already running"; exit 0; }
-    # HYPRMOSAIC_TRAY=0: this Hyprland shares the session bus and runtime dir
-    # with the desktop it runs in, whose tray icon (TrayIcon.hpp) it must not
-    # take over.
-    HYPRMOSAIC_TRAY=0 XDG_STATE_HOME="$RUN/state" WAYLAND_DISPLAY="${HOST_WAYLAND:-wayland-1}" setsid Hyprland -c "$CFG" >"$RUN/log.txt" 2>&1 </dev/null &
-    for _ in $(seq 40); do sleep 0.25; [ -n "$(find_sig)" ] && break; done
-    pid=$(find_pid)
-    # ALWAYS on an empty desktop of the user's (user, 2026-09-29): first id 1..10
-    # with no windows that no monitor shows; follow=false keeps their view.
-    EMPTY=$( { hyprctl clients -j | jq -r '.[].workspace.id'; hyprctl monitors -j | jq -r '.[].activeWorkspace.id'; } | sort -u > "$RUN/busy"; for i in $(seq 1 10); do grep -qx "$i" "$RUN/busy" || { echo $i; break; }; done)
-    ADDR=""
-    for _ in $(seq 20); do
-      ADDR=$(hyprctl clients -j | jq -r --argjson p "${pid:-0}" '.[] | select(.pid == $p) | .address' | head -1)
-      [ -n "$ADDR" ] && break; sleep 0.2
+
+instance() {
+    pid=$(find_pid) || return 1
+    # An empty signature or Wayland socket can select the live session.
+    read -r sig socket < <(XDG_RUNTIME_DIR="$run" hyprctl instances | awk -v p="$pid" '
+        /^instance / { sig = $2; sub(/:$/, "", sig) }
+        /pid:/       { found = ($2 == p) }
+        /wl socket:/ && found { print sig, $3 }') || return 1
+    [[ -n $sig && -n $socket && -S $run/$socket ]]
+}
+
+hc() {
+    XDG_RUNTIME_DIR="$run" HYPRLAND_INSTANCE_SIGNATURE="$sig" hyprctl --instance "$sig" "$@"
+}
+
+stop() {
+    local pid
+    pid=$(find_pid) || return 0
+    kill "$pid"
+    for _ in {1..50}; do
+        if ! kill -0 "$pid" 2>/dev/null; then
+            echo "stopped $pid"
+            return 0
+        fi
+        sleep 0.1
     done
-    if [ -n "$EMPTY" ] && [ -n "$ADDR" ]; then
-      hyprctl dispatch "hl.dsp.window.move({ workspace = \"$EMPTY\", follow = false, window = \"address:$ADDR\" })" >/dev/null
-      echo "nested window on empty desktop $EMPTY"
-    else
-      echo "WARNING: no empty desktop found (or no window) -- nested left where it opened"
-    fi
-    # Wallpaper (user, 2026-09-29): a 4K tropical photo, not a test grid.
-    # NEVER without the nested socket: an empty WAYLAND_DISPLAY falls back to
-    # the user's LIVE session (2026-09-30: a failed start put two wallpapers
-    # and test windows on the user's desktop).
-    NSOCK="$(sock)"
-    if [ -n "$NSOCK" ] && [ -x "$N/bg" ] && [ -f "$N/tropical.jpg" ]; then
-      WAYLAND_DISPLAY="$NSOCK" GDK_BACKEND=wayland setsid "$N/bg" "$N/tropical.jpg" </dev/null >/dev/null 2>&1 &
-    fi
-    [ -z "$(find_sig)" ] && { echo "nested FAILED to start (see $RUN/log.txt)" >&2; exit 1; }
-    echo "pid $pid sig $(find_sig) log $RUN/log.txt" ;;
-  stop)
-    pid=$(find_pid); [ -z "$pid" ] && { echo "not running"; exit 0; }
-    [ "$(ps -o args= -p "$pid")" = "Hyprland -c $CFG" ] && kill "$pid" && echo "stopped $pid" ;;
-  sig) find_sig ;;
-  sock) sock ;;
-  log) echo "$RUN/log.txt" ;;
-  # Refuse without a nested instance: `hyprctl --instance ""` and an empty
-  # WAYLAND_DISPLAY both reach the user's LIVE session instead.
-  h) shift; SIG="$(find_sig)"; [ -z "$SIG" ] && { echo "nested not running -- refusing (would hit the live session)" >&2; exit 1; }
-     hyprctl --instance "$SIG" "$@" ;;
-  shot) NSOCK="$(sock)"; [ -z "$NSOCK" ] && { echo "nested not running" >&2; exit 1; }
-        WAYLAND_DISPLAY="$NSOCK" grim "${2:-$RUN/shot.png}" && echo "${2:-$RUN/shot.png}" ;;
+    die "pid $pid is still shutting down"
+}
+
+# Only the outer window belongs to the host. Keep the original empty-workspace
+# placement when jq is available, otherwise leave it where it opened.
+place_window() {
+    command -v jq >/dev/null || return 0
+    local clients monitors empty addr
+    clients=$(hyprctl -j clients) || return 1
+    monitors=$(hyprctl -j monitors) || return 1
+    empty=$(jq -sr '
+        ((.[0] | map(.workspace.id)) + (.[1] | map(.activeWorkspace.id))) as $busy |
+        ([range(1; 11)] - $busy)[0] // empty' <<< "$clients $monitors") || return 1
+    [[ -n $empty ]] || return 0
+    for _ in {1..20}; do
+        addr=$(hyprctl -j clients | jq -r --argjson p "$pid" 'first(.[] | select(.pid == $p) | .address) // empty') || return 1
+        if [[ -n $addr ]]; then
+            hyprctl dispatch "hl.dsp.window.move({ workspace = \"$empty\", follow = false, window = \"address:$addr\" })" >/dev/null || return 1
+            echo "nested window on empty desktop $empty"
+            return 0
+        fi
+        sleep 0.1
+    done
+    return 1
+}
+
+case ${1:-} in
+    start)
+        so=${HYPRMOSAIC_SO:-$root/hyprmosaic.so}
+        if [[ $# == 3 && $2 == --so ]]; then
+            so=$3
+        elif [[ $# != 1 ]]; then
+            die "usage: $0 start [--so PATH]"
+        fi
+        [[ -f $so && -s $so && -r $so ]] || die "missing or unreadable plugin: $so"
+        so=$(realpath "$so")
+        host=${HOST_WAYLAND:-${WAYLAND_DISPLAY:-}}
+        [[ -n $host ]] || die "run from a Wayland session or set HOST_WAYLAND"
+        [[ $host == /* ]] || host="$XDG_RUNTIME_DIR/$host"
+        [[ -S $host ]] || die "no host Wayland socket at $host"
+
+        (( ${#run} <= 25 )) || die "runtime directory too long for Hyprland sockets: $run"
+        mkdir -m700 -p "$run" "$run/state" "$run/config"
+        exec 9>"$run/lock"
+        flock -n 9 || die "start already in progress"
+        if pid=$(find_pid); then
+            die "already running (pid $pid); stop it before switching builds"
+        fi
+        echo "plugin $so"
+        if [[ $so == "$root/hyprmosaic.so" ]]; then
+            # Keep the mapped inode safe across relinks, beside the built helpers.
+            mkdir -p "$root/.build"
+            cp --reflink=auto --remove-destination "$so" "$root/.build/hyprmosaic-nested.so"
+            so="$root/.build/hyprmosaic-nested.so"
+        fi
+        # As in the headless rig, avoid libseat's builtin seatd fallback. It
+        # forks a second process with the compositor's exact command line.
+        env -u HYPRLAND_INSTANCE_SIGNATURE -u WAYLAND_SOCKET -u DISPLAY \
+            LIBSEAT_BACKEND=logind GIO_USE_VFS=local GSETTINGS_BACKEND=memory \
+            HYPRMOSAIC_TRAY=0 HYPRMOSAIC_SO="$so" WAYLAND_DISPLAY="$host" \
+            HYPRLAND_NO_SD_NOTIFY=1 HYPRLAND_NO_SD_VARS=1 HYPRLAND_NO_SD_TARGET=1 \
+            XDG_RUNTIME_DIR="$run" XDG_STATE_HOME="$run/state" XDG_CONFIG_HOME="$run/config" \
+            setsid dbus-run-session -- Hyprland -c "$cfg" 9>&- >"$run/log.txt" 2>&1 </dev/null &
+        launcher=$!
+        for _ in {1..100}; do
+            if instance && hc plugin list | grep -q '^Plugin hyprmosaic '; then
+                place_window || echo "nested window left where it opened" >&2
+                if [[ -x $here/bg && -f $here/tropical.jpg ]]; then
+                    WAYLAND_DISPLAY="$run/$socket" GDK_BACKEND=wayland setsid "$here/bg" "$here/tropical.jpg" 9>&- </dev/null >/dev/null 2>&1 &
+                fi
+                echo "pid $pid sig $sig socket $run/$socket log $run/log.txt"
+                exit 0
+            fi
+            kill -0 "$launcher" 2>/dev/null || break
+            sleep 0.1
+        done
+        stop
+        die "Hyprland or HyprMosaic failed to start (see $run/log.txt)" ;;
+    stop) stop ;;
+    log) echo "$run/log.txt" ;;
+    sig|sock|h|shot)
+        instance || die "nested instance not running"
+        case $1 in
+            sig) echo "$sig" ;;
+            sock) echo "$run/$socket" ;;
+            h) shift; hc "$@" ;;
+            shot) WAYLAND_DISPLAY="$run/$socket" grim "${2:-$run/shot.png}" && echo "${2:-$run/shot.png}" ;;
+        esac ;;
+    *) die "usage: $0 start [--so PATH] | stop | sig | sock | log | h ARGS... | shot [FILE]" ;;
 esac

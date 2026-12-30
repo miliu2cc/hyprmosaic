@@ -223,10 +223,8 @@ void COverview::renderGlobalWallpaper(PHLMONITOR monitor, const Time::steady_tp&
 //      its fade-in opacity animation and the misc:* keys that pick what it
 //      paints), each wallpaper layer's identity/geometry/alpha/texture (an
 //      alpha fade or slide animates with no commit at all), and -- for the
-//      backdrop only -- the blur knobs blurFramebufferWithDamage reads
-//      globally and updateBackdropBlurCache does NOT force (brightness,
-//      vibrancy, vibrancy_darkness, the blend-path switch), so a theme reload
-//      rebuilds the cached blur.
+//      backdrop only -- Hyprland's blur settings, so a theme reload rebuilds
+//      the cached blur when any of its inputs changes.
 //
 // Cost is a handful of pointer reads and config-map lookups, twice a frame.
 static inline void frostSigMix(uint64_t& h, uint64_t v) {
@@ -299,6 +297,10 @@ static uint64_t wallpaperCacheSignature(PHLMONITOR monitor, bool includeBottomLa
     }
 
     if (includeBlurKnobs) {
+        frostSigMix(h, sc<uint64_t>(Hyprdrive::Config::getValue<int>("decoration:blur:size")));
+        frostSigMix(h, sc<uint64_t>(Hyprdrive::Config::getValue<int>("decoration:blur:passes")));
+        frostSigMixD(h, Hyprdrive::Config::getValue<float>("decoration:blur:noise"));
+        frostSigMixD(h, Hyprdrive::Config::getValue<float>("decoration:blur:contrast"));
         frostSigMixD(h, Hyprdrive::Config::getValue<float>("decoration:blur:brightness"));
         frostSigMixD(h, Hyprdrive::Config::getValue<float>("decoration:blur:vibrancy"));
         frostSigMixD(h, Hyprdrive::Config::getValue<float>("decoration:blur:vibrancy_darkness"));
@@ -392,8 +394,7 @@ void COverview::updateBackdropBlurCache(PHLMONITOR monitor, int wallpaperMode, c
         frost.lastBackdropWallpaperMode = MODEKEY;
     }
 
-    // Y17: keyed on the blur knobs too -- this cache holds BLURRED pixels, so a
-    // theme reload that moves brightness/vibrancy has to rebuild it.
+    // This cache holds blurred pixels, so the signature includes the blur settings.
     if (const auto SIG = wallpaperCacheSignature(monitor, /* includeBottomLayer */ BOTTOM, /* includeBlurKnobs */ true, /* includeTextures */ false);
         SIG != frost.lastBackdropSig) {
         frost.backdropDirty    = true;
@@ -464,27 +465,11 @@ void COverview::updateBackdropBlurCache(PHLMONITOR monitor, int wallpaperMode, c
         return;
     }
 
-    const auto PREV_ENABLED  = Hyprdrive::Config::getValue<bool>("decoration:blur:enabled");
-    const auto PREV_SIZE     = Hyprdrive::Config::getValue<int>("decoration:blur:size");
-    const auto PREV_PASSES   = Hyprdrive::Config::getValue<int>("decoration:blur:passes");
-    const auto PREV_NOISE    = Hyprdrive::Config::getValue<float>("decoration:blur:noise");
-    const auto PREV_CONTRAST = Hyprdrive::Config::getValue<float>("decoration:blur:contrast");
+    // The backdrop has its own blur switch and uses Hyprland's blur parameters.
+    const auto PREV_ENABLED = Hyprdrive::Config::getValue<bool>("decoration:blur:enabled");
     Hyprdrive::Config::setValue("decoration:blur:enabled", true);
-    // Omarchy's lockscreen look on Omarchy only. Off Omarchy (user, 2026-10-15:
-    // native takes Hyprland's settings, not Omarchy's) the backdrop is blurred
-    // with the user's own decoration:blur size, passes, noise and contrast.
-    if (Hyprdrive::Integration::omarchy()) {
-        Hyprdrive::Config::setValue("decoration:blur:size", LOCKSCREEN_BLUR_SIZE);
-        Hyprdrive::Config::setValue("decoration:blur:passes", LOCKSCREEN_BLUR_PASSES);
-        Hyprdrive::Config::setValue("decoration:blur:noise", 0.F);
-        Hyprdrive::Config::setValue("decoration:blur:contrast", LOCKSCREEN_BLUR_CONTRAST);
-    }
-    auto restoreBlur = Hyprutils::Utils::CScopeGuard([PREV_ENABLED, PREV_SIZE, PREV_PASSES, PREV_NOISE, PREV_CONTRAST, monitor] {
+    auto restoreBlur = Hyprutils::Utils::CScopeGuard([PREV_ENABLED, monitor] {
         Hyprdrive::Config::setValue("decoration:blur:enabled", PREV_ENABLED);
-        Hyprdrive::Config::setValue("decoration:blur:size", PREV_SIZE);
-        Hyprdrive::Config::setValue("decoration:blur:passes", PREV_PASSES);
-        Hyprdrive::Config::setValue("decoration:blur:noise", PREV_NOISE);
-        Hyprdrive::Config::setValue("decoration:blur:contrast", PREV_CONTRAST);
         // Y17: this guard is now only constructed on the rebuild path, so
         // m_blurFBDirty is set only when the forced-config blur actually ran --
         // it used to be set on every frame of every monitor, which asked

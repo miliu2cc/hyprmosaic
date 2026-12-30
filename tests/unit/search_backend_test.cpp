@@ -72,6 +72,32 @@ int main() {
         }
     }
 
+    // All agents and the terminal are local stand-ins. Menu and default-agent
+    // files live under a private XDG config directory.
+    namespace fs = std::filesystem;
+    char tmpl[] = "/tmp/hd-search-test-XXXXXX";
+    CHECK(mkdtemp(tmpl));
+    const fs::path    DIR          = tmpl;
+    const fs::path    BIN          = DIR / "bin";
+    const fs::path    CONFIG       = DIR / "config";
+    const std::string originalPath = std::getenv("PATH");
+    const char* const agents[]     = {"grok", "agy", "gemini", "claude", "opencode", "codex", "copilot", "crush", "pi"};
+    fs::create_directories(BIN);
+    fs::create_directories(CONFIG / "hyprmosaic");
+    for (const auto* name : agents) {
+        std::ofstream(BIN / name) << "#!/bin/sh\nexec python3 '" << (DIR / "fake-agent.py").string() << "'\n";
+        fs::permissions(BIN / name, fs::perms::owner_all);
+    }
+    std::ofstream(BIN / "foot") << "#!/bin/sh\n[ \"$1\" = -- ] || exit 1\nshift\nexec \"$@\"\n";
+    fs::permissions(BIN / "foot", fs::perms::owner_all);
+    for (const auto* name : {"loginctl", "systemctl"}) {
+        std::ofstream(BIN / name) << "#!/bin/sh\nexit 1\n";
+        fs::permissions(BIN / name, fs::perms::owner_all);
+    }
+    setenv("XDG_CONFIG_HOME", CONFIG.c_str(), 1);
+    setenv("PATH", BIN.c_str(), 1);
+    setenv("TERMINAL", "foot", 1);
+
     // 2. AI Agent queries
     {
         CHECK(SearchBackend::isAgentQuery("/grok what is the weather today"));
@@ -97,50 +123,71 @@ int main() {
         CHECK(agyResults.front().agentPrompt == "solve this problem" && agyResults.front().actionCommand.find("solve") == std::string::npos);
 
         auto all = SearchBackend::promptAllAgents("what is the weather today");
-        // Sentence queries only list agents that are installed and logged in
-        // (usage record with ready:true), not the full catalog.
-        CHECK(all.size() < 8);
+        CHECK(all.size() == std::size(agents));
         for (const auto& it : all) {
             CHECK(it.description == "what is the weather today");
             CHECK(it.agentPrompt == "what is the weather today" && it.actionCommand.find("weather") == std::string::npos);
             CHECK(it.kind == SearchBackend::EItemKind::Agent);
         }
 
+        CHECK(SearchBackend::searchAgents("/agent").empty());
+        CHECK(SearchBackend::canBeDefaultAgent(agyResults.front()));
+        const auto before = SearchBackend::searchInputsGeneration();
+        CHECK(SearchBackend::setDefaultAgent(agyResults.front()));
+        CHECK(SearchBackend::searchInputsGeneration() != before);
+        CHECK(SearchBackend::isDefaultAgent(agyResults.front()));
+        const auto gemini = SearchBackend::searchAgents("/gemini");
+        CHECK(gemini.size() == 1 && !SearchBackend::isDefaultAgent(gemini.front()));
+        std::string selected;
+        std::getline(std::ifstream(CONFIG / "hyprmosaic/default-agent"), selected);
+        CHECK(selected == "agy");
+        const auto alias = SearchBackend::searchAgents("/AGENT   ask me");
+        CHECK(alias.size() == 1 && alias.front().name == "Ask Antigravity");
+        CHECK(alias.front().id == "agent:agent" && alias.front().icon == "hyprmosaic-agent-agy");
+        CHECK(alias.front().agentPrompt == "ask me" && alias.front().actionCommand == agyResults.front().actionCommand);
+        CHECK(!SearchBackend::setDefaultAgent(alias.front()));
+        CHECK(SearchBackend::searchAgents("/ag").size() == 1);
+        const auto help = SearchBackend::agentHelpItems();
+        CHECK(help.size() == std::size(agents) && help.front().id == "agent:agy");
+        CHECK(SearchBackend::searchAgents("/").size() == help.size());
+        CHECK(SearchBackend::promptAllAgents("").empty());
         CHECK(SearchBackend::isGlyphIcon("\uF249"));
         CHECK(!SearchBackend::isGlyphIcon("folder"));
         CHECK(!SearchBackend::isGlyphIcon("/usr/share/pixmaps/x.svg"));
     }
 
-    // 3. Omarchy Menu Actions Search — must not fork. The old path ran
-    // system("bash -c when") for every menu row on the first query and froze
-    // the compositor for seconds.
-    // The menu is the test's own file, in Omarchy's schema: the installed one
-    // exists only on Omarchy, and this must pass anywhere.
+    // 3. Built-in System actions merge with the user's JSONC menu by id.
+    // Evaluating predicates on the compositor thread must not fork.
     {
-        static std::string s_menu;
-        char               tmpl[] = "/tmp/hd-menu-test-XXXXXX";
-        s_menu                    = std::string(mkdtemp(tmpl)) + "/omarchy-menu.jsonc";
-        std::ofstream(s_menu) << "{\n  // a comment, as the real file has\n"
-                                 "  \"install\": {\"icon\":\"\uF249\",\"label\":\"Install\"},\n"
-                                 "  \"system\": {\"icon\":\"\uF249\",\"label\":\"System\"},\n"
-                                 "  \"system.lock\": {\"icon\":\"\uF249\",\"label\":\"Lock\",\"action\":\"true\"},\n"
-                                 "  \"install.package\": {\"icon\":\"\uF249\",\"label\":\"Package\",\"action\":\"true\"},\n"
-                                 "}\n";
-        SearchBackend::SHost host;
-        host.systemMenu = [] { return s_menu; };
-        SearchBackend::setHost(host);
+        const auto MENU = CONFIG / "hyprmosaic/menu.jsonc";
+        CHECK(SearchBackend::menuRootTitle() == "System");
+        const auto lock = SearchBackend::menuItemForId("system.lock");
+        CHECK(lock && lock->actionCommand == "loginctl lock-session");
+        std::ofstream(MENU) << R"({
+            // Override a built-in, hide another, and add a submenu.
+            "system.lock": {"label":"Lock", "action":"true", "parent":"root"},
+            "system.reboot": {"when":"false"},
+            "install": {"icon":"", "label":"Install"},
+            "install.package": {"label":"Package", "action":"true", "when":"[[ -d /tmp ]] && ! false"},
+            "missing": {"label":"Missing", "action":"hyprmosaic-nonexistent-tool"},
+            "needs": {"label":"Needs", "action":"true", "requires":["hyprmosaic-nonexistent-tool"]},
+        })";
 
         const auto t0 = std::chrono::steady_clock::now();
         auto menuResults = SearchBackend::searchMenu("lock", 5);
         const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
         CHECK(ms < 250);
-        (void)menuResults;
+        CHECK(!menuResults.empty() && menuResults.front().actionCommand == "true");
+        CHECK(menuResults.front().category == "System");
+        CHECK(!SearchBackend::menuItemForId("system.reboot"));
+        CHECK(!SearchBackend::menuItemForId("missing"));
+        CHECK(!SearchBackend::menuItemForId("needs"));
 
         const auto t1 = std::chrono::steady_clock::now();
         auto again = SearchBackend::searchMenu("firefox", 8);
         const auto ms2 = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t1).count();
         CHECK(ms2 < 100);
-        (void)again;
+        CHECK(again.empty());
 
         auto installHits = SearchBackend::searchMenu("install", 8);
         std::string installId;
@@ -167,8 +214,10 @@ int main() {
         CHECK(hasBack);
         CHECK(hasPackage);
         SearchBackend::resetMenuRoute();
-        SearchBackend::setHost({});
-        std::filesystem::remove_all(std::filesystem::path(s_menu).parent_path());
+        fs::remove(MENU);
+        CHECK(!SearchBackend::menuItemForId("install"));
+        const auto reboot = SearchBackend::menuItemForId("system.reboot");
+        CHECK(reboot && reboot->actionCommand == "systemctl reboot");
     }
 
     // 4. File search is idle until a query is issued
@@ -198,14 +247,6 @@ int main() {
     // command, run through bash with stand-in launchers and agents and the real
     // agent-run, gets it typed byte for byte and the file is gone after.
     {
-        namespace fs = std::filesystem;
-        char tmpl[] = "/tmp/hd-agent-test-XXXXXX";
-        const fs::path DIR = mkdtemp(tmpl);
-        const fs::path USAGE = DIR / "omarchy/agents/usage";
-        fs::create_directories(USAGE);
-        for (const char* ID : {"grok", "antigravity", "gemini", "claude", "opencode", "codex", "copilot", "crush", "pi", "agent"})
-            std::ofstream(USAGE / (std::string(ID) + ".json")) << "{\"ready\": true}";
-        setenv("XDG_STATE_HOME", DIR.c_str(), 1);
         const fs::path RUN = DIR / "run";
         fs::create_directories(RUN);
         fs::permissions(RUN, fs::perms::owner_all, fs::perm_options::replace);
@@ -217,11 +258,7 @@ int main() {
         fs::copy_file("ui/bin/agent-run", RUNNER, fs::copy_options::overwrite_existing);
         fs::permissions(RUNNER, fs::perms::owner_all);
 
-        const fs::path BIN = DIR / "bin";
-        fs::create_directories(BIN);
-        // The launcher drops its --app-id and runs the rest here; every agent
-        // asks for bracketed paste and records what it is typed.
-        std::ofstream(BIN / "omarchy-launch-tui") << "#!/bin/sh\nshift\nexec \"$@\"\n";
+        // Each stand-in agent asks for bracketed paste and records its input.
         const fs::path FAKE = DIR / "fake-agent.py";
         std::ofstream(FAKE) << "import os, sys\n"
                                "sys.stdout.write('\\x1b[?2004hagent> '); sys.stdout.flush()\n"
@@ -231,17 +268,18 @@ int main() {
                                "    if not c: break\n"
                                "    got += c\n"
                                "open(os.environ['HD_GOT'], 'wb').write(got)\n";
-        for (const char* A : {"grok", "agy", "gemini", "claude", "opencode", "codex", "copilot", "crush", "pi", "omarchy-agent"})
-            std::ofstream(BIN / A) << "#!/bin/sh\nexec python3 '" << FAKE.string() << "'\n";
-        for (const auto& E : fs::directory_iterator(BIN))
-            fs::permissions(E.path(), fs::perms::owner_all);
-
         const fs::path    CANARY = DIR / "pwned";
         const std::string TOUCH  = "$(touch " + CANARY.string() + ")";
         const std::string PROMPT = "SECRET-7f3a fix " + TOUCH + " and `touch " + CANARY.string() + "` for $HOME's \"quoted\" \\ %P% it's\nsecond line";
         const auto        ITEMS  = SearchBackend::promptAllAgents(PROMPT);
-        CHECK(ITEMS.size() == 10);
+        CHECK(ITEMS.size() == std::size(agents));
+        CHECK(ITEMS.front().id == "agent:agy");
+        // The stubs need the real Python interpreter, but the resolved agents
+        // must all be the absolute paths in BIN.
+        setenv("PATH", (BIN.string() + ":" + originalPath).c_str(), 1);
         for (const auto& IT : ITEMS) {
+            CHECK(IT.actionCommand.starts_with("foot -- "));
+            CHECK(IT.actionCommand.find("'" + (BIN / IT.id.substr(6)).string() + "'") != std::string::npos);
             CHECK(IT.actionCommand.find("SECRET") == std::string::npos);
             CHECK(IT.actionCommand.find("touch") == std::string::npos);
             CHECK(IT.agentPrompt == PROMPT);
@@ -261,10 +299,8 @@ int main() {
             const fs::path GOT = DIR / "got";
             fs::remove(GOT);
             std::ofstream(DIR / "cmd") << CMD;
-            // as activate() runs it: bash -c, the command one argv word
-            const int RC = std::system(("env PATH='" + BIN.string() + ":/usr/bin:/bin' HD_GOT='" + GOT.string() + "' /bin/bash -c \"$(cat '" +
-                                        (DIR / "cmd").string() + "')\" </dev/null >/dev/null 2>&1")
-                                           .c_str());
+            setenv("HD_GOT", GOT.c_str(), 1);
+            const int RC = std::system(("bash '" + (DIR / "cmd").string() + "' </dev/null >/dev/null 2>&1").c_str());
             CHECK(RC == 0);
             std::stringstream got;
             got << std::ifstream(GOT).rdbuf();
@@ -278,7 +314,7 @@ int main() {
         CHECK(SearchBackend::withPromptFile(ITEMS.front().actionCommand, "/tmp/a b").empty());
         CHECK(SearchBackend::withPromptFile(ITEMS.front().actionCommand, "/tmp/a'$(id)").empty());
         // A row without a prompt opens the agent as it is, no runner.
-        for (const auto& IT : SearchBackend::promptAllAgents(""))
+        for (const auto& IT : SearchBackend::agentHelpItems())
             CHECK(IT.agentPrompt.empty() && IT.actionCommand.find("agent-run") == std::string::npos);
         fs::remove_all(DIR);
     }

@@ -8,28 +8,15 @@
 // their other names, below) puts the matching action row in the results.
 // Which program a row runs is decided when it RUNS, from what is installed:
 //
-//   Lock       omarchy-system-lock (Omarchy) -> loginctl lock-session when an
-//              idle daemon that answers it runs (hypridle, swayidle) ->
-//              hyprlock. Nothing else: `loginctl lock-session` only asks
-//              logind to send Lock, and with no daemon of this user to answer
-//              it the screen stays as it was (marketplace review, 2026-12-04).
-//              So with none of the three there is no Lock row, and a Lock run
-//              that finds none (the daemon quit since) runs nothing and leaves
-//              the overview up. The idle daemon counts only when it belongs to
-//              this compositor's session (sameSession), and a Lock that runs
-//              leaves the overview up too: the session lock itself closes it
-//              (onSessionLock), so a command that locks nothing leaves the
-//              overview where it was (marketplace review, 2026-12-05).
-//   Log Out    omarchy-system logout (Omarchy 4) -> omarchy-system-logout
-//              (Omarchy 3) -> uwsm stop (a uwsm session) -> Hyprland's own
-//              exit through hyprctl -> loginctl terminate-session $XDG_SESSION_ID
-//   Restart    omarchy-system reboot -> omarchy-system-reboot -> systemctl
-//              reboot -> loginctl reboot
-//   Shut Down  omarchy-system shutdown -> omarchy-system-shutdown -> systemctl
-//              poweroff -> loginctl poweroff
-//   Hibernate  systemctl hibernate -> loginctl hibernate (Omarchy has no
-//              command of its own: its menu runs `systemctl hibernate` too);
-//              shown only while logind says CanHibernate == "yes"
+//   Lock       loginctl lock-session when this session's hypridle or swayidle
+//              handles the Lock signal, otherwise hyprlock. Hide the row when
+//              neither can lock. Only an actual session lock closes the overview.
+//   Log Out    uwsm stop (a uwsm session) -> Hyprland's exit through hyprctl
+//              -> loginctl terminate-session $XDG_SESSION_ID
+//   Restart    systemctl reboot -> loginctl reboot
+//   Shut Down  systemctl poweroff -> loginctl poweroff
+//   Hibernate  systemctl hibernate -> loginctl hibernate, shown only while
+//              logind says CanHibernate == "yes"
 //
 // Every command is a FIXED argv: the program's absolute path and literal
 // words. Nothing typed reaches it (marketplace review, #11012: no text is ever
@@ -82,8 +69,7 @@ namespace Hyprdrive::Power {
         std::array<std::string_view, 3> icons; // icon-theme names, first found wins
         std::string_view            confirm; // "" = runs on the first Enter
         std::vector<STerm>          terms;
-        // Omarchy's own menu rows for the same thing: hidden from a typed
-        // search while this row shows, so one query never offers two Shut Downs.
+        // Hide matching system menu entries while this action is visible.
         std::vector<std::string_view> menuIds;
     };
 
@@ -207,7 +193,6 @@ namespace Hyprdrive::Power {
 
     // What the choice of command depends on, gathered by the caller.
     struct SFacts {
-        bool        omarchy     = false; // Omarchy's commands are preferred when present
         bool        lockHandler = false; // an idle daemon that answers `loginctl lock-session` runs
         bool        uwsm        = false; // this compositor runs as uwsm's WM unit
         bool        luaConfig   = false; // Hyprland reads a Lua config (hyprctl eval, not dispatch)
@@ -273,29 +258,22 @@ namespace Hyprdrive::Power {
         switch (a) {
             case EAction::Lock:
                 return first({
-                    f.omarchy ? with("omarchy-system-lock", {}) : std::vector<std::string>{},
                     f.lockHandler ? with("loginctl", {"lock-session"}) : std::vector<std::string>{},
                     with("hyprlock", {}),
                 });
             case EAction::Logout:
                 return first({
-                    f.omarchy ? with("omarchy-system", {"logout"}) : std::vector<std::string>{},
-                    f.omarchy ? with("omarchy-system-logout", {}) : std::vector<std::string>{},
                     f.uwsm ? with("uwsm", {"stop"}) : std::vector<std::string>{},
                     f.luaConfig ? with("hyprctl", {"eval", "return hl.dispatch(hl.dsp.exit())"}) : with("hyprctl", {"dispatch", "exit"}),
                     plainSessionId(f.sessionId) ? with("loginctl", {"terminate-session", f.sessionId}) : std::vector<std::string>{},
                 });
             case EAction::Restart:
                 return first({
-                    f.omarchy ? with("omarchy-system", {"reboot"}) : std::vector<std::string>{},
-                    f.omarchy ? with("omarchy-system-reboot", {}) : std::vector<std::string>{},
                     with("systemctl", {"reboot"}),
                     with("loginctl", {"reboot"}),
                 });
             case EAction::ShutDown:
                 return first({
-                    f.omarchy ? with("omarchy-system", {"shutdown"}) : std::vector<std::string>{},
-                    f.omarchy ? with("omarchy-system-shutdown", {}) : std::vector<std::string>{},
                     with("systemctl", {"poweroff"}),
                     with("loginctl", {"poweroff"}),
                 });
@@ -309,7 +287,7 @@ namespace Hyprdrive::Power {
         return {};
     }
 
-    // "omarchy-system reboot": the row's subtitle -- the program's name and its
+    // "systemctl reboot": the row's subtitle -- the program's name and its
     // words, so the row says what it will run on THIS machine.
     inline std::string describe(const std::vector<std::string>& argv) {
         if (argv.empty())

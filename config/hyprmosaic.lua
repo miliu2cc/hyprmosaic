@@ -2,9 +2,8 @@
 --
 -- Required from hyprland.lua, AFTER the rest of your config, so plugin keys and
 -- binds land on top of the desktop without rewriting its files:
---   plain Hyprland:  require("hyprmosaic")        (~/.config/hypr is on package.path)
---   Omarchy:         require("hypr.hyprmosaic")   (Omarchy adds ~/.config to it)
--- Both name this file; `make install` adds whichever fits (Integration).
+--   require("hyprmosaic")   (~/.config/hypr is on package.path)
+-- `make install` adds the require line.
 --
 -- ONE BAD FRAGMENT NEVER TAKES THE OTHERS WITH IT. Each runs under pcall. On
 -- 0.56 a runtime error inside a require()d file is caught by Hyprland's safe

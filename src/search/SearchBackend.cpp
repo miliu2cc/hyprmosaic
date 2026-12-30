@@ -1,5 +1,7 @@
 #include "SearchBackend.hpp"
 #include "Workers.hpp"
+#include "BuiltinIcons.hpp"
+#include "StoreFile.hpp"
 #include "Launch.hpp"
 #include "NativeSearch.hpp"
 #include "PluginPaths.hpp"
@@ -24,22 +26,19 @@ using namespace Hyprutils::OS;
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <iostream>
 #include <iterator>
 #include <mutex>
 #include <poll.h>
-#include <regex>
 #include <spawn.h>
 #include <sstream>
+#include <stdexcept>
 #include <thread>
 #include <unordered_map>
-#include <unordered_set>
 #include <unistd.h>
 #include <signal.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <glib.h>
-#include <systemd/sd-bus.h>
 
 extern char** environ;
 
@@ -58,31 +57,15 @@ void setHost(const SHost& host) {
     g_host = host;
 }
 
-// Null = Omarchy: this file's behaviour before the native port, which is what
-// a caller that never wired the host (an old test, a stray init order) expects.
-static bool omarchyMode() {
-    return g_host.omarchy ? g_host.omarchy() : true;
-}
-
-static std::string omarchySystemMenu() {
-    return g_host.systemMenu ? g_host.systemMenu() : std::string{"/usr/share/omarchy/default/omarchy/omarchy-menu.jsonc"};
-}
-
 std::string menuRootTitle() {
-    return omarchyMode() ? "Omarchy Menu" : "System";
+    return "System";
 }
 
 // Invalidate the results immediately when the menu changes the default agent.
-// The mtime poll can miss two changes in the same second.
 static std::atomic<uint64_t> g_localInputsEpoch{0};
 
-// PROGRAM LOOKUPS, CACHED FOR A FEW SECONDS. Off Omarchy every agent row, the
-// terminal choice and every menu row asks "is X installed?" -- per row, each
-// time the row memo is cold. One access() sweep of PATH per name per window of
-// RESOLVE_TTL, and the window's index is part of searchInputsGeneration, so
-// the memo rebuilds once per window and an agent (or grim) installed while
-// Hyprland runs shows up without a reload. The window is wall-clock, not "the
-// last lookup", or a memo hit -- no lookup at all -- would never roll it.
+// The resolver and row memo share a time window so newly installed programs
+// can appear without reloading Hyprland or probing PATH for every frame.
 constexpr auto                                      RESOLVE_TTL = std::chrono::seconds(3);
 static std::mutex                                   g_resolveMutex;
 static std::unordered_map<std::string, std::string> g_resolveCache;
@@ -116,7 +99,6 @@ static const Native::FResolve& cachedResolver() {
     return R;
 }
 
-// The terminal an agent opens in off Omarchy (NativeSearch.hpp, chooseTerminal).
 static Native::STerminal agentTerminal() {
     const std::string SEARCH = g_host.terminalTemplate ? g_host.terminalTemplate() : std::string{};
     const std::string APP    = g_host.appTerminal ? g_host.appTerminal() : std::string{};
@@ -125,9 +107,7 @@ static Native::STerminal agentTerminal() {
 }
 
 // ============================================================================
-// Quick Look: Space on a file result. The previewer itself (Sushi, or
-// Omarchy's Folio) is core/QuickLook, which the plugin hands in at load; this
-// file stays free of compositor headers for its host test.
+// Quick Look: Space on a file result. The plugin supplies the previewer.
 // ============================================================================
 static SQuickLookHost g_quickLook;
 
@@ -407,68 +387,24 @@ std::optional<SSearchItem> evaluateCalculator(const std::string& rawQuery) {
 // Agent Chat Commands
 // ============================================================================
 struct SAgentDef {
-    std::string prefix;
+    std::string prefix; // Also the executable name.
     std::string name;
     std::string model;
     std::string description;
-    // The agent opened with NO prompt: a prompt is typed into it by agent-run
-    // (agentLaunch), never passed as an argument (marketplace review, #11392).
-    std::string commandTemplate; // e.g. "omarchy-launch-tui --app-id=org.omarchy.agent grok --permission-mode bypassPermissions"
+    std::string args;
 };
 
-static const std::vector<SAgentDef>& agentDefs() {
-    static const std::vector<SAgentDef> AGENTS = {
-        {"grok", "Grok", "xAI Grok", "Direct chat with Grok via CLI",
-         "omarchy-launch-tui --app-id=org.omarchy.agent grok --permission-mode bypassPermissions"},
-        {"agy", "Antigravity", "Google DeepMind AGY", "DeepMind agentic coding CLI with yolo permissions",
-         "omarchy-launch-tui --app-id=org.omarchy.agent agy --dangerously-skip-permissions"},
-        {"gemini", "Gemini", "Google Gemini", "Gemini CLI interactive prompt",
-         "omarchy-launch-tui --app-id=org.omarchy.agent gemini --yolo"},
-        {"claude", "Claude", "Anthropic Claude", "Claude Code interactive agent",
-         "omarchy-launch-tui --app-id=org.omarchy.agent claude --permission-mode auto"},
-        {"opencode", "OpenCode", "OpenCode AI", "Open-source coding assistant",
-         "omarchy-launch-tui --app-id=org.omarchy.agent opencode --auto"},
-        {"codex", "Codex", "Codex CLI", "AI terminal companion",
-         "omarchy-launch-tui --app-id=org.omarchy.agent codex --approve-for-me"},
-        {"copilot", "Copilot", "GitHub Copilot", "GitHub Copilot in the CLI",
-         "omarchy-launch-tui --app-id=org.omarchy.agent copilot --allow-all"},
-        {"crush", "Crush", "Crush CLI", "Fast command runner agent",
-         "omarchy-launch-tui --app-id=org.omarchy.agent crush"},
-        {"pi", "Pi", "Inflection Pi", "Conversational AI assistant",
-         "omarchy-launch-tui --app-id=org.omarchy.agent pi"},
-        {"agent", "Default Agent", "Omarchy Default Agent", "Configured default coding agent",
-         "omarchy-launch-tui --app-id=org.omarchy.agent omarchy-agent --inline"},
-    };
-    return AGENTS;
-}
-
-// OFF OMARCHY the same table is read without its launcher: every row but the
-// "Default Agent" one is `omarchy-launch-tui --app-id=... <binary> <args>`, and
-// `<binary> <args>` is exactly what a plain terminal is handed instead
-// (NativeSearch.hpp, STerminal). One table, so the two desktops can never
-// disagree about an agent's flags.
-static constexpr std::string_view OMARCHY_TUI = "omarchy-launch-tui --app-id=org.omarchy.agent ";
-
-static bool isDefaultAgentPseudo(const SAgentDef& AG) {
-    return AG.prefix == "agent";
-}
-
-// "claude" for the claude row; "" for the Default Agent pseudo-row.
-static std::string agentBinary(const SAgentDef& AG) {
-    if (!AG.commandTemplate.starts_with(OMARCHY_TUI))
-        return {};
-    const auto REST = std::string_view{AG.commandTemplate}.substr(OMARCHY_TUI.size());
-    return std::string{REST.substr(0, REST.find(' '))};
-}
-
-// The binary's arguments.
-static std::string agentArgs(const SAgentDef& AG) {
-    if (!AG.commandTemplate.starts_with(OMARCHY_TUI))
-        return {};
-    const auto REST  = std::string_view{AG.commandTemplate}.substr(OMARCHY_TUI.size());
-    const auto SPACE = REST.find(' ');
-    return SPACE == std::string_view::npos ? std::string{} : std::string{REST.substr(SPACE + 1)};
-}
+static const SAgentDef AGENTS[] = {
+    {"grok", "Grok", "xAI Grok", "Direct chat with Grok via CLI", "--permission-mode bypassPermissions"},
+    {"agy", "Antigravity", "Google DeepMind AGY", "DeepMind agentic coding CLI with yolo permissions", "--dangerously-skip-permissions"},
+    {"gemini", "Gemini", "Google Gemini", "Gemini CLI interactive prompt", "--yolo"},
+    {"claude", "Claude", "Anthropic Claude", "Claude Code interactive agent", "--permission-mode auto"},
+    {"opencode", "OpenCode", "OpenCode AI", "Open-source coding assistant", "--auto"},
+    {"codex", "Codex", "Codex CLI", "AI terminal companion", "--approve-for-me"},
+    {"copilot", "Copilot", "GitHub Copilot", "GitHub Copilot in the CLI", "--allow-all"},
+    {"crush", "Crush", "Crush CLI", "Fast command runner agent", ""},
+    {"pi", "Pi", "Inflection Pi", "Conversational AI assistant", ""},
+};
 
 bool isAgentQuery(const std::string& query) {
     if (query.empty())
@@ -495,12 +431,6 @@ std::string agentRunner() {
 // `cmd` (the agent and its arguments) run by agent-run with the prompt file.
 static std::string viaRunner(const std::string& cmd) {
     return Hyprdrive::shellQuote(agentRunner()) + " --prompt-file " + std::string{PROMPT_FILE_MARK} + " -- " + cmd;
-}
-
-std::string agentLaunch(const std::string& tmpl, bool withPrompt) {
-    if (!withPrompt || !tmpl.starts_with(OMARCHY_TUI))
-        return tmpl;
-    return std::string{OMARCHY_TUI} + viaRunner(tmpl.substr(OMARCHY_TUI.size()));
 }
 
 std::string writePromptFile(const std::string& prompt) {
@@ -542,237 +472,16 @@ std::string withPromptFile(const std::string& command, const std::string& path) 
     return command.substr(0, AT) + path + command.substr(AT + PROMPT_FILE_MARK.size());
 }
 
-static std::string agentUsageId(const SAgentDef& AG) {
-    if (AG.prefix == "agy")
-        return "antigravity";
-    return AG.prefix;
-}
-
-static std::string agentUsageDir() {
-    if (const char* state = std::getenv("XDG_STATE_HOME"); state && *state)
-        return std::string(state) + "/omarchy/agents/usage";
-    const char* home = std::getenv("HOME");
-    if (!home)
-        return {};
-    return std::string(home) + "/.local/state/omarchy/agents/usage";
-}
-
-static bool jsonFieldTrue(const std::string& body, const char* key) {
-    const std::string needle = std::string("\"") + key + "\"";
-    auto              pos    = body.find(needle);
-    if (pos == std::string::npos)
-        return false;
-    pos = body.find(':', pos + needle.size());
-    if (pos == std::string::npos)
-        return false;
-    ++pos;
-    while (pos < body.size() && std::isspace(static_cast<unsigned char>(body[pos])))
-        ++pos;
-    return body.compare(pos, 4, "true") == 0;
-}
-
-// The usage records, read once per change of the directory: which ids have a
-// record at all, and which of those say "ready": true.
-struct SUsage {
-    std::unordered_set<std::string> ready;
-    std::unordered_set<std::string> present;
-};
-
-static const SUsage& usageRecords() {
-    static SUsage rec;
-    static time_t mtime = 0;
-    const std::string dir = agentUsageDir();
-    if (dir.empty())
-        return rec;
-
-    struct stat st {};
-    const time_t nowM = (stat(dir.c_str(), &st) == 0) ? st.st_mtime : 0;
-    if (nowM == mtime && !rec.present.empty())
-        return rec;
-
-    rec = {};
-    mtime = nowM;
-    std::error_code ec;
-    for (const auto& ent : fs::directory_iterator(dir, ec)) {
-        if (!ent.is_regular_file(ec))
-            continue;
-        const auto name = ent.path().filename().string();
-        if (!name.ends_with(".json"))
-            continue;
-        std::ifstream f(ent.path());
-        if (!f)
-            continue;
-        std::string body((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-        const auto ID = name.substr(0, name.size() - 5);
-        rec.present.insert(ID);
-        if (jsonFieldTrue(body, "ready"))
-            rec.ready.insert(ID);
-    }
-    return rec;
-}
-
-static bool agentLoggedIn(const SAgentDef& AG) {
-    return usageRecords().ready.contains(agentUsageId(AG));
-}
-
-static std::string defaultAgentName();
-
-// The SAgentDef the Default Agent pseudo-row stands for off Omarchy: whatever
-// HyprMosaic's default-agent file names, or null.
-static const SAgentDef* nativeDefaultDef() {
-    const auto NAME = defaultAgentName();
-    if (NAME.empty())
-        return nullptr;
-    for (const auto& AG : agentDefs())
-        if (!isDefaultAgentPseudo(AG) && AG.prefix == NAME)
-            return &AG;
-    return nullptr;
-}
-
-// READY = a row that would actually start something when activated.
-//   Omarchy: the agents plugins' usage record says "ready": true (logged in),
-//   exactly as before.
-//   Off Omarchy: the binary resolves (PATH, then ~/.local/bin) AND there is a
-//   terminal to open it in. A usage record is an optional extra: when one
-//   exists (the agents plugins left state behind, or a user keeps them) and
-//   says not ready, the agent is logged out and its row would only open an
-//   auth prompt -- hidden. No record says nothing either way.
-static bool agentReady(const SAgentDef& AG) {
-    if (omarchyMode())
-        return agentLoggedIn(AG);
-
-    if (isDefaultAgentPseudo(AG)) {
-        const auto* DEF = nativeDefaultDef();
-        return DEF && agentReady(*DEF);
-    }
-
-    const auto BIN = agentBinary(AG);
-    if (BIN.empty() || resolveCached(BIN).empty())
-        return false;
-    // Omarchy's agents usage records are NOT read here (user, 2026-10-15:
-    // native takes nothing from Omarchy): a box that once had Omarchy keeps
-    // stale ones, which hid agents that were in fact signed in.
-    return agentTerminal().ok();
-}
-
-static std::string agentIconPath(const SAgentDef& AG) {
-    // Off Omarchy: HyprMosaic's own embedded tile (BuiltinIcons, original
-    // artwork), never a path into an Omarchy plugin's assets.
-    if (!omarchyMode()) {
-        const SAgentDef* SHOWN = isDefaultAgentPseudo(AG) ? nativeDefaultDef() : &AG;
-        return SHOWN ? "hyprmosaic-agent-" + SHOWN->prefix : std::string{"utilities-terminal"};
-    }
-
-    const std::string id = agentUsageId(AG);
-    const char*       home = std::getenv("HOME");
-    std::vector<std::string> cands;
-    if (home)
-        cands.push_back(std::string(home) + "/.config/omarchy/plugins/dragos.agents/assets/" + id + ".svg");
-    cands.push_back("/usr/share/omarchy/shell/plugins/omarchy.agents/assets/" + id + ".svg");
-    std::error_code ec;
-    for (const auto& p : cands) {
-        if (fs::exists(p, ec))
-            return p;
-    }
-    return "utilities-terminal";
-}
-
-// The `bash -c` line a row runs. Omarchy: the template itself. Off Omarchy:
-// <terminal> '<abs binary>' <args>. With a prompt, agent-run starts the agent
-// and types it (agentLaunch); the prompt is never in the line.
-static std::string agentCommand(const SAgentDef& AG, bool withPrompt) {
-    if (omarchyMode())
-        return agentLaunch(AG.commandTemplate, withPrompt);
-
-    const SAgentDef* REAL = isDefaultAgentPseudo(AG) ? nativeDefaultDef() : &AG;
-    if (!REAL)
-        return {};
-    const auto PATH = resolveCached(agentBinary(*REAL));
-    const auto TERM = agentTerminal();
-    if (PATH.empty() || !TERM.ok())
-        return {};
-    std::string cmd = Hyprdrive::shellQuote(PATH);
-    if (const auto ARGS = agentArgs(*REAL); !ARGS.empty())
-        cmd += " " + ARGS;
-    while (!cmd.empty() && cmd.back() == ' ')
-        cmd.pop_back();
-    return TERM.wrap(withPrompt ? viaRunner(cmd) : cmd);
-}
-
-static SSearchItem agentItem(const SAgentDef& AG, const std::string& prompt) {
-    SSearchItem item;
-    item.kind     = EItemKind::Agent;
-    item.id       = "agent:" + AG.prefix;
-    item.category = "AI Agent";
-    item.icon     = agentIconPath(AG);
-    // Off Omarchy the pseudo-row is HyprMosaic's default agent, by name.
-    const SAgentDef* SHOWN = !omarchyMode() && isDefaultAgentPseudo(AG) ? nativeDefaultDef() : nullptr;
-    if (prompt.empty()) {
-        item.name          = "/" + AG.prefix + " <prompt>";
-        item.description   = SHOWN ? "Default agent: " + SHOWN->name + " (" + SHOWN->model + ")" : AG.name + " (" + AG.model + ") — " + AG.description;
-        item.actionCommand = agentCommand(AG, false);
-    } else {
-        item.name        = "Ask " + (SHOWN ? SHOWN->name : AG.name);
-        item.description = prompt;
-        // Never in the command: typed by agent-run (agentLaunch).
-        item.agentPrompt   = prompt;
-        item.actionCommand = agentCommand(AG, true);
-    }
-    return item;
-}
-
-// The name Omarchy's default-agent file uses for one of our agent prefixes, or
-// "" for an agent that cannot be Omarchy's default (the "Default Agent"
-// pseudo-row among them). `agy` maps to `gemini`, exactly as this machine's
-// omarchy-default-agent overlay does for Antigravity: ~/.local/bin/gemini
-// forwards to agy, and the packaged launcher only knows the gemini name -- so
-// the Antigravity and Gemini rows ARE one default here.
-static std::string omarchyAgentName(const std::string& prefix) {
-    if (prefix == "agy" || prefix == "gemini")
-        return "gemini";
-
-    for (const char* NAME : {"grok", "claude", "opencode", "codex", "copilot", "crush", "pi"}) {
-        if (prefix == NAME)
-            return NAME;
-    }
-
-    return "";
-}
-
-// Off Omarchy there is no launcher to merge agy into gemini: every real agent
-// is its own default, under its own prefix.
-static std::string nativeAgentName(const std::string& prefix) {
-    for (const auto& AG : agentDefs())
-        if (!isDefaultAgentPseudo(AG) && AG.prefix == prefix)
-            return prefix;
-    return "";
-}
-
 static std::string agentPrefix(const SSearchItem& item) {
     constexpr std::string_view TAG = "agent:";
     return item.kind == EItemKind::Agent && item.id.starts_with(TAG) ? item.id.substr(TAG.size()) : std::string{};
 }
 
-static fs::path omarchyDefaultAgentPath() {
-    const char* HOME = std::getenv("HOME");
-    return HOME && *HOME ? fs::path{HOME} / ".config" / "omarchy" / "defaults" / "agent" : fs::path{};
-}
-
-static fs::path hyprdriveDefaultAgentPath() {
-    return fs::path{Native::configPath("default-agent")};
-}
-
-// The file the default is READ from: Omarchy's on Omarchy (shared with
-// `omarchy agent`), HyprMosaic's own otherwise.
 static fs::path defaultAgentPath() {
-    return omarchyMode() ? omarchyDefaultAgentPath() : hyprdriveDefaultAgentPath();
+    return Native::configPath("default-agent");
 }
 
-// Re-read only when the file CHANGES: this is asked for every agent row on every
-// frame the results are up, and `omarchy default agent codex` run in a terminal
-// must still land without a restart. Same parse as the packaged getter: the
-// first line, surrounding whitespace dropped. Keyed on the path too, so an
-// Integration flip reads the other file at once.
+// The selected prefix can change on disk while the overview is open.
 static std::string defaultAgentName() {
     static std::string        cached;
     static fs::path           cachedFor;
@@ -805,126 +514,90 @@ static std::string defaultAgentName() {
 
 bool canBeDefaultAgent(const SSearchItem& item) {
     const auto PREFIX = agentPrefix(item);
-    return !(omarchyMode() ? omarchyAgentName(PREFIX) : nativeAgentName(PREFIX)).empty();
+    return std::ranges::find(AGENTS, PREFIX, &SAgentDef::prefix) != std::end(AGENTS);
 }
 
 bool isDefaultAgent(const SSearchItem& item) {
-    const auto NAME = omarchyMode() ? omarchyAgentName(agentPrefix(item)) : nativeAgentName(agentPrefix(item));
-    return !NAME.empty() && NAME == defaultAgentName();
-}
-
-// Temp file + rename, so a reader never sees it half-written.
-static bool writeOneLine(const fs::path& path, const std::string& text) {
-    if (path.empty())
-        return false;
-    std::error_code ec;
-    fs::create_directories(path.parent_path(), ec);
-
-    auto tmp = path;
-    tmp += ".hyprmosaic-tmp";
-    {
-        std::ofstream file(tmp, std::ios::trunc);
-        if (!(file << text << '\n'))
-            return false;
-    }
-
-    fs::rename(tmp, path, ec);
-    return !ec;
+    return canBeDefaultAgent(item) && agentPrefix(item) == defaultAgentName();
 }
 
 bool setDefaultAgent(const SSearchItem& item) {
-    const auto PREFIX = agentPrefix(item);
-
-    // Write directly so changing the default from the menu does not also
-    // install and launch the agent through `omarchy default agent`.
-    if (omarchyMode()) {
-        const auto NAME = omarchyAgentName(PREFIX);
-        if (NAME.empty() || !writeOneLine(omarchyDefaultAgentPath(), NAME))
-            return false;
-        // Mirrored into HyprMosaic's own file, so the choice survives a move
-        // off Omarchy (or integration = none). Best effort: Omarchy's file is
-        // the one that counts here.
-        writeOneLine(hyprdriveDefaultAgentPath(), PREFIX);
-        g_localInputsEpoch.fetch_add(1, std::memory_order_acq_rel);
-        return true;
-    }
-
-    const auto NAME = nativeAgentName(PREFIX);
-    if (NAME.empty() || !writeOneLine(hyprdriveDefaultAgentPath(), NAME))
+    const auto PATH = defaultAgentPath();
+    if (PATH.empty() || !canBeDefaultAgent(item))
+        return false;
+    std::error_code ec;
+    fs::create_directories(PATH.parent_path(), ec);
+    if (ec || Hyprdrive::StoreFile::replace(PATH.string(), agentPrefix(item) + "\n", 0600) != 0)
         return false;
     g_localInputsEpoch.fetch_add(1, std::memory_order_acq_rel);
     return true;
 }
 
-// The default agent's rows first, every other row in the order it already had.
-static void defaultAgentFirst(std::vector<SSearchItem>& items) {
-    std::stable_partition(items.begin(), items.end(), [](const SSearchItem& item) { return isDefaultAgent(item); });
+// Only the exact /agent alias asks for the default under a second name.
+// Resolve each binary once and pass the same absolute path to the terminal.
+static std::vector<SSearchItem> agentRows(const std::string& token, const std::string& prompt) {
+    const auto TERM = agentTerminal();
+    if (!TERM.ok())
+        return {};
+
+    const auto DEFAULT = defaultAgentName();
+    const bool ALIAS   = token == "agent";
+    std::vector<SSearchItem> items;
+    for (const auto& AG : AGENTS) {
+        if (ALIAS ? AG.prefix != DEFAULT : !AG.prefix.starts_with(token))
+            continue;
+        const auto PATH = resolveCached(AG.prefix);
+        if (PATH.empty())
+            continue;
+
+        std::string cmd = Hyprdrive::shellQuote(PATH);
+        if (!AG.args.empty())
+            cmd += " " + AG.args;
+
+        const std::string& PREFIX = ALIAS ? token : AG.prefix;
+        SSearchItem item;
+        item.kind          = EItemKind::Agent;
+        item.id            = "agent:" + PREFIX;
+        item.category      = "AI Agent";
+        item.icon          = std::string{Hyprdrive::BuiltinIcons::AGENT_PREFIX} + AG.prefix;
+        item.actionCommand = TERM.wrap(prompt.empty() ? cmd : viaRunner(cmd));
+        if (prompt.empty()) {
+            item.name        = "/" + PREFIX + " <prompt>";
+            const auto MODEL = AG.name + " (" + AG.model + ")";
+            item.description = ALIAS ? "Default agent: " + MODEL : MODEL + " — " + AG.description;
+        } else {
+            item.name        = "Ask " + AG.name;
+            item.description = prompt;
+            item.agentPrompt = prompt;
+        }
+        if (AG.prefix == DEFAULT)
+            items.insert(items.begin(), std::move(item));
+        else
+            items.push_back(std::move(item));
+    }
+    return items;
 }
 
 std::vector<SSearchItem> searchAgents(const std::string& rawQuery) {
-    std::vector<SSearchItem> items;
-    if (rawQuery.empty() || rawQuery[0] != '/')
-        return items;
+    if (!isAgentQuery(rawQuery))
+        return {};
 
-    std::string rest = rawQuery.substr(1);
-    std::string token;
-    std::string prompt;
-    size_t space = rest.find(' ');
-    if (space != std::string::npos) {
-        token  = rest.substr(0, space);
-        prompt = rest.substr(space + 1);
-        while (!prompt.empty() && prompt.front() == ' ')
-            prompt.erase(prompt.begin());
-    } else {
-        token = rest;
-    }
-
-    std::string lowerToken;
-    for (char c : token)
-        lowerToken += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-
-    for (const auto& AG : agentDefs()) {
-        if (!lowerToken.empty() && AG.prefix.find(lowerToken) != 0 && lowerToken != AG.prefix)
-            continue;
-        // An exact `/claude ...` skips the logged-in check on Omarchy, where
-        // omarchy-launch-tui can still start a logged-out agent's login. Off
-        // Omarchy an agent that is not installed has nothing to start at all,
-        // so its row would be one that does nothing (A7).
-        const bool exact = lowerToken == AG.prefix;
-        if (!(exact && omarchyMode()) && !agentReady(AG))
-            continue;
-        // Off Omarchy the Default Agent row IS one of the others under a second
-        // name: only an explicit `/agent` asks for it, or "/" would list it twice.
-        if (!omarchyMode() && isDefaultAgentPseudo(AG) && !exact)
-            continue;
-        items.push_back(agentItem(AG, prompt));
-    }
-    defaultAgentFirst(items);
-    return items;
+    const auto SPACE = rawQuery.find(' ');
+    auto token = rawQuery.substr(1, SPACE - 1);
+    for (char& c : token)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    const auto FIRST = rawQuery.find_first_not_of(' ', SPACE);
+    return agentRows(token, FIRST == std::string::npos ? "" : rawQuery.substr(FIRST));
 }
 
 std::vector<SSearchItem> promptAllAgents(const std::string& prompt) {
-    std::vector<SSearchItem> items;
     if (prompt.empty())
-        return items;
-    for (const auto& AG : agentDefs()) {
-        if (!agentReady(AG) || (!omarchyMode() && isDefaultAgentPseudo(AG)))
-            continue;
-        items.push_back(agentItem(AG, prompt));
-    }
-    defaultAgentFirst(items);
-    return items;
+        return {};
+    return agentRows("", prompt);
 }
 
 std::vector<SSearchItem> agentHelpItems() {
-    std::vector<SSearchItem> items;
-    for (const auto& AG : agentDefs()) {
-        if (!agentReady(AG) || (!omarchyMode() && isDefaultAgentPseudo(AG)))
-            continue;
-        items.push_back(agentItem(AG, ""));
-    }
-    defaultAgentFirst(items);
-    return items;
+    return agentRows("", "");
 }
 
 bool isGlyphIcon(const std::string& icon) {
@@ -938,7 +611,7 @@ bool isGlyphIcon(const std::string& icon) {
 }
 
 // ============================================================================
-// Omarchy Menu JSONC Parser & Provider
+// System menu and user JSONC entries
 // ============================================================================
 static std::string stripJsoncComments(const std::string& in) {
     std::string out;
@@ -1000,21 +673,14 @@ struct SRawMenuItem {
     std::string parent;
     std::string kind; // "action", "menu", "link"
     std::string label;
-    std::string title;
     std::string target;
     std::string description;
     std::string action;
     std::string icon;
     std::string iconFont;
-    std::string provider;
     std::string when;
-    std::string checked;
     std::vector<std::string> aliases;
-    // "requires": ["grim", "slurp"] -- programs that must resolve for the row
-    // to show (HyprMosaic's own key; Omarchy's menu has none, so it changes
-    // nothing there). The built-in System rows use it too.
-    std::vector<std::string> needs;
-    std::string category = "Omarchy Menu";
+    std::vector<std::string> needs; // "requires": programs the action needs on PATH
     int order = 0;
 };
 
@@ -1022,9 +688,8 @@ static std::unordered_map<std::string, SRawMenuItem> g_menuItems;
 static std::vector<std::string> g_menuItemOrder;
 static std::string g_menuCurrentRoute = "root";
 static std::vector<std::string> g_menuNavStack;
-static time_t g_menuSystemMtime = 0;
-static time_t g_menuUserMtime = 0;
-static int    g_menuMode = -1; // what g_menuItems was built for: 1 Omarchy, 0 native, -1 nothing yet
+static fs::file_time_type g_menuMtime{};
+static std::string g_menuPath;
 static std::mutex g_menuMutex;
 
 void navigateMenu(const std::string& routeId) {
@@ -1149,56 +814,6 @@ static std::string expandPath(std::string p) {
     return p;
 }
 
-static const std::unordered_set<std::string>& pacmanLocalNames() {
-    static const std::unordered_set<std::string> NAMES = [] {
-        std::unordered_set<std::string> out;
-        std::error_code ec;
-        for (const auto& ent : fs::directory_iterator("/var/lib/pacman/local", ec)) {
-            if (!ent.is_directory(ec))
-                continue;
-            const std::string dir = ent.path().filename().string();
-            const auto r1 = dir.rfind('-');
-            if (r1 == std::string::npos || r1 == 0)
-                continue;
-            const auto r2 = dir.rfind('-', r1 - 1);
-            if (r2 == std::string::npos)
-                continue;
-            out.insert(dir.substr(0, r2));
-        }
-        return out;
-    }();
-    return NAMES;
-}
-
-static bool commandOnPath(const std::string& cmd) {
-    static std::unordered_map<std::string, bool> cache;
-    if (auto it = cache.find(cmd); it != cache.end())
-        return it->second;
-    bool ok = false;
-    if (cmd.find('/') != std::string::npos) {
-        ok = access(cmd.c_str(), X_OK) == 0;
-    } else if (const char* path = std::getenv("PATH")) {
-        std::string paths = path;
-        size_t pos = 0;
-        while (pos <= paths.size()) {
-            const auto sep = paths.find(':', pos);
-            const auto dir = paths.substr(pos, sep == std::string::npos ? std::string::npos : sep - pos);
-            if (!dir.empty()) {
-                const std::string full = dir + "/" + cmd;
-                if (access(full.c_str(), X_OK) == 0) {
-                    ok = true;
-                    break;
-                }
-            }
-            if (sep == std::string::npos)
-                break;
-            pos = sep + 1;
-        }
-    }
-    cache[cmd] = ok;
-    return ok;
-}
-
 static bool pathExists(const std::string& p) {
     std::error_code ec;
     return fs::exists(p, ec);
@@ -1270,14 +885,6 @@ static bool evalTestBracket(std::string inner) {
                 break;
             }
         }
-    } else if (inner.find("omarchy-network-status") != std::string::npos && inner.find("wifi") != std::string::npos) {
-        std::error_code ec;
-        for (const auto& ent : fs::directory_iterator("/sys/class/net", ec)) {
-            if (fs::exists(ent.path() / "wireless", ec)) {
-                ok = true;
-                break;
-            }
-        }
     } else {
         return true; // unknown [[ ]] — fail open, never fork
     }
@@ -1301,57 +908,6 @@ static bool evalWhenAtom(std::string expr) {
     if (expr == "false")
         return false;
 
-    if (expr.starts_with("omarchy-pkg-present ")) {
-        std::istringstream iss(expr.substr(20));
-        std::string pkg;
-        const auto& pkgs = pacmanLocalNames();
-        while (iss >> pkg) {
-            if (!pkgs.contains(pkg))
-                return false;
-        }
-        return true;
-    }
-    if (expr.starts_with("omarchy-cmd-present ")) {
-        std::istringstream iss(expr.substr(20));
-        std::string cmd;
-        while (iss >> cmd) {
-            if (!commandOnPath(cmd))
-                return false;
-        }
-        return true;
-    }
-    if (expr.starts_with("omarchy-toggle-enabled "))
-        return pathIsFile(expandPath("$HOME/.local/state/omarchy/toggles/" + trimCopy(expr.substr(23))));
-    if (expr == "omarchy-hw-laptop") {
-        if (pathExists("/proc/acpi/button/lid"))
-            return true;
-        std::ifstream chassis("/sys/class/dmi/id/chassis_type");
-        int type = 0;
-        if (chassis >> type)
-            return type == 8 || type == 9 || type == 10 || type == 14 || type == 30 || type == 31 || type == 32;
-        return false;
-    }
-    if (expr == "omarchy-hw-webcam") {
-        std::error_code ec;
-        for (const auto& ent : fs::directory_iterator("/dev", ec)) {
-            const auto name = ent.path().filename().string();
-            if (name.starts_with("video") && name.size() > 5 && std::isdigit(static_cast<unsigned char>(name[5])))
-                return true;
-        }
-        return false;
-    }
-    if (expr == "omarchy-hibernation-available")
-        return pathExists("/sys/power/image_size") && pathExists("/etc/mkinitcpio.conf.d/omarchy_resume.conf");
-    if (expr == "omarchy-theme-extras") {
-        std::error_code ec;
-        for (const auto& ent : fs::directory_iterator(expandPath("$HOME/.config/omarchy/themes"), ec)) {
-            if (!ent.is_directory(ec) || ent.is_symlink(ec))
-                continue;
-            if (fs::is_directory(ent.path() / ".git", ec))
-                return true;
-        }
-        return false;
-    }
     if (expr.starts_with("compgen -G "))
         return globExists(expr.substr(11));
     if (expr.starts_with("pgrep ")) {
@@ -1381,8 +937,7 @@ static bool evalWhenAtom(std::string expr) {
         return pathExists("/var/lib/flatpak/app/" + app) || pathExists(expandPath("$HOME/.local/share/flatpak/app/" + app));
     }
 
-    // Unknown predicate: show the row. Never fork — system()/pacman from the
-    // compositor thread is what froze the overview for seconds on first type.
+    // Unknown predicates stay visible. Never spawn a shell during a query.
     return true;
 }
 
@@ -1497,11 +1052,8 @@ static void parseMenuFile(const std::string& path,
                 else if (propKey == "action") item.action = propVal;
                 else if (propKey == "description") item.description = propVal;
                 else if (propKey == "target") item.target = propVal;
-                else if (propKey == "provider") item.provider = propVal;
                 else if (propKey == "when") item.when = propVal;
-                else if (propKey == "checked") item.checked = propVal;
                 else if (propKey == "parent") item.parent = propVal;
-                else if (propKey == "title") item.title = propVal;
                 else if (propKey == "iconFont") item.iconFont = propVal;
             } else if (pos < len && clean[pos] == '[') {
                 ++pos; // skip '['
@@ -1554,8 +1106,6 @@ static void parseMenuFile(const std::string& path,
         if (item.label.empty())
             item.label = item.id;
 
-        item.category = menuRootTitle();
-
         if (outMap.find(item.id) == outMap.end()) {
             item.order = static_cast<int>(outOrder.size());
             outOrder.push_back(item.id);
@@ -1566,9 +1116,7 @@ static void parseMenuFile(const std::string& path,
     }
 }
 
-// Off Omarchy, column 0's own rows (NativeSearch.hpp, systemRows), in the menu
-// schema so browse, search, aliases and a user override by id all work on them
-// exactly as on Omarchy's rows.
+// Seed the same menu map and order that user entries extend or override by id.
 static void addNativeSystemRows(std::unordered_map<std::string, SRawMenuItem>& outMap, std::vector<std::string>& outOrder) {
     for (const auto& ROW : Native::systemRows()) {
         SRawMenuItem item;
@@ -1581,68 +1129,43 @@ static void addNativeSystemRows(std::unordered_map<std::string, SRawMenuItem>& o
         item.icon        = ROW.icon;
         item.needs       = ROW.needs;
         item.aliases     = ROW.aliases;
-        item.category    = "System";
         item.order       = static_cast<int>(outOrder.size());
         outOrder.push_back(item.id);
         outMap[item.id] = std::move(item);
     }
 }
 
-// ON OMARCHY: Omarchy's menu plus the user's Omarchy extension, as always.
-// OFF IT: the built-in System rows plus ${XDG_CONFIG_HOME:-~/.config}/hyprmosaic/
-// menu.jsonc -- the same schema (and parser) as Omarchy's menu, merged the way
-// Omarchy merges its extension: a known id replaces that row, a new id adds one,
-// "parent" or a dotted id nests it. /usr/share/omarchy is not read even when it
-// exists (fedora has one with no Omarchy around it: audit caveat).
+static fs::file_time_type configMtime(const fs::path& path) {
+    if (path.empty())
+        return {};
+    std::error_code ec;
+    const auto MTIME = fs::last_write_time(path, ec);
+    return ec ? fs::file_time_type{} : MTIME;
+}
+
 static void reloadMenuIfNeeded() {
     std::lock_guard<std::mutex> lock(g_menuMutex);
-
-    const bool        OMARCHY = omarchyMode();
-    const char*       home    = std::getenv("HOME");
-    const std::string sysPath = OMARCHY ? omarchySystemMenu() : "";
-    const std::string userPath =
-        OMARCHY ? (home ? std::string(home) + "/.config/omarchy/extensions/omarchy-menu.jsonc" : "") : Native::configPath("menu.jsonc");
-
-    struct stat stSys {};
-    struct stat stUser {};
-    time_t sysMtime = (!sysPath.empty() && stat(sysPath.c_str(), &stSys) == 0) ? stSys.st_mtime : 0;
-    time_t userMtime = (!userPath.empty() && stat(userPath.c_str(), &stUser) == 0) ? stUser.st_mtime : 0;
-
-    if (g_menuMode == (OMARCHY ? 1 : 0) && sysMtime == g_menuSystemMtime && userMtime == g_menuUserMtime && !g_menuItems.empty())
+    const auto PATH  = Native::configPath("menu.jsonc");
+    const auto MTIME = configMtime(PATH);
+    if (!g_menuItems.empty() && g_menuPath == PATH && g_menuMtime == MTIME)
         return;
-
-    // A switch of desktop is a different menu: routes into the old one mean
-    // nothing in the new.
-    if (g_menuMode != (OMARCHY ? 1 : 0)) {
-        g_menuCurrentRoute = "root";
-        g_menuNavStack.clear();
-    }
 
     g_menuItems.clear();
     g_menuItemOrder.clear();
     g_whenCache.clear();
-    if (OMARCHY)
-        parseMenuFile(sysPath, g_menuItems, g_menuItemOrder);
-    else
-        addNativeSystemRows(g_menuItems, g_menuItemOrder);
-    if (!userPath.empty())
-        parseMenuFile(userPath, g_menuItems, g_menuItemOrder);
-
-    g_menuSystemMtime = sysMtime;
-    g_menuUserMtime   = userMtime;
-    g_menuMode        = OMARCHY ? 1 : 0;
+    addNativeSystemRows(g_menuItems, g_menuItemOrder);
+    if (!PATH.empty())
+        parseMenuFile(PATH, g_menuItems, g_menuItemOrder);
+    g_menuPath  = PATH;
+    g_menuMtime = MTIME;
 }
 
-// Whether a row shows. Its `when`, its "requires" -- and off Omarchy also its
-// program: an action whose first program is not installed is never offered
-// (A5: five omarchy-* rows that did nothing, silently). On Omarchy that last
-// check is skipped, so its rows are exactly what they were.
 static bool menuRowVisible(const SRawMenuItem& raw) {
     if (!raw.when.empty() && !evaluateWhen(raw.when))
         return false;
     if (!raw.needs.empty() && !Native::requirementsMet(raw.needs, cachedResolver()))
         return false;
-    if (!omarchyMode() && raw.kind == "action" && !Native::actionRunnable(raw.action, cachedResolver()))
+    if (raw.kind == "action" && !Native::actionRunnable(raw.action, cachedResolver()))
         return false;
     return true;
 }
@@ -1703,29 +1226,6 @@ std::vector<SSearchItem> searchMenu(const std::string& rawQuery, size_t limit) {
 
             matches.push_back(std::move(item));
             if (matches.size() >= limit) break;
-        }
-
-        // Omarchy only: these five ARE omarchy-* commands. Off Omarchy an empty
-        // root means the user hid every System row, and empty is the answer.
-        if (matches.empty() && omarchyMode()) {
-            static const std::vector<std::pair<std::string, std::pair<std::string, std::string>>> ROOT_DEFAULTS = {
-                {"Lock Screen", {"system.lock", "omarchy-system-lock"}},
-                {"Screenshot", {"trigger.capture.screenshot", "omarchy-capture-screenshot"}},
-                {"Nightlight", {"trigger.toggle.nightlight", "omarchy-toggle-nightlight"}},
-                {"Theme Switcher", {"style.theme", "omarchy-theme-switcher"}},
-                {"Shutdown", {"system.shutdown", "omarchy-system-shutdown"}},
-            };
-            for (const auto& [name, meta] : ROOT_DEFAULTS) {
-                SSearchItem it;
-                it.kind          = EItemKind::Action;
-                it.id            = meta.first;
-                it.name          = name;
-                it.actionCommand = meta.second;
-                it.icon          = "system-run";
-                it.category      = "Omarchy Menu";
-                it.description   = meta.second;
-                matches.push_back(std::move(it));
-            }
         }
 
         return matches;
@@ -1870,7 +1370,7 @@ static void notifyFileResultsReady() {
         g_resultsCb();
 }
 
-static const char* OMARCHY_FIND_EXCLUDES[] = {
+static const char* FIND_EXCLUDES[] = {
     ".git", "node_modules", ".cache", "__pycache__", ".npm", ".nvm",
     ".cargo", ".rustup", ".gradle", ".local/share/Trash",
     ".local/share/flatpak", ".venv", "venv", ".steam",
@@ -2003,7 +1503,7 @@ static void killPid(pid_t pid) {
 // `--follow` walked symlink cycles / network mounts behind every keystroke.
 static pid_t spawnFd(int outFd, const char* home, const std::vector<std::string>& terms) {
     std::vector<std::string> args;
-    args.reserve(16 + (sizeof(OMARCHY_FIND_EXCLUDES) / sizeof(OMARCHY_FIND_EXCLUDES[0])) * 2 + terms.size());
+    args.reserve(16 + std::size(FIND_EXCLUDES) * 2 + terms.size());
     args.emplace_back("fd");
     args.emplace_back("--color=never");
     args.emplace_back("--one-file-system");
@@ -2012,7 +1512,7 @@ static pid_t spawnFd(int outFd, const char* home, const std::vector<std::string>
     args.emplace_back("--max-results");
     args.emplace_back("50");
     args.emplace_back("--full-path");
-    for (const auto* exc : OMARCHY_FIND_EXCLUDES) {
+    for (const auto* exc : FIND_EXCLUDES) {
         args.emplace_back("-E");
         args.emplace_back(exc);
     }
@@ -2231,9 +1731,7 @@ static void fileWorkerLoop() {
     }
 }
 
-// See the header. The stat()s are the whole reason this is polled rather than
-// computed: they are the same three the readers below already make, and making
-// them per frame per monitor is exactly what the memo exists to stop.
+// Poll once per interval across frames and monitors.
 uint64_t searchInputsGeneration() {
     using clock = std::chrono::steady_clock;
     static clock::time_point lastPoll{};
@@ -2251,38 +1749,9 @@ uint64_t searchInputsGeneration() {
             h *= 1099511628211ULL;
         };
 
-        const char* HOME    = std::getenv("HOME");
-        const bool  OMARCHY = omarchyMode();
-
-        // Which desktop: every reader below changes its source with it.
-        mix(OMARCHY ? 0x0A : 0x0B);
-
-        struct stat st {};
-        if (OMARCHY) {
-            mix(stat(omarchySystemMenu().c_str(), &st) == 0 ? static_cast<uint64_t>(st.st_mtime) : 0);
-        } else {
-            // HyprMosaic's own menu, and the program-lookup window: an agent
-            // or grim installed while Hyprland runs shows up within RESOLVE_TTL.
-            const auto MENU = Native::configPath("menu.jsonc");
-            mix(!MENU.empty() && stat(MENU.c_str(), &st) == 0 ? static_cast<uint64_t>(st.st_mtime) : 0);
-            mix(resolveEpoch());
-        }
-        if (HOME) {
-            if (OMARCHY) {
-                const std::string USERMENU = std::string(HOME) + "/.config/omarchy/extensions/omarchy-menu.jsonc";
-                mix(stat(USERMENU.c_str(), &st) == 0 ? static_cast<uint64_t>(st.st_mtime) : 0);
-            }
-
-            // Which agents are logged in: one directory mtime, the same one
-            // usageRecords() keys its own cache on.
-            const std::string USAGE = agentUsageDir();
-            mix(!USAGE.empty() && stat(USAGE.c_str(), &st) == 0 ? static_cast<uint64_t>(st.st_mtime) : 0);
-
-            // ...and which of them is the default, because that decides the
-            // ORDER of the AI & Tools column.
-            const auto AGENT = defaultAgentPath();
-            mix(!AGENT.empty() && stat(AGENT.c_str(), &st) == 0 ? static_cast<uint64_t>(st.st_mtime) : 0);
-        }
+        mix(configMtime(Native::configPath("menu.jsonc")).time_since_epoch().count());
+        mix(configMtime(defaultAgentPath()).time_since_epoch().count());
+        mix(resolveEpoch());
 
         fsFingerprint = h;
     }
@@ -2306,14 +1775,10 @@ std::vector<SSearchItem> recentFiles() {
 
     static const std::vector<std::string> CANDIDATES = {
         "Projects", "Downloads", "Documents", "Pictures", "Videos", "Desktop",
-        ".config/hypr", ".config/omarchy"
+        ".config/hypr"
     };
 
     for (const auto& rel : CANDIDATES) {
-        // Omarchy's config folder only on Omarchy: a box that once had it keeps
-        // the folder (user, 2026-10-15: native takes nothing from Omarchy).
-        if (rel == ".config/omarchy" && !omarchyMode())
-            continue;
         std::string full = std::string(home) + "/" + rel;
         if (fs::exists(full)) {
             SSearchItem it;

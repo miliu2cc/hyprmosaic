@@ -10,7 +10,7 @@
 -- held as a modifier, so a bind fires on every SUPER+<key> shortcut too.
 -- Disable with: plugin:hyprmosaic:tap_super = false
 --
--- SUPER+SPACE stays whatever you bound it to (the Omarchy menu on Omarchy). A
+-- SUPER+SPACE stays whatever you bound it to. A
 -- tap (press and release, no other key) is not a chord, so the two do not fight.
 --
 -- SUPER+1..0 stay your workspace binds.
@@ -67,7 +67,7 @@ if hyprmosaic_loaded and hyprmosaic_loaded() then
         owned:close()
     else
         -- Already there is not an error (#21): when these run a second time
-        -- against the same set of gestures (an Omarchy login on Hyprland 0.57
+        -- against the same set of gestures (a login on Hyprland 0.57
         -- showed it), Hyprland refuses the repeat ("Previous UP shadows new
         -- UP"), and that error used to stop the rest of this file. Any other
         -- refusal still does (tests/keybinds_gesture_test.py).

@@ -7,7 +7,7 @@
 #
 # NOTHING REAL RUNS. The rig's HOME is a scratch home of hyprtest's whose
 # ~/.local/bin holds a stub for EVERY program an action can resolve to
-# (omarchy-system*, loginctl, systemctl, hyprctl, uwsm, hyprlock); hl.sh puts
+# (loginctl, systemctl, hyprctl, uwsm, hyprlock); hl.sh puts
 # $HOME/.local/bin first on the compositor's PATH, so the stubs win. Each stub
 # appends the argv it got to $HOME/canary/<name>.log and exits -- except
 # hyprctl, which hands anything that is NOT Hyprland's exit to the real
@@ -52,7 +52,7 @@ source "$(dirname "$0")/search.lib"
 FH=${GATE_POWER_HOME:-/tmp/hdg-power-home-$HL_NAME}
 SU rm -rf "$FH"
 SU mkdir -p "$FH/.local/bin" "$FH/canary" "$FH/.config"
-STUBS=(omarchy-system omarchy-system-lock omarchy-system-logout omarchy-system-reboot omarchy-system-shutdown loginctl systemctl uwsm hyprlock)
+STUBS=(loginctl systemctl uwsm hyprlock)
 for n in "${STUBS[@]}"; do
     printf '#!/bin/sh\n{ printf "%%s" "$0"; for a in "$@"; do printf "|%%s" "$a"; done; printf "\\n"; } >> "%s/canary/%s.log"\n' "$FH" "$n" | SU tee "$FH/.local/bin/$n" >/dev/null
 done
@@ -64,20 +64,12 @@ STUB_DIR=$FH/.local/bin
 search_start --home "$FH"
 cfg '{plugin={hyprmosaic={search={power_actions=true}}}}'
 M=HEADLESS-1
-# The Omarchy line's build prefers Omarchy's commands (their stubs are here
-# too); the native build, started without Omarchy, runs systemctl / hyprctl /
-# hyprlock. Which build this is shows in the first row's program (step 1).
-expect_for() {  # expect_for omarchy|native
-if [ "$1" = native ]; then
-    SHUT_PROG=systemctl; E_SHUT="$STUB_DIR/systemctl|poweroff"; E_REBOOT="$STUB_DIR/systemctl|reboot"
-    LOGOUT_PROG=hyprctl; E_LOGOUT="$STUB_DIR/hyprctl|eval|return hl.dispatch(hl.dsp.exit())"
-    E_LOCK1="$STUB_DIR/hyprlock"; E_LOCK2="$STUB_DIR/loginctl|lock-session"
-else
-    SHUT_PROG=omarchy-system; E_SHUT="$STUB_DIR/omarchy-system|shutdown"; E_REBOOT="$STUB_DIR/omarchy-system|reboot"
-    LOGOUT_PROG=omarchy-system; E_LOGOUT="$STUB_DIR/omarchy-system|logout"
-    E_LOCK1="$STUB_DIR/omarchy-system-lock"; E_LOCK2="$STUB_DIR/omarchy-system-lock"
-fi
-}
+E_SHUT="$STUB_DIR/systemctl|poweroff"
+E_REBOOT="$STUB_DIR/systemctl|reboot"
+E_LOGOUT="$STUB_DIR/hyprctl|eval|return hl.dispatch(hl.dsp.exit())"
+E_LOCK1="$STUB_DIR/hyprlock"
+E_LOCK2="$STUB_DIR/loginctl|lock-session"
+
 last() { SU sh -c "ls -t '$FH/canary/'*.log 2>/dev/null | head -1 | xargs -r tail -1"; }   # the newest record of any stub
 
 ran() { SU cat "$FH/canary/$1.log" 2>/dev/null; }                     # every record of one stub
@@ -113,8 +105,7 @@ check "1: \"shutdown\" offers a Shut Down power row in column 0" "$([ -n "$I" ] 
 check "1: one Shut Down only (the menu's own row is replaced)" "$(is "$(echo "$SN" | grep -c '^  row [0-9]* c0 [a-z-]* "Shut\( \)\?[Dd]own"')" 1)" "$(echo "$SN" | grep '^  row' | head -8 | tr '\n' ' ')"
 [ -n "$I" ] || { echo "RESULT FAIL no Shut Down row: nothing else can be checked"; exit 1; }
 guard "Shut Down"
-[ "$(rowbin "Shut Down")" = "$STUB_DIR/omarchy-system" ] && expect_for omarchy || expect_for native
-check "1: it runs the $SHUT_PROG stub" "$(is "$(rowbin "Shut Down")" "$STUB_DIR/$SHUT_PROG")" "$(powerrow "Shut Down")"
+check "1: it runs the systemctl stub" "$(is "$(rowbin "Shut Down")" "$STUB_DIR/systemctl")" "$(powerrow "Shut Down")"
 
 # 2. the first Enter asks
 N0=$(nran)
@@ -220,7 +211,7 @@ close_all
 
 # 10. Log Out
 open_with "log out"; guard "Log Out"
-check "10: Log Out runs the $LOGOUT_PROG stub" "$(is "$(rowbin "Log Out")" "$STUB_DIR/$LOGOUT_PROG")" "$(powerrow "Log Out")"
+check "10: Log Out runs the hyprctl stub" "$(is "$(rowbin "Log Out")" "$STUB_DIR/hyprctl")" "$(powerrow "Log Out")"
 $R tap Return >/dev/null; sleep 0.3; guard "Log Out"
 $R tap Return >/dev/null; until_s 3 '[ "$(sk overviews)" = 0 ]'; sleep 0.5
 check "10: Enter, Enter: the logout went to the stub, the rig is still up" \

@@ -18,7 +18,7 @@
 -- hyprland.lua before require("hyprmosaic") counts too).
 --
 -- A second bind on a chord does not replace the first (both would fire), so
--- whatever already had <mods>+mouse_down / mouse_up -- Omarchy's "Scroll active
+-- whatever already had <mods>+mouse_down / mouse_up.
 -- workspace" (e+1 / e-1, which skips empty desktops) -- is unbound first, the
 -- same unbind-then-bind 40-panel.lua does for Super+Shift+R. Inside
 -- hyprmosaic_loaded() only: with the plugin missing, the config's own binds stay.
@@ -27,7 +27,7 @@
 
 if hyprmosaic_loaded and hyprmosaic_loaded() and hl.plugin.hyprmosaic and hl.plugin.hyprmosaic.desktop then
     -- hl.get_config answers a plugin key once the plugin has registered it.
-    -- pcall + type checks: a Hyprland without get_config, or Omarchy's
+    -- pcall + type checks: a Hyprland without get_config,
     -- keybinding scanner (whose stub `hl` answers everything with a table),
     -- falls back to the defaults.
     local function option(key, fallback)

@@ -15,7 +15,6 @@
 #include "FlightBlur.hpp"
 #include "DockDrop.hpp"
 
-#include "AppSearch.hpp"
 #include "Compat.hpp"
 #include "Config.hpp"
 #include "Launch.hpp"
@@ -381,19 +380,11 @@ namespace Hyprdrive::Stacks {
         }
     }
 
-    // auto (the default) and its old name omarchy: the Omarchy theme's icons
-    // on Omarchy, GTK's elsewhere -- omarchyIconTheme() is empty off Omarchy
-    // (audit A16). gtk, or anything else, is GTK's.
     std::string themePrefix(const std::string& which) {
-        if (which != "omarchy" && which != "auto")
-            return "";
-        // No icons in the Omarchy theme (user, 2026-11-08: a theme without an
-        // icons.theme left every dock folder in Adwaita's): the file
-        // manager's theme, as the network drives already do.
-        auto T = AppSearch::omarchyIconTheme();
-        if (T.empty())
-            T = Locations::nautilusIconTheme();
-        return T.empty() ? "" : "@" + T + ":";
+        if (which != "auto")
+            return {};
+        const auto THEME = Locations::nautilusIconTheme();
+        return THEME.empty() ? "" : "@" + THEME + ":";
     }
 
     std::string themedIcon(const std::string& name) {

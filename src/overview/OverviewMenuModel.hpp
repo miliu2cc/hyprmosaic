@@ -448,7 +448,7 @@ namespace Hyprdrive::OverviewMenu {
     enum class EResult : uint8_t {
         None, // a status row, a dictionary sense, Back: no menu
         App,
-        MenuEntry, // a submenu of the System / Omarchy menu
+        MenuEntry, // a submenu of the System menu
         Action,    // a command of that menu
         File,
         Folder,

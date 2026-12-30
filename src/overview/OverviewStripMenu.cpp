@@ -157,8 +157,7 @@ struct COverview::SStripOps final : OM::IStripOps {
                     return moveWindows(from, Hyprdrive::Compat::id(I->pWorkspace));
             return false;
         }
-        // hd-layout-cycle --set: the same rule, live and persisted where the
-        // layout cycle keeps it (Omarchy's directory, or our 45- fragment).
+        // hd-layout-cycle --set applies the rule and records it in 45-workspace-layouts.lua.
         // An argv, never a shell line: nothing typed reaches it anyway, and
         // the layout is one of three words the model checked.
         bool setLayout(long long id, const std::string& layout) override {

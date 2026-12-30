@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make ui/tray/tray-icon.h from ui/hyprmosaic-icon.png: the tray icon's masks.
 
-The tray icon is HyprMosaic's own mark, the same file the Omarchy bar button
+The tray icon is HyprMosaic's own mark.
 tints (ui/Panel.qml). A StatusNotifierItem hands the bar pixels (IconPixmap,
 ARGB32), and a bar draws them as they come, so hyprmosaic-tray colours the mask
 itself with the theme's text colour (the plugin passes it, --color). This

@@ -424,7 +424,7 @@ design ("option B"), in `src/core/UiScale.hpp`, read through `overviewUi()`
 logical px. The inspector is dropped below 1200 logical px of width; on a
 portrait or narrower-than-1600 screen it and the columns' 160 px floor shrink by
 uT. `ui_scale` = a number pins uL to it (uT follows) and turns the two
-screen-relative rules off, so 1 is the old look on every screen. The Omarchy
+screen-relative rules off, so 1 is the old look on every screen.
 text scale still stops at 14/12 (TextScale.hpp): the rows follow uT, not the
 text size.
 

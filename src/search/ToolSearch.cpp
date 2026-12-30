@@ -342,7 +342,7 @@ $out
 EOF
 )SH";
 
-        constexpr const char* USER_AGENT = "hyprdrive-omarchy (https://github.com/dragosol/hyprdrive-omarchy)";
+        constexpr const char* USER_AGENT = "HyprMosaic (https://github.com/miliu2cc/hyprmosaic)";
 
         SResult fetch(const SResolved& r) {
             SResult res;

@@ -1,5 +1,5 @@
--- hyprmosaic fragment 36-settings-app -- the standalone settings window, and
--- the AC/battery watcher it needs on a desktop without the Omarchy shell.
+-- hyprmosaic fragment 36-settings-app -- the standalone settings window,
+-- and the AC/battery watcher it needs.
 --
 -- MACHINE-OWNED above the raw-snippet marker; USER-OWNED below it. Everything
 -- above BEGIN is rewritten wholesale when this fragment is regenerated;
@@ -27,19 +27,15 @@ hl.window_rule({
 --     hl.bind("SUPER + SHIFT + COMMA", hl.plugin.hyprmosaic.settings("pane dock"))
 --   end
 
--- AC / BATTERY PROFILES with the settings closed. On Omarchy the bar panel
--- watches the charger (Panel.qml) for as long as the bar runs; here nothing is
--- resident, so a small watcher started with the session does it: it applies the
--- saved profile once the power state has held still (hdpanel profile-auto,
--- which does nothing in a forced mode or with no profile saved). It exits at
--- once on a machine with no battery.
-if hyprmosaic_omarchy and not hyprmosaic_omarchy() then
-    local watch = [==[@HYPRMOSAIC_PREFIX@]==] .. "/lib/hyprmosaic/hyprmosaic-power-watch"
-    local f = io.open(watch, "r")
-    if f then
-        f:close()
-        hl.on("hyprland.start", function()
-            hl.exec_cmd(watch)
-        end)
-    end
+-- AC / BATTERY PROFILES with the settings closed. A small watcher started with
+-- the session applies the saved profile once the power state has held still
+-- (hdpanel profile-auto, which does nothing in a forced mode or with no profile
+-- saved). It exits at once on a machine with no battery.
+local watch = [==[@HYPRMOSAIC_PREFIX@]==] .. "/lib/hyprmosaic/hyprmosaic-power-watch"
+local f = io.open(watch, "r")
+if f then
+    f:close()
+    hl.on("hyprland.start", function()
+        hl.exec_cmd(watch)
+    end)
 end

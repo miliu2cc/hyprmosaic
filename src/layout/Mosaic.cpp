@@ -200,7 +200,7 @@ namespace Hyprdrive::Mosaic {
             // above that layer with no Wayland surface of its own.
             if (LS->m_layer < ZWLR_LAYER_SHELL_V1_LAYER_TOP)
                 return false;
-            return LS->m_namespace != "omarchy-bar" && LS->m_namespace != "waybar";
+            return LS->m_namespace != "waybar";
         }
         return false;
     }
@@ -329,12 +329,10 @@ namespace Hyprdrive::Mosaic {
     // to switch focus between windows in mosaic"). Hyprland's own movefocus
     // looks for a window whose edge lines up with the focused one's across the
     // gap -- what dwindle and scrolling always have, and a mosaic's centred,
-    // bunched cluster mostly does not. hl.plugin.hyprmosaic.focus("l"|"r"|"u"|"d"),
-    // bound to Super+arrows while Mosaic is on (the panel's fragment): on a
-    // mosaic desktop, the window whose centre lies that way, nearest along the
-    // direction and closest across it; anywhere else -- or with nothing that
-    // way -- exactly Hyprland's movefocus, so dwindle and scrolling (and the
-    // move to the next monitor at the edge) are unchanged.
+    // bunched cluster mostly does not. On a mosaic desktop,
+    // hl.plugin.hyprmosaic.focus("l"|"r"|"u"|"d") picks the nearest window
+    // by centre in that direction. Elsewhere, or with no such window, it uses
+    // Hyprland's movefocus, including moves to the next monitor at the edge.
     static Math::eDirection dirOf(const std::string& arg) {
         const char C = arg.empty() ? 'l' : arg[0];
         return C == 'r' ? Math::DIRECTION_RIGHT : C == 'u' ? Math::DIRECTION_UP : C == 'd' ? Math::DIRECTION_DOWN : Math::DIRECTION_LEFT;
@@ -386,8 +384,8 @@ namespace Hyprdrive::Mosaic {
 
     // SWAP BY DIRECTION (user, 2026-10-16: "I also need windows to be switchable
     // with keyboard commands like in pure dwindle, while in mosaic").
-    // hl.plugin.hyprmosaic.swap("l"|"r"|"u"|"d"), bound to Super+Shift+arrows
-    // with the focus binds: Hyprland's swapwindow looks for the window across a
+    // hl.plugin.hyprmosaic.swap("l"|"r"|"u"|"d") uses the same neighbour as focus.
+    // Hyprland's swapwindow looks for the window across a
     // shared edge, as movefocus does, and finds none in a bunched cluster. On a
     // mosaic desktop the focused window trades places with the window focus
     // would move to (Hyprland's own swap, so the layout's swapTargets: the

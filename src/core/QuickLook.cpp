@@ -86,7 +86,7 @@ namespace Hyprdrive::QuickLook {
             return false;
         }
 
-        // Omarchy's Folio is the `folio` binary (the unrelated GNOME notes app
+        // Folio is the `folio` binary (the unrelated GNOME notes app
         // of the same package name installs com.toolstack.Folio instead).
         std::string folioBinary() {
             const char*       ENV = std::getenv("PATH");

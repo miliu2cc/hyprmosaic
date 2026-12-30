@@ -110,7 +110,7 @@ all: hyprmosaic.so $(TRAY) $(IME) check
 hyprmosaic.so: $(OBJS)
 	$(CXX) -shared $(OBJS) -o $@ $(LDLIBS)
 
-# THE TRAY ICON off Omarchy (src/platform/TrayIcon.hpp): a StatusNotifierItem
+# THE TRAY ICON (src/platform/TrayIcon.hpp): a StatusNotifierItem
 # process the plugin starts, so D-Bus never runs on the compositor thread. Its
 # tooltip and About carry the release in manifest.json.
 TRAY_VERSION := $(shell sed -n 's/^ *"version": *"\([0-9A-Za-z.+-]*\)".*/\1/p' manifest.json | head -n 1)
@@ -158,14 +158,9 @@ check: hyprmosaic.so $(TRAY) $(IME)
 	python3 tests/private_modes_test.py
 	python3 tests/search_prefs_panel_test.py
 	python3 tests/hdicons_test.py
-	python3 tests/settings_app_test.py
-	python3 tests/update_cli_test.py
-	python3 tests/update_clean_build_test.py
 	python3 tests/fragment_test.py
-	python3 tests/shell_restart_test.py
 	python3 tests/agent_run_test.py
 	python3 tests/tool_scripts_test.py
-	python3 tests/integration_fallbacks_test.py
 	python3 scripts/gen_tray_icon.py --check
 	python3 tests/tray_helper_test.py $(TRAY)
 	python3 tests/tray_setting_test.py
@@ -193,14 +188,10 @@ gates:
 # which is how an undefined-symbol .so reached ~/.local/lib and killed every
 # login until the plugin was moved aside (2026-09-15).
 #
-# Native and Omarchy alike (scripts/install-fragments.sh asks
-# scripts/hyprmosaic-integration which one this is): the .so and the scratchpad
-# glyph under $(PREFIX)/lib/hyprmosaic, the hyprmosaic-integration CLI in
-# $(PREFIX)/bin, the Lua fragments + loader in ~/.config/hypr, one require line
-# in hyprland.lua, and the settings panel ONLY on Omarchy -- elsewhere the
-# standalone settings app (settings/: $(PREFIX)/bin/hyprmosaic-settings, its
-# QML in $(PREFIX)/share/hyprmosaic, hdpanel/hdicons in lib). Force a native
-# install on a machine with Omarchy files: HYPRMOSAIC_NO_OMARCHY=1 make install.
+# The .so and the scratchpad glyph under $(PREFIX)/lib/hyprmosaic, the Lua
+# fragments + loader in ~/.config/hypr, one require line in hyprland.lua, and the
+# standalone settings app ($(PREFIX)/bin/hyprmosaic-settings, its QML in
+# $(PREFIX)/share/hyprmosaic, hdpanel/hdicons in lib).
 install: hyprmosaic.so check
 	$(MAKE) --no-print-directory install-only PREFIX="$(PREFIX)"
 
@@ -225,7 +216,7 @@ endif
 	install -Dm644 assets/scratchpad-symbolic.svg $(PREFIX)/lib/hyprmosaic/scratchpad-symbolic.svg
 	install -Dm755 ui/bin/agent-run $(PREFIX)/lib/hyprmosaic/agent-run
 	# The layout cycle beside the .so too: the overview's desktop menu (Layout)
-	# runs it from there, as search runs agent-run. Off Omarchy the fragments
+	# runs it from there, as search runs agent-run. The fragments
 	# step below replaces it with its link to $(PREFIX)/bin/hyprmosaic-layout-cycle.
 	install -Dm755 ui/bin/hd-layout-cycle $(PREFIX)/lib/hyprmosaic/hd-layout-cycle
 	PREFIX="$(PREFIX)" bash scripts/install-fragments.sh
@@ -245,12 +236,9 @@ clean:
 # then ("src/AppInfo.cpp", "src/Dock.hpp"), so those names get the empty rule too.
 $(notdir $(SRCS)):
 $(addprefix src/,$(notdir $(wildcard src/*/*.cpp src/*/*.hpp))):
-# Phase 2 renamed three pairs of files (scrollOverview -> Overview, OmarchySearch ->
-# SearchBackend, Spring -> SpringLoad). A .d written before that names the old
-# spellings, at whichever of the three layouts it was built with, so each old
-# name gets the same empty rule.
-RENAMED_FROM := scrollOverview.cpp scrollOverview.hpp OmarchySearch.cpp OmarchySearch.hpp Spring.cpp Spring.hpp
+# Renamed files from earlier layouts: a stale .d file gets an empty rule.
+RENAMED_FROM := scrollOverview.cpp scrollOverview.hpp Spring.cpp Spring.hpp
 $(RENAMED_FROM) $(addprefix src/,$(RENAMED_FROM)) src/overview/scrollOverview.cpp src/overview/scrollOverview.hpp \
-    src/search/OmarchySearch.cpp src/search/OmarchySearch.hpp src/dock/Spring.cpp src/dock/Spring.hpp:
+    src/dock/Spring.cpp src/dock/Spring.hpp:
 
 -include $(DEPS)

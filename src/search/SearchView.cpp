@@ -110,7 +110,7 @@ SSearchLayout layoutSearch(const SSearchLayoutInputs& IN, const std::vector<SSea
     out.pill     = pill;
 
     // Same rounding the workspace cards and the strip use: decoration:rounding
-    // (0 on Omarchy) and decoration:rounding_power. Clamped per-box at draw.
+    // and decoration:rounding_power. Clamped per-box at draw.
     const auto CARDROUND = getOverviewCardRounding(MONITOR, IN.renderScale);
     out.rounding         = CARDROUND.rounding;
     out.roundingPower    = CARDROUND.power;
@@ -370,30 +370,30 @@ SSearchLayout layoutSearch(const SSearchLayoutInputs& IN, const std::vector<SSea
         out.inspector.subtitle = ROW.description;
         out.inspector.icon     = ROW.icon;
 
-        if (ROW.omarchy) {
-            const auto& o = *ROW.omarchy;
-            out.inspector.category     = o.category;
-            out.inspector.canQuickLook = o.canQuickLook;
-            if (o.kind == SearchBackend::EItemKind::File) {
-                out.inspector.detail1      = o.fileTypeStr;
-                out.inspector.detail2      = o.fileSizeStr + "  ·  " + o.fileModifiedStr;
-                out.inspector.detail3      = o.filePath;
+        if (ROW.backendItem) {
+            const auto& ITEM = *ROW.backendItem;
+            out.inspector.category     = ITEM.category;
+            out.inspector.canQuickLook = ITEM.canQuickLook;
+            if (ITEM.kind == SearchBackend::EItemKind::File) {
+                out.inspector.detail1      = ITEM.fileTypeStr;
+                out.inspector.detail2      = ITEM.fileSizeStr + "  ·  " + ITEM.fileModifiedStr;
+                out.inspector.detail3      = ITEM.filePath;
                 out.inspector.shortcutHint = "Space  Quick Look";
                 out.inspector.shortcutHint2 = "Enter  Open";
-            } else if (o.kind == SearchBackend::EItemKind::Menu) {
+            } else if (ITEM.kind == SearchBackend::EItemKind::Menu) {
                 out.inspector.detail1      = "Opens this submenu in the left column";
                 out.inspector.shortcutHint = "Enter  Open submenu";
                 out.inspector.shortcutHint2 = "Left  Back";
-            } else if (o.kind == SearchBackend::EItemKind::Back) {
+            } else if (ITEM.kind == SearchBackend::EItemKind::Back) {
                 out.inspector.detail1      = "Return to the parent menu";
                 out.inspector.shortcutHint = "Enter  Go back";
-            } else if (o.kind == SearchBackend::EItemKind::Action && (o.id == "tool:define" || o.id == "tool:translate")) {
+            } else if (ITEM.kind == SearchBackend::EItemKind::Action && (ITEM.id == "tool:define" || ITEM.id == "tool:translate")) {
                 // THE TOOLS' OWN CARD (user, 2026-09-24): how to use it, and a
                 // quick answer for what is typed -- the translation into the last
                 // language used. The lookup is the same cached one the panel
                 // opens onto, so Enter lands on an answer already there.
-                const bool  DEFINE = o.id == "tool:define";
-                const auto& TEXT   = o.description;
+                const bool  DEFINE = ITEM.id == "tool:define";
+                const auto& TEXT   = ITEM.description;
                 const auto  TQ     = ToolSearch::parse(DEFINE ? "define " + TEXT : "translate " + TEXT);
                 const auto  RES    = ToolSearch::lookup(TQ);
                 const auto  TO     = DEFINE ? std::string{} : ToolSearch::defaultTargetLanguage();
@@ -424,18 +424,18 @@ SSearchLayout layoutSearch(const SSearchLayoutInputs& IN, const std::vector<SSea
                     out.inspector.detail3 = "Languages by code or name: es, fr, de, ro, ja, spanish, german\u2026";
                 }
                 out.inspector.shortcutHint = DEFINE ? "Enter  Open the dictionary" : "Enter  Open the translator";
-            } else if (o.kind == SearchBackend::EItemKind::Action) {
-                out.inspector.detail1      = o.description.empty() ? o.name : o.description;
-                out.inspector.detail2      = o.actionCommand;
+            } else if (ITEM.kind == SearchBackend::EItemKind::Action) {
+                out.inspector.detail1      = ITEM.description.empty() ? ITEM.name : ITEM.description;
+                out.inspector.detail2      = ITEM.actionCommand;
                 out.inspector.shortcutHint = "Enter  Run";
-            } else if (o.kind == SearchBackend::EItemKind::Agent) {
-                out.inspector.detail1      = o.description;
+            } else if (ITEM.kind == SearchBackend::EItemKind::Agent) {
+                out.inspector.detail1      = ITEM.description;
                 out.inspector.shortcutHint = "Enter  Launch agent";
-                if (SearchBackend::isDefaultAgent(o))
+                if (SearchBackend::isDefaultAgent(ITEM))
                     out.inspector.shortcutHint2 = "Default agent";
-            } else if (o.kind == SearchBackend::EItemKind::Calculator) {
-                out.inspector.detail1      = o.description;
-                out.inspector.detail2      = "Enter copies " + o.actionCommand + " to the clipboard";
+            } else if (ITEM.kind == SearchBackend::EItemKind::Calculator) {
+                out.inspector.detail1      = ITEM.description;
+                out.inspector.detail2      = "Enter copies " + ITEM.actionCommand + " to the clipboard";
                 out.inspector.shortcutHint = "Enter  Copy result";
             }
         } else if (ROW.app) {
@@ -1398,10 +1398,10 @@ namespace {
             return row.toolStatus ? "toolstatus" : "tool";
         if (row.app)
             return overviewWindowForApp(*row.app) ? "app-running" : "app";
-        if (row.omarchy && row.omarchy->power != 0)
+        if (row.backendItem && row.backendItem->power != 0)
             return "power";
-        if (row.omarchy) {
-            switch (row.omarchy->kind) {
+        if (row.backendItem) {
+            switch (row.backendItem->kind) {
                 case SearchBackend::EItemKind::App: return "item-app";
                 case SearchBackend::EItemKind::Action: return "action";
                 case SearchBackend::EItemKind::Menu: return "menu";
@@ -1481,7 +1481,7 @@ std::string overviewSearchReport() {
         // " pinned" (a pin, its mark drawn) or " learned".
         out += std::format("\n  row {} c{} {} {}{}{}", i, ROWS[i].column, searchRowKind(ROWS[i]), searchQuoted(ROWS[i].name),
                            std::string(ROWS[i].pinned ? " pinned" : ROWS[i].boosted ? " learned" : "") + (ROWS[i].tagMatched.empty() ? "" : " tag=" + searchQuoted(ROWS[i].tagMatched)),
-                           ROWS[i].omarchy && ROWS[i].omarchy->power != 0 ? searchPowerTail(*ROWS[i].omarchy) : std::string{});
+                           ROWS[i].backendItem && ROWS[i].backendItem->power != 0 ? searchPowerTail(*ROWS[i].backendItem) : std::string{});
     for (const auto& OV : scrollOverviews())
         if (const auto* O = dynamic_cast<const COverview*>(OV.get()))
             out += "\n  " + O->searchReport();

@@ -78,10 +78,8 @@ minor() { printf '%s\n' "$1" | sed -n 's/^\([0-9]\{1,4\}\)\.\([0-9]\{1,4\}\).*/\
 WANT=$(minor "$HVER")
 HAVE=$(minor "$(cat "$HERE/HYPRLAND_VERSION" 2>/dev/null)")
 if [ -n "$WANT" ] && [ -n "$HAVE" ] && [ "$WANT" != "$HAVE" ]; then
-    FLAVOR=native
-    grep -q '^FLAVOR = "omarchy"' "$HERE/ui/bin/hyprmosaic" 2>/dev/null && FLAVOR=omarchy
     case $WANT in
-        0.56) [ $FLAVOR = omarchy ] && BR=new-release || BR=hyprland-native ;;
+        0.56) BR=hyprland-native ;;
         0.57) BR=hyprland-0.57 ;;
         *) say "this checkout is for Hyprland $HAVE, and yours is $HVER: HyprMosaic does not support Hyprland $WANT yet."
            exit 3 ;;

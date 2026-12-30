@@ -90,8 +90,7 @@ namespace Hyprdrive::Power {
         }
 
         // logind's own answer: "yes" only when hibernation would work now
-        // (swap, resume device, and no AllowHibernation=no drop-in -- which is
-        // how Omarchy turns sleep off).
+        // (swap, resume device and hibernation policy).
         int askLogind() {
             sd_bus* bus = nullptr;
             if (sd_bus_open_system(&bus) < 0 || !bus)
@@ -139,7 +138,6 @@ namespace Hyprdrive::Power {
 
     SFacts currentFacts(bool lock) {
         SFacts f;
-        f.omarchy     = g_host.omarchy && g_host.omarchy();
         f.luaConfig   = g_host.luaConfig && g_host.luaConfig();
         f.lockHandler = lock && lockHandlerCached();
         f.uwsm        = !Hyprdrive::Launch::uwsmApp().empty();

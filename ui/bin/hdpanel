@@ -1,24 +1,14 @@
 #!/usr/bin/env python3
-"""HyprMosaic settings back end -- the Omarchy panel's and the standalone app's.
+"""HyprMosaic settings back end for the panel and standalone app.
 
 Live preview is `hyprctl eval hl.config(...)`. Durable writes land in
 ~/.config/hypr/hyprmosaic/40-panel.lua (keys) and 35-gestures.lua (gestures).
+The layout cycle records explicit choices in 45-workspace-layouts.lua.
 AC/battery profiles live in ~/.local/state/hyprmosaic/panel.json.
-
-ONE BACK END, TWO DESKTOPS (native port, audit A19/A20). Both front ends --
-omarchy-plugin/HyprMosaicPanel.qml in the Omarchy shell and settings/ on plain
-Hyprland -- run this same file. Where the two desktops differ it asks
-integration() (Integration.hpp's answer, through scripts/hyprmosaic-integration)
-and never stat()s an Omarchy path of its own:
-  - compositor animations back on: Omarchy's looknfeel leaves on Omarchy, a
-    snapshot of the user's own `hyprctl animations -j` elsewhere;
-  - Mosaic's chords: plugin:hyprmosaic:mosaic:cycle_bind / focus_binds. The
-    cycle defaults to Super+Shift+R on both desktops. Automatic directional
-    focus binds apply only to Omarchy.
-  - where the layout cycle saves per-workspace layouts.
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import pathlib
@@ -36,6 +26,7 @@ FRAGDIR = pathlib.Path(os.environ.get("HYPRMOSAIC_FRAGMENTS") or
                        pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")) / "hypr" / "hyprmosaic")
 PANEL_FRAG = "40-panel.lua"
 GESTURE_FRAG = "35-gestures.lua"
+LAYOUTS_FRAG = "45-workspace-layouts.lua"
 BEGIN = "-- BEGIN raw-snippet (hand edits below survive regeneration)"
 END = "-- END raw-snippet"
 
@@ -81,7 +72,6 @@ TILE_ORDERS = [
 ]
 TEXT_SIZES = [
     {"value": "default", "label": "Default"},
-    {"value": "system", "label": "Match the system"},
     {"value": "custom", "label": "Custom"},
 ]
 # plugin:hyprmosaic:search:results_text_size (TextScale::resultsScale).
@@ -193,7 +183,7 @@ KEY_META = [
     _k(PLUGIN + "general:scratchpad_close_with_overview", "bool", "general", True),
     # Input methods in HyprMosaic's own fields (src/core/Ime.hpp).
     _k(PLUGIN + "general:input_method", "bool", "general", True),
-    # The tray icon (src/platform/TrayIcon.hpp; Omarchy: ui/Panel.qml's bar
+    # The tray icon (src/platform/TrayIcon.hpp).
     # button). `reload`: the plugin starts or stops the helper on a config
     # reload, and the bar button re-reads it on one; a live hl.config is
     # neither. Not part of a power profile: the charger is no reason for the
@@ -279,11 +269,8 @@ KEY_META = [
     _k(PLUGIN + "dock:blur_passes", "int", "dock", -1, min=-1, max=8),
     # Animation
     _k("animations:enabled", "bool", "animation", True),
-    # Hyprland's `workspaces` animation leaf ("Slide between desktops"). Not an
-    # option getoption knows: read from `hyprctl animations` and written as an
-    # hl.animation leaf. Omarchy's looknfeel (and configs copied from it) turn
-    # it off, which leaves the two desktop-change switches below with nothing
-    # to act on.
+    # Read the workspaces leaf from `hyprctl animations` and write it with
+    # hl.animation. The desktop-change switches below depend on this leaf.
     _k("animations:workspaces", "bool", "animation", True),
     _k(PLUGIN + "anim_scale", "float", "animation", 1.0, min=0, max=10),
     _k(PLUGIN + "animation:curve", "enum", "animation", "hyprmosaic", options=CURVES),
@@ -369,7 +356,7 @@ BIND_SWITCHES = {
     "settings": (False, "SUPER + COMMA", "hl.plugin.hyprmosaic.settings()", "HyprMosaic settings"),
     # On by default (user, 2026-11-10: "a super + d keybind that moves all
     # windows in the active workspace completely out of view ... leave it on by
-    # default"): ShowDesktop.hpp. Neither Omarchy nor plain Hyprland binds
+    # default"): ShowDesktop.hpp. Neither plain Hyprland binds
     # Super+D; a config that does lends it while this is on.
     "show_desktop": (True, "SUPER + D", "hl.plugin.hyprmosaic.show_desktop()", "Show desktop"),
     # Off by default (user, 2026-12-08: "proper alt+tab to switch between last
@@ -382,9 +369,7 @@ MOSAIC_ON = PLUGIN + "mosaic:enabled"
 MOSAIC_DEFAULT = PLUGIN + "mosaic:default"
 MOSAIC_CYCLE = PLUGIN + "mosaic:cycle_bind"
 MOSAIC_FOCUS = PLUGIN + "mosaic:focus_binds"
-# The layout cycle is global. Automatic focus and swap shortcuts apply only on Omarchy.
 CYCLE_CHORD = "SUPER + SHIFT + R"
-OMARCHY_FOCUS_MODS = "SUPER"
 
 
 def _layout_cycle():
@@ -392,8 +377,8 @@ def _layout_cycle():
 
     A native install (`make install`) puts it on PATH as
     $PREFIX/bin/hyprmosaic-layout-cycle, and this file lives in
-    $PREFIX/lib/hyprmosaic -- bind that one. Everywhere else (the Omarchy
-    panel, a dev checkout) it ships beside this file. $HYPRMOSAIC_LAYOUT_CYCLE
+    $PREFIX/lib/hyprmosaic -- bind that one. Other installations and dev
+    checkouts ship it beside this file. $HYPRMOSAIC_LAYOUT_CYCLE
     names it instead: the installer's refresh binds the copy it installed from
     the commit it built (marketplace review, 2026-12-04)."""
     if os.environ.get("HYPRMOSAIC_LAYOUT_CYCLE"):
@@ -406,74 +391,8 @@ def _layout_cycle():
 
 
 LAYOUT_CYCLE = _layout_cycle()
-# Where omarchy-hyprland-workspace-layout-toggle (and hd-layout-cycle) persist
-# each workspace's layout ON OMARCHY. Omarchy hard-codes ~/.local/state, so
-# this does too; its workspace-layouts.lua replays the files on every parse.
-OMARCHY_LAYOUTS = pathlib.Path(os.path.expanduser("~/.local/state/omarchy/workspace-layouts"))
-# ...and everywhere else (A18): one fragment of ours, which the loader sources
-# like every other, so a mosaic workspace survives a reload or a reboot with no
-# Omarchy replaying anything. hd-layout-cycle writes it; the format is one
-# hl.workspace_rule line per workspace.
-NATIVE_LAYOUTS = FRAGDIR / "45-workspace-layouts.lua"
 LAYOUT_RULE = re.compile(r'hl\.workspace_rule\(\{\s*workspace\s*=\s*"(-?\d+)"\s*,\s*layout\s*=\s*"([a-z_]+)"\s*\}\)')
 
-
-_INTEGRATION = None
-_OFFLINE = False
-
-
-def integration():
-    """'omarchy' | 'none' -- Integration.hpp's answer, asked once per run.
-
-    Through scripts/hyprmosaic-integration when it is installed (on PATH, or in
-    the bin/ beside a native PREFIX's lib/hyprmosaic), so this, the plugin and
-    the installer cannot disagree. The marketplace copy of the Omarchy panel has
-    no CLI beside it; then the same rule is applied here, the running plugin's
-    own answer first.
-    """
-    global _INTEGRATION
-    if _INTEGRATION is not None:
-        return _INTEGRATION
-    here = pathlib.Path(__file__).resolve().parent
-    cands = [shutil.which("hyprmosaic-integration"),
-             str(here.parent.parent / "bin" / "hyprmosaic-integration"),
-             os.path.expanduser("~/.local/bin/hyprmosaic-integration")]
-    env = _env() or dict(os.environ)
-    if _OFFLINE:
-        env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
-    for c in cands:
-        if c and os.access(c, os.X_OK):
-            try:
-                r = subprocess.run([c], capture_output=True, text=True, timeout=10, env=env)
-                name = (r.stdout or "").split("\n", 1)[0].strip()
-                if name in ("omarchy", "none"):
-                    _INTEGRATION = name
-                    return name
-            except (OSError, subprocess.SubprocessError):
-                pass
-    if os.environ.get("HYPRMOSAIC_NO_OMARCHY") == "1":
-        _INTEGRATION = "none"
-        return _INTEGRATION
-    forced = os.environ.get("HYPRMOSAIC_INTEGRATION", "")
-    if forced in ("omarchy", "none"):
-        _INTEGRATION = forced
-        return forced
-    out = hyprctl("hyprmosaic-integration")
-    name = (out or "").split("\n", 1)[0].strip()
-    if name in ("omarchy", "none"):
-        _INTEGRATION = name
-        return name
-    state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
-    on_path = any(os.path.isfile(os.path.join(d or ".", "omarchy")) and os.access(os.path.join(d or ".", "omarchy"), os.X_OK)
-                  for d in os.environ.get("PATH", "").split(":"))
-    on_path = (on_path or os.access(os.path.expanduser("~/.local/share/omarchy/bin/omarchy"), os.X_OK)
-               or bool(os.environ.get("OMARCHY_PATH")))
-    _INTEGRATION = "omarchy" if on_path and os.path.exists(os.path.join(state, "omarchy", "current")) else "none"
-    return _INTEGRATION
-
-
-def omarchy():
-    return integration() == "omarchy"
 
 DEFAULT_GESTURES = [
     {"fingers": 3, "direction": "up", "action": "overview", "mods": "", "scale": 1, "disable_inhibit": False, "arg": ""},
@@ -582,29 +501,6 @@ def getoption(key):
     return None
 
 
-# Omarchy looknfeel.lua sets these as overridden leaves. animations.enabled
-# alone does not clear them, so compositor-off has to disable each one and
-# compositor-on has to restore the shipped curves.
-OMARCHY_ANIM_LEAVES = [
-    ("global", True, 10, "default", None),
-    ("border", True, 5.39, "easeOutQuint", None),
-    ("windows", True, 3.79, "easeOutQuint", None),
-    ("windowsIn", True, 4.1, "easeOutQuint", "popin 87%"),
-    ("windowsOut", True, 1.49, "linear", "popin 87%"),
-    ("fadeIn", True, 1.73, "almostLinear", None),
-    ("fadeOut", True, 1.46, "almostLinear", None),
-    ("fade", True, 3.03, "quick", None),
-    ("fadeSwitch", False, None, None, None),
-    ("layers", True, 3.81, "easeOutQuint", None),
-    ("layersIn", True, 4, "easeOutQuint", "fade"),
-    ("layersOut", True, 1.5, "linear", "fade"),
-    ("fadeLayersIn", True, 1.79, "almostLinear", None),
-    ("fadeLayersOut", True, 1.39, "almostLinear", None),
-    ("workspaces", False, None, None, None),
-    ("specialWorkspace", True, 3, "easeOutQuint", "slidevert"),
-]
-
-
 # Why the last eval_lua failed: Hyprland's own words, for ApplyFailed.
 _EVAL_ERROR = ""
 
@@ -671,9 +567,7 @@ def anim_leaf_lua(leaf, enabled, speed=None, curve=None, style=None):
     return "hl.animation({ %s })" % ", ".join(fields)
 
 
-# "Slide between desktops": the workspaces leaf as the switch turns it on.
-# easeOutQuint is Omarchy's windows/layers curve; a config without it gets
-# Hyprland's "default" bezier rather than a name that is not there.
+# "Slide between desktops" uses easeOutQuint when the user has defined it.
 SLIDE_KEY = "animations:workspaces"
 
 
@@ -691,22 +585,6 @@ def workspace_slide_live():
             return bool(a.get("enabled"))
     return None
 
-
-# Extra leaves Omarchy does not override; disable them explicitly so they
-# cannot keep animating via inherit-as-true (internalEnabled -1).
-DISABLE_EXTRA_LEAVES = ("windowsMove",)
-
-
-# ------------------------------------------------- animations off Omarchy (A19)
-#
-# OMARCHY_ANIM_LEAVES is Omarchy's looknfeel.lua, and its beziers
-# (easeOutQuint, almostLinear, quick) exist only because looknfeel defines
-# them: replayed on plain Hyprland it named curves that are not there. So off
-# Omarchy, "animations back on" restores the USER'S tree instead -- every
-# overridden leaf as `hyprctl animations -j` reported it the moment before they
-# were switched off, kept in panel.json as animSnapshot. With no snapshot (they
-# were off before this ran, e.g. since the last boot via 40-panel.lua) the
-# honest restore is a re-parse of the user's own config: set_keys reloads.
 
 def anim_tree():
     """-> (leaves, bezier names) from `hyprctl animations -j`, or ([], set())."""
@@ -727,7 +605,7 @@ def snapshot_animations(store):
     Only while animations are still on: a snapshot of an already-disabled tree
     would "restore" everything to off. Overridden leaves only -- the rest
     inherit from their parent and come back with it."""
-    if omarchy() or getoption("animations:enabled") in (0, False):
+    if getoption("animations:enabled") in (0, False):
         return
     leaves, _ = anim_tree()
     snap = [{k: a.get(k) for k in ("name", "enabled", "speed", "bezier", "style")} for a in leaves if a.get("overridden")]
@@ -736,54 +614,45 @@ def snapshot_animations(store):
 
 
 def anim_disable_names(store):
-    """Every leaf to switch off: Omarchy's list there; elsewhere every leaf the
-    user overrides (live or remembered), plus global, which the rest inherit."""
-    if omarchy():
-        return [leaf for leaf, *_ in OMARCHY_ANIM_LEAVES] + list(DISABLE_EXTRA_LEAVES)
+    """Disable global, the user's overrides and inherited window motion."""
     names = ["global"]
     for a in (store or {}).get("animSnapshot") or []:
         if a.get("name") and a["name"] not in names:
             names.append(a["name"])
-    for leaf in DISABLE_EXTRA_LEAVES:
-        if leaf not in names:
-            names.append(leaf)
+    # Inherited windowsMove can keep animating (internalEnabled -1).
+    if "windowsMove" not in names:
+        names.append("windowsMove")
     return names
 
 
 def anim_restore_lines(store):
-    """hl.animation lines putting the remembered tree back, or None (no
-    snapshot: the caller reloads). A curve that is gone since the snapshot falls
-    back to Hyprland's own `default` rather than naming a missing bezier."""
-    if omarchy():
-        return [anim_leaf_lua(leaf, on, speed, curve, style) for leaf, on, speed, curve, style in OMARCHY_ANIM_LEAVES]
-    snap = (store or {}).get("animSnapshot") or []
-    if not snap:
+    """Replay animation overrides, or request a config reload with None."""
+    overrides = {a["name"]: a for a in (store or {}).get("animSnapshot") or []}
+    if not overrides:
         return None
+    # Disabling windowsMove made it explicit. Restore the values it inherited
+    # from windows or, if windows itself inherited, from global.
+    if "windowsMove" not in overrides:
+        parent = overrides.get("windows") or overrides.get("global")
+        if not parent:
+            return None
+        overrides["windowsMove"] = dict(parent, style="")
     _, beziers = anim_tree()
     lines = []
-    for a in snap:
-        curve = a.get("bezier") or None
-        if curve and beziers and curve not in beziers:
+    for name, a in overrides.items():
+        curve = a.get("bezier") or "default"
+        # hyprctl lists only Bezier definitions. Reload to resolve springs
+        # against the user's current hl.curve declarations.
+        if a.get("enabled") and curve.startswith("spring:"):
+            return None
+        if beziers and curve not in beziers:
             curve = "default"
-        speed = a.get("speed")
-        lines.append(anim_leaf_lua(a["name"], bool(a.get("enabled")), speed if speed else None, curve, a.get("style") or None))
-    # The extra leaves were switched off explicitly, which makes them
-    # overridden: they no longer inherit, so they come back on explicitly too,
-    # at global's speed and curve (what they inherited before).
-    named = {a.get("name") for a in snap}
-    glob = next((a for a in snap if a.get("name") == "global"), None) or {}
-    for leaf in DISABLE_EXTRA_LEAVES:
-        if leaf not in named:
-            curve = glob.get("bezier") or None
-            if curve and beziers and curve not in beziers:
-                curve = "default"
-            lines.append(anim_leaf_lua(leaf, True, glob.get("speed") or 1, curve or "default"))
+        lines.append(anim_leaf_lua(name, a.get("enabled"), a.get("speed") or 1, curve, a.get("style")))
     return lines
 
 
 def compositor_anim_lua(enabled, store=None):
-    """-> (lua, restored). restored is False when the leaves could not be put
-    back from a snapshot and only a reload will (off Omarchy, no snapshot)."""
+    """Return (lua, restored). The caller reloads if the snapshot could not be replayed."""
     lines = ["hl.config({ animations = { enabled = %s } })" % lua_lit(bool(enabled))]
     restored = True
     if enabled:
@@ -804,7 +673,7 @@ _NEEDS_RELOAD = False
 
 
 def apply_live_many(pairs, store=None):
-    """Omarchy uses the Lua config parser; hyprctl keyword is a no-op. eval hl.config."""
+    """Apply settings to the running compositor through its Lua API."""
     global _NEEDS_RELOAD
     anim = None
     slide = None
@@ -826,8 +695,7 @@ def apply_live_many(pairs, store=None):
         store = store if store is not None else load_store()
         if not anim:
             snapshot_animations(store)
-        # Live on must restore leaves because looknfeel.lua (or the user's own
-        # animation lines) is not re-run.
+        # A live toggle needs to restore the user's animation overrides.
         lua, restored = compositor_anim_lua(anim, store)
         if not eval_lua(lua):
             return False
@@ -877,15 +745,22 @@ RETIRED_KEYS = (
 )
 
 
+def normalize_text_size(keys):
+    # Older Lua fragments and saved power profiles can still select this mode.
+    key = PLUGIN + "general:text_size"
+    if keys.get(key) == "system":
+        keys[key] = "default"
+
+
 def load_store():
     if STORE.exists():
         try:
             store = json.loads(STORE.read_text())
-            for key in RETIRED_KEYS:
-                store.get("keys", {}).pop(key, None)
-                for profile in store.get("profiles", {}).values():
-                    if isinstance(profile, dict):
-                        profile.pop(key, None)
+            for keys in (store.get("keys", {}), *store.get("profiles", {}).values()):
+                if isinstance(keys, dict):
+                    normalize_text_size(keys)
+                    for key in RETIRED_KEYS:
+                        keys.pop(key, None)
             return store
         except ValueError:
             pass
@@ -904,7 +779,7 @@ def replace_file(path, text):
     The temp file is CREATED with the destination's mode -- 0600 when there is
     no destination yet -- so a private file is never replaced by a
     umask-default 0644 one. The panel ships on its own (the marketplace copies
-    omarchy-plugin/), so this is its own copy of scripts/fragment.py's
+    checkout), so this is its own copy of scripts/fragment.py's
     replace_file; scripts/private_modes_test.py checks both."""
     path = pathlib.Path(path)
     try:
@@ -988,22 +863,20 @@ def compose_fragment(machine, existing_path):
 
 def write_panel_fragment(store):
     keys = {k: v for k, v in store.get("keys", {}).items() if k not in RETIRED_KEYS}
+    normalize_text_size(keys)  # refresh --offline reads the store directly.
     anim = keys.pop("animations:enabled", None)
     slide = keys.pop(SLIDE_KEY, None)
     body = [
         "-- hyprmosaic fragment 40-panel -- written by the HyprMosaic settings (hdpanel).",
         "-- MACHINE-OWNED above the raw-snippet marker. Keybindings v2.",
     ]
-    # animations.enabled is a compositor key. Keep it (and leaf disables)
-    # outside hyprmosaic_loaded() so a reload cannot re-enable Omarchy's
-    # looknfeel leaves (or the user's own) before the plugin guard runs.
+    # Keep compositor animation overrides active even while the plugin loads.
     if anim is not None:
         body.append("hl.config({ animations = { enabled = %s } })" % lua_lit(bool(anim)))
         if not anim:
             for leaf in anim_disable_names(store):
                 body.append(anim_leaf_lua(leaf, False))
-    # After the user's own animation lines (fragments load last), so the
-    # switch wins over a looknfeel that turned the leaf off.
+    # Apply the saved slide preference after the user's animation rules.
     if slide is not None and anim is not False:
         body.append(workspace_slide_lua(slide))
     tree = {}
@@ -1060,14 +933,8 @@ def keybinds_lua(store):
 
 # ------------------------------------------------------------------ Mosaic
 #
-# The switch does three things outside hyprmosaic's own keys, all of them in
-# 40-panel.lua so a reload or a reboot replays them and turning Mosaic off is
-# just their absence:
-#   - Super+Shift+R runs the per-workspace layout cycle;
-#   - with "default" on, general.layout = "mosaic" for every workspace that
-#     has no rule of its own;
-#   - both sit inside hyprmosaic_loaded(), because "mosaic" is a layout only
-#     the loaded plugin provides.
+# 40-panel.lua owns the cycle key, explicit arrow shortcuts and optional
+# default layout. The layout cycle stores per-workspace choices separately.
 
 def mosaic_state(store):
     """-> (enabled, default). Default without enabled means nothing."""
@@ -1087,166 +954,101 @@ def chord_setting(store, key):
 
 
 def mosaic_chords(store):
-    """-> (cycle chord or "", focus modifiers or "", auto_cycle, auto_focus).
-
-    The cycle's "auto" is Super+Shift+R everywhere. The focus binds' "auto" is
-    resolved at PARSE time, in the fragment (hyprmosaic_omarchy()), so a
-    desktop that gains or loses Omarchy is right on its next reload; the
-    returned modifier for it is Omarchy's, to be wrapped in that check."""
+    """Only the layout cycle has a default shortcut. Focus requires explicit modifiers."""
     cycle = chord_setting(store, MOSAIC_CYCLE)
     focus = chord_setting(store, MOSAIC_FOCUS)
-    auto_cycle, auto_focus = cycle == "auto", focus == "auto"
-    if auto_cycle:
+    off = ("none", "off", "false", "0")
+    if cycle.lower() == "auto":
         cycle = CYCLE_CHORD
-    if auto_focus:
-        focus = OMARCHY_FOCUS_MODS
-    if cycle.lower() in ("none", "off", "false", "0"):
+    elif cycle.lower() in off:
         cycle = ""
-    if focus.lower() in ("none", "off", "false", "0"):
+    if focus.lower() == "auto" or focus.lower() in off:
         focus = ""
-    return cycle, focus, auto_cycle, auto_focus
+    return cycle, focus
 
 
 def mosaic_lua(store):
     on, default = mosaic_state(store)
+    if not on:
+        return []
+    cycle, focus = mosaic_chords(store)
     lines = []
-    if on:
-        cycle, focus, auto_cycle, auto_focus = mosaic_chords(store)
-
-        def guarded(auto, body):
-            # The focus binds' "auto" takes the arrows only on Omarchy, where
-            # they replace the movefocus binds Omarchy ships; elsewhere the
-            # arrows are the user's.
-            if not body:
-                return []
-            if not auto:
-                return body
-            return ["if hyprmosaic_omarchy and hyprmosaic_omarchy() then"] + ["    " + b if b else "" for b in body] + ["end"]
-
-        if cycle:
-            lines += [
-                "",
-                "-- Mosaic: %s cycles dwindle -> scrolling -> mosaic." % cycle,
-            ]
-            # Not desktop-guarded: the chord is the same on both. It sits in
-            # the hyprmosaic_loaded() block like everything else here.
-            lines += guarded(False, [
-                "hl.unbind(%s)" % lua_lit(cycle),
-                "hl.bind(%s, hl.dsp.exec_cmd(%s), { description = %s })" % (
-                    lua_lit(cycle), lua_lit(shlex.quote(str(LAYOUT_CYCLE))), lua_lit("Cycle workspace layout")),
-            ])
-        if focus:
-            lines += [
-                "",
-                "-- Mosaic: %s+arrows move focus, and %s+Shift+arrows swap windows," % (focus, focus),
-                "-- by position on a mosaic desktop (its bunched windows rarely share",
-                "-- the edges Hyprland's movefocus and swapwindow look for), and fall",
-                "-- through to them everywhere else.",
-                "-- plugin:hyprmosaic:mosaic:focus_binds (auto = SUPER on Omarchy only).",
-            ]
-            body = []
-            for arrow, d, word in (("LEFT", "l", "left"), ("RIGHT", "r", "right"), ("UP", "u", "up"), ("DOWN", "d", "down")):
-                chord = "%s + %s" % (focus, arrow)
-                body += [
-                    "hl.unbind(%s)" % lua_lit(chord),
-                    "hl.bind(%s, hl.plugin.hyprmosaic.focus(%s), { description = %s })" % (lua_lit(chord), lua_lit(d), lua_lit("Focus on %s window" % word)),
-                ]
-            # The same keys with Shift swap (Omarchy's own descriptions), unless
-            # the focus modifier already has Shift in it.
-            if "SHIFT" not in focus.upper():
-                for arrow, d, desc in (("LEFT", "l", "Swap window to the left"), ("RIGHT", "r", "Swap window to the right"), ("UP", "u", "Swap window up"),
-                                       ("DOWN", "d", "Swap window down")):
-                    chord = "%s + SHIFT + %s" % (focus, arrow)
-                    body += [
-                        "hl.unbind(%s)" % lua_lit(chord),
-                        "hl.bind(%s, hl.plugin.hyprmosaic.swap(%s), { description = %s })" % (lua_lit(chord), lua_lit(d), lua_lit(desc)),
-                    ]
-            lines += guarded(auto_focus, body)
-    if default:
+    if cycle:
         lines += [
             "",
-            "-- Mosaic is the default: workspaces with no layout of their own start in it.",
-            "-- Loaded after looknfeel.lua / the user's general block, so this wins; off,",
-            "-- theirs stands.",
-            "hl.config({ general = { layout = 'mosaic' } })",
+            "hl.unbind(%s)" % lua_lit(cycle),
+            "hl.bind(%s, hl.dsp.exec_cmd(%s), { description = %s })" % (
+                lua_lit(cycle), lua_lit(shlex.quote(str(LAYOUT_CYCLE))), lua_lit("Cycle workspace layout")),
         ]
+    if focus:
+        lines.append("")
+        for arrow, direction, word in (("LEFT", "l", "left"), ("RIGHT", "r", "right"), ("UP", "u", "up"), ("DOWN", "d", "down")):
+            chord = lua_lit(f"{focus} + {arrow}")
+            lines += [
+                f"hl.unbind({chord})",
+                f"hl.bind({chord}, hl.plugin.hyprmosaic.focus('{direction}'), {{ description = 'Focus on {word} window' }})",
+            ]
+            # A focus chord containing Shift already owns this combination.
+            if "SHIFT" not in focus.upper():
+                swap = lua_lit(f"{focus} + SHIFT + {arrow}")
+                desc = "Swap window to the " + word if word in ("left", "right") else "Swap window " + word
+                lines += [
+                    f"hl.unbind({swap})",
+                    f"hl.bind({swap}, hl.plugin.hyprmosaic.swap('{direction}'), {{ description = '{desc}' }})",
+                ]
+    if default:
+        lines += ["", "hl.config({ general = { layout = 'mosaic' } })"]
     return lines
 
 
-def native_layouts():
-    """{workspace id: layout} from 45-workspace-layouts.lua (off Omarchy)."""
+def workspace_layouts():
+    """Read the workspace rules written by hd-layout-cycle."""
     try:
-        text = NATIVE_LAYOUTS.read_text()
-    except OSError:
+        text = (FRAGDIR / LAYOUTS_FRAG).read_text()
+    except FileNotFoundError:
         return {}
     return {m.group(1): m.group(2) for m in LAYOUT_RULE.finditer(text)}
 
 
-def write_native_layouts(chosen):
-    """The fragment hd-layout-cycle keeps, rewritten whole. Same header and
-    format as the script's (it parses this back)."""
-    def num(w):
-        try:
-            return (0, int(w))
-        except ValueError:
-            return (1, w)
-    lines = [
-        "-- hyprmosaic fragment 45-workspace-layouts -- each workspace's tiled layout,",
-        "-- as the layout cycle (hd-layout-cycle) last left it. Written by hyprmosaic;",
-        "-- one line per workspace. Not used on Omarchy, which keeps its own.",
-    ]
-    lines += ['hl.workspace_rule({ workspace = "%s", layout = "%s" })' % (w, chosen[w]) for w in sorted(chosen, key=num)]
-    FRAGDIR.mkdir(parents=True, exist_ok=True)
-    write_fragment(NATIVE_LAYOUTS, "\n".join(lines) + "\n")
+def write_workspace_layouts(chosen):
+    lines = ["-- hyprmosaic fragment 45-workspace-layouts -- one tiled layout per workspace."]
+    for wid in sorted(chosen, key=int):
+        lines.append('hl.workspace_rule({ workspace = "%s", layout = "%s" })' % (wid, chosen[wid]))
+    write_fragment(FRAGDIR / LAYOUTS_FRAG, "\n".join(lines) + "\n")
 
 
 def revert_mosaic_workspaces(fallback, chosen_too):
-    """Move workspaces off mosaic, live.
-
-    A workspace on mosaic only because it was the default goes back to the
-    restored default (`fallback`). One that Super+Shift+R put on mosaic has
-    Omarchy's state file saying so; with `chosen_too` (Mosaic itself is going
-    away) that file, which every parse replays, is rewritten to dwindle -- the
-    cycle's first mode and Omarchy's own default -- and the workspace follows.
-    Without it (only "default" turned off) a chosen mosaic stays. Off Omarchy
-    the record is 45-workspace-layouts.lua instead, handled the same way.
-    """
-    persisted = set()
-    if omarchy():
-        if OMARCHY_LAYOUTS.is_dir():
-            for f in sorted(OMARCHY_LAYOUTS.glob("*.lua")):
-                try:
-                    text = f.read_text()
-                except OSError:
-                    continue
-                if '"mosaic"' not in text:
-                    continue
-                persisted.add(f.stem)
-                if chosen_too:
-                    # Atomic (review, 2026-11-09): every config parse replays
-                    # this file, so a half-written one is a Lua error.
-                    write_fragment(f, 'hl.workspace_rule({ workspace = "%s", layout = "dwindle" })\n' % f.stem)
-    else:
-        # Our own fragment (A18): the same rewrite, one line per workspace.
-        chosen = native_layouts()
-        persisted = {w for w, l in chosen.items() if l == "mosaic"}
-        if chosen_too and persisted:
-            write_native_layouts({w: ("dwindle" if l == "mosaic" else l) for w, l in chosen.items()})
+    """Disabling the default preserves explicit choices. Disabling Mosaic
+    also replaces every saved Mosaic rule with dwindle, even on idle desktops."""
+    FRAGDIR.mkdir(parents=True, exist_ok=True)
+    # Serialize the read, rewrite and live update with hd-layout-cycle. Both
+    # writers lock the directory because the fragment is atomically replaced.
+    directory = os.open(FRAGDIR, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        workspaces = json.loads(hyprctl("-j", "workspaces") or "[]")
-    except ValueError:
-        workspaces = []
-    rules = []
-    for ws in workspaces:
-        wid = str(ws.get("id", ""))
-        if ws.get("tiledLayout") != "mosaic" or not wid.lstrip("-").isdigit():
-            continue
-        if wid in persisted and not chosen_too:
-            continue
-        layout = "dwindle" if wid in persisted else fallback
-        rules.append("hl.workspace_rule({ workspace = %s, layout = %s })" % (lua_lit(wid), lua_lit(layout)))
-    if rules:
-        eval_lua("\n".join(rules))
+        fcntl.flock(directory, fcntl.LOCK_EX)
+        chosen = workspace_layouts()
+        persisted = {wid for wid, layout in chosen.items() if layout == "mosaic"}
+        if chosen_too and persisted:
+            for wid in persisted:
+                chosen[wid] = "dwindle"
+            write_workspace_layouts(chosen)
+        try:
+            workspaces = json.loads(hyprctl("-j", "workspaces") or "[]")
+        except ValueError:
+            return
+        rules = []
+        for ws in workspaces:
+            wid = str(ws.get("id", ""))
+            if ws.get("tiledLayout") != "mosaic" or not wid.lstrip("-").isdigit():
+                continue
+            if wid in persisted and not chosen_too:
+                continue
+            layout = "dwindle" if wid in persisted else fallback
+            rules.append("hl.workspace_rule({ workspace = %s, layout = %s })" % (lua_lit(wid), lua_lit(layout)))
+        if rules:
+            eval_lua("\n".join(rules))
+    finally:
+        os.close(directory)
 
 
 def mosaic_before_write(store, before):
@@ -1255,7 +1057,7 @@ def mosaic_before_write(store, before):
     on, default = mosaic_state(store)
     if default and not was_default:
         # Remember what default it displaces, for the live restore below.
-        # The durable restore needs no record: looknfeel.lua still sets it.
+        # On reload the user's general.layout takes effect again.
         cur = getoption("general:layout")
         if isinstance(cur, str) and cur and cur != "mosaic":
             store["mosaicPrevLayout"] = cur
@@ -1264,23 +1066,14 @@ def mosaic_before_write(store, before):
 
 
 def mosaic_after_write(store, before, binds_changed=False):
-    """40-panel.lua changed its Mosaic lines: make them live.
-
-    Super+Shift+R and general.layout follow from a parse of the config, so this
-    reloads explicitly, autoreload or not. MEASURED 2026-10-11: with
-    misc:disable_autoreload false, writing 40-panel.lua (a file the config
-    `require`s, not hyprland.lua itself) did NOT re-parse -- Mosaic was on, the
-    fragment had the new Super+Shift+R, and Hyprland kept Omarchy's bind until an
-    explicit `hyprctl reload`. One ~100 ms hitch, and only when Mosaic's own
-    switches change.
-    """
+    """Reload changed shortcuts and layout defaults even when Hyprland
+    does not automatically reparse included Lua files."""
     if mosaic_state(store) == before and not binds_changed:
         return
     hyprctl("reload")
     was_default = before[1]
     if was_default and not mosaic_state(store)[1]:
-        # The reload re-reads looknfeel.lua's layout; this covers the moment
-        # until it lands, and a session where it does not.
+        # Restore the previous default while the reload takes effect.
         prev = store.get("mosaicPrevLayout") or "dwindle"
         eval_lua("hl.config({ general = { layout = %s } })" % lua_lit(prev))
 
@@ -1304,7 +1097,8 @@ def _bind_lines(path):
         text = path.read_text()
     except OSError:
         return []
-    return [l.strip() for l in text.splitlines() if "hl.bind(" in l or "hl.unbind(" in l or "hyprmosaic_omarchy()" in l]
+    # Indentation changes when a binding moves out of an old conditional block.
+    return [line.rstrip() for line in text.splitlines() if "hl.bind(" in line or "hl.unbind(" in line]
 
 
 def lua_direction(direction):
@@ -1477,6 +1271,7 @@ def live_keys():
     slide = workspace_slide_live()
     if slide is not None:
         out[SLIDE_KEY] = slide
+    normalize_text_size(out)
     return out
 
 
@@ -1505,9 +1300,7 @@ def monitor_options(current):
 
 
 def chord_options(key, current):
-    """Mosaic's chord rows: Auto (the row's description says what it means on
-    each desktop), the usual choices, None -- and whatever the config says now
-    when it is something else, so a hand-set chord still shows as chosen."""
+    """Include any hand-set chord so it shows as the current choice."""
     if key == SCROLL_MODS:
         opts = [
             {"value": "SUPER", "label": "Super"},
@@ -1645,7 +1438,7 @@ MODIFIER_KEYS = {"SUPER_L", "SUPER_R", "CONTROL_L", "CONTROL_R", "ALT_L", "ALT_R
 # Keys that may stand alone (no modifier): nothing types them.
 SOLO_KEY_RE = re.compile(r"^(?:F\d{1,2}|PRINT|PAUSE|MENU|SCROLL_LOCK|INSERT|XF86\w+)$", re.I)
 WHEEL_KEYS = {"MOUSE_DOWN": "mouse_down", "MOUSE_UP": "mouse_up"}
-# The number row: hyprctl reports Omarchy's code:10..19 binds with no key.
+# The number row: hyprctl reports code:10..19 binds with no key.
 DIGIT_CODES = {str(n % 10): 9 + n for n in range(1, 11)}
 
 
@@ -1738,7 +1531,7 @@ def bind_hits(b, mask, key):
     kc = int(b.get("keycode") or 0)
     if kc:
         return code is not None and kc == code
-    # hyprctl reports a code:N bind with an empty key and keycode 0 (Omarchy's
+    # hyprctl reports a code:N bind with an empty key and keycode 0 (the
     # Super+1..0): the number keys' are told apart by their description.
     m = re.search(r"workspace (\d+)\b", str(b.get("description") or ""))
     if m and code is not None and 10 <= code <= 19:
@@ -2078,149 +1871,6 @@ def file_manager_options(current):
     return opts
 
 
-# ---- the panel against the shell running it ----------------------------------
-# A PANEL OLDER THAN ITS FILES (user, 2026-11-10: "the setting is not visible").
-# The Omarchy shell compiles a plugin's QML/JS once and keeps it: its reload on
-# a file change rebuilds from that copy, because the cache clear it relies on
-# (Qt.clearComponentCache) does not exist in Quickshell 0.3.2
-# (omacom/omarchy#6981). So after an update -- make install, `omarchy plugin
-# update` -- the panel on screen stays the old one until the shell restarts;
-# general:open_tiled's row was missing from it that way. QML/JS changed after
-# the shell process started is the sign: the dump's "ui" tells the panel (which
-# then offers the restart), and `shell-stale` tells make install and `hyprmosaic
-# update` (which restart it themselves).
-QS_COMMS = ("quickshell", "qs")
-
-
-def ui_dir():
-    """The settings UI's own QML/JS: $HYPRMOSAIC_UI_DIR when a launcher says so,
-    else the directory above this bin/ when it is the Omarchy panel (the copied
-    panel, or omarchy-plugin/ in a checkout)."""
-    env = os.environ.get("HYPRMOSAIC_UI_DIR")
-    if env:
-        return pathlib.Path(env)
-    here = pathlib.Path(__file__).resolve().parent.parent
-    return here if (here / "HyprMosaicPanel.qml").is_file() else None
-
-
-def ui_newest(d):
-    """(mtime, name) of the newest .qml/.js in d -- what a shell compiles -- or
-    None. A symlinked file counts with its target's time."""
-    best = None
-    try:
-        entries = list(os.scandir(d)) if d else []
-    except OSError:
-        return None
-    for e in entries:
-        if not e.name.endswith((".qml", ".js")):
-            continue
-        try:
-            m = e.stat().st_mtime
-        except OSError:
-            continue
-        if best is None or m > best[0]:
-            best = (m, e.name)
-    return best
-
-
-def proc_stat(pid):
-    """(ppid, start time in clock ticks after boot) from /proc/PID/stat, or None."""
-    try:
-        s = pathlib.Path("/proc/%d/stat" % pid).read_text()
-        f = s[s.rindex(")") + 2:].split()  # f[0] is field 3 (state)
-        return int(f[1]), int(f[19])
-    except (OSError, ValueError, IndexError):
-        return None
-
-
-def proc_comm(pid):
-    try:
-        return pathlib.Path("/proc/%d/comm" % pid).read_text().strip()
-    except OSError:
-        return ""
-
-
-def proc_started(pid):
-    """When PID started, in epoch seconds to ~10 ms. The boot time comes from
-    /proc/uptime: /proc/stat's btime is whole seconds, and a shell restarted a
-    second after the files were written would then look older than them."""
-    st = proc_stat(pid)
-    if st is None:
-        return None
-    try:
-        up = float(pathlib.Path("/proc/uptime").read_text().split()[0])
-    except (OSError, ValueError, IndexError):
-        return None
-    return time.time() - up + st[1] / os.sysconf("SC_CLK_TCK")
-
-
-def host_shell(pid=None):
-    """The Quickshell process this hdpanel runs under -- the Omarchy shell for
-    the panel's dump -- searched up from the parent; None from a terminal."""
-    pid = os.getppid() if pid is None else pid
-    for _ in range(8):
-        if pid <= 1:
-            return None
-        if proc_comm(pid) in QS_COMMS:
-            return pid
-        st = proc_stat(pid)
-        if st is None:
-            return None
-        pid = st[0]
-    return None
-
-
-def ui_state(shell_pid, d=None):
-    """{"stale": bool, "newest": file} for the UI's QML/JS against the shell
-    process that compiled it, or None (no shell, no files)."""
-    newest = ui_newest(ui_dir() if d is None else d)
-    started = proc_started(shell_pid) if shell_pid else None
-    if newest is None or started is None:
-        return None
-    return {"stale": newest[0] > started, "newest": newest[1]}
-
-
-def omarchy_shells():
-    """This user's running Omarchy shells: quickshell -p $OMARCHY_PATH/shell
-    (omarchy-launch-shell), or any .../omarchy/shell when OMARCHY_PATH is not
-    in the environment (over ssh it is not)."""
-    want = (os.environ.get("OMARCHY_PATH") or "").rstrip("/")
-    uid = os.getuid()
-    out = []
-    for e in os.scandir("/proc"):
-        if not e.name.isdigit():
-            continue
-        pid = int(e.name)
-        try:
-            if e.stat().st_uid != uid or proc_comm(pid) not in QS_COMMS:
-                continue
-            argv = [a.decode("utf-8", "replace") for a in pathlib.Path(e.path, "cmdline").read_bytes().split(b"\0")]
-        except OSError:
-            continue
-        path = ""
-        for i, a in enumerate(argv):
-            if a in ("-p", "--path") and i + 1 < len(argv):
-                path = argv[i + 1]
-            elif a.startswith("--path="):
-                path = a[len("--path="):]
-        path = path.rstrip("/")
-        if path and (path == want + "/shell" if want else path.endswith("/omarchy/shell")):
-            out.append(pid)
-    return out
-
-
-def cmd_shell_stale(_args):
-    """Exit 0, saying why, when a running Omarchy shell started before the
-    panel's QML/JS last changed (so it shows an older panel); 1 otherwise."""
-    d = ui_dir()
-    for pid in omarchy_shells():
-        st = ui_state(pid, d)
-        if st and st["stale"]:
-            print("the Omarchy shell (pid %d) started before %s changed" % (pid, st["newest"]))
-            return 0
-    return 1
-
-
 # ------------------------------------------------------- search preferences
 #
 # The overview search's pins ("Suggest First"), hidden results and groups
@@ -2481,7 +2131,7 @@ def dump():
     try:
         # Beside the copied panel (plugins/local.hyprmosaic/manifest.json), or at
         # the repository root when this runs from a checkout -- a marketplace
-        # install or a dev tree, where hdpanel sits in omarchy-plugin/bin/.
+        # install or a dev tree, where hdpanel sits in the settings tree.
         here = pathlib.Path(__file__).resolve().parent.parent
         mf = next((p for p in (here / "manifest.json", here.parent / "manifest.json") if p.is_file()), None)
         version = json.loads(mf.read_text()).get("version", "") if mf else ""
@@ -2499,8 +2149,6 @@ def dump():
     return {
         "version": version,
         "plugin": {"loaded": bool(running), "reachable": bool(live), "missing": missing},
-        "ui": ui_state(host_shell()),
-        "integration": integration(),
         "keys": live,
         "owned": store.get("keys", {}),
         "gestures": gestures,
@@ -2576,9 +2224,7 @@ def set_keys(pairs, preview=False):
             store["roundedRadius"] = int(value)
     commit_store(store, before, rebind=any(key in RELOAD_KEYS for key, _ in coerced))
     if _NEEDS_RELOAD:
-        # Animations back on with no snapshot to restore them from (off
-        # Omarchy): 40-panel.lua no longer switches them off, so a re-parse
-        # brings back exactly what the user's config says.
+        # 40-panel.lua now lets the user's animation rules take effect again.
         hyprctl("reload")
     return coerced
 
@@ -2935,12 +2581,10 @@ def migrate_gesture_fallbacks():
 def main(argv):
     global _OFFLINE
     if len(argv) < 2 or argv[1] in ("-h", "--help", "help"):
-        print("hdpanel dump|set|preview|reset GROUP|bind-set ID on|off|default|CHORD [--replace]|bind-check CHORD [ID]|capture on|off|gestures-set|profile-save|profile-apply|profile-mode|refresh|shell-stale|search-prefs unpin QUERY ID|unhide ID|forget")
+        print("hdpanel dump|set|preview|reset GROUP|bind-set ID on|off|default|CHORD [--replace]|bind-check CHORD [ID]|capture on|off|gestures-set|profile-save|profile-apply|profile-mode|refresh|search-prefs unpin QUERY ID|unhide ID|forget")
         return 0
     cmd = argv[1]
     args = argv[2:]
-    if cmd == "shell-stale":  # make install's question; nothing of the store's
-        return cmd_shell_stale(args)
     if cmd == "refresh" and args == ["--offline"]:
         # Nix loads the old generated fragment during config parsing. Asking
         # that compositor for options now would wait on the parser itself.

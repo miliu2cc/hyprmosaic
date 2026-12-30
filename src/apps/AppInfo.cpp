@@ -34,7 +34,7 @@ case "$p" in
     exit 0 ;;
 esac
 case "$ex" in
-  *omarchy-launch-webapp*|*--app=*)
+  *--app=*)
     printf 'Source\tWeb app\n'
     u=$(printf '%s' "$ex" | grep -oE 'https?://[^ "]+' | head -1)
     [ -n "$u" ] && printf 'Address\t%s\n' "$u"

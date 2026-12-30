@@ -34,24 +34,16 @@ import urllib.parse
 import urllib.request
 
 # ---- which HyprMosaic this is ------------------------------------------------
-FLAVOR = "native"  # "native" (dragosol/Hyprdrive) or "omarchy" (dragosol/hyprdrive-omarchy)
-
-if FLAVOR == "omarchy":
-    REPO = "dragosol/hyprdrive-omarchy"
-    INSTALL_URL = "https://github.com/dragosol/hyprdrive-omarchy#install"
-else:
-    REPO = "dragosol/Hyprdrive"
-    INSTALL_URL = "https://github.com/dragosol/Hyprdrive#install"
+REPO = "miliu2cc/hyprmosaic"
+INSTALL_URL = "https://github.com/miliu2cc/hyprmosaic#install"
 PLUGIN_ID = "local.hyprmosaic"
-# The release lines, one per Hyprland minor: the branch each flavor builds it
-# from, and the suffix of its release tags (vX.Y.Z<suffix>). Only the "" line
-# is GitHub's "Latest" release; the others are found in the release list.
+# The release lines, one per Hyprland minor: the branch each line builds it
+# from, and the suffix of its release tags (vX.Y.Z<suffix>).
 LINES = {
-    "0.56": {"branch": {"native": "hyprland-native", "omarchy": "new-release"}, "suffix": ""},
-    "0.57": {"branch": {"native": "hyprland-0.57", "omarchy": "hyprland-0.57"}, "suffix": "-hl57"},
+    "0.56": {"branch": "hyprland-native", "suffix": ""},
+    "0.57": {"branch": "hyprland-0.57", "suffix": "-hl57"},
 }
 OLDEST_LINE = "0.56"  # an install from before the lines, with no record of its own
-MARKET = "omacom/omarchy-plugin-marketplace"
 
 HOME = pathlib.Path(os.environ.get("HOME") or pathlib.Path.home())
 STATE = pathlib.Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "hyprmosaic"
@@ -59,24 +51,12 @@ CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "hyp
 INSTALL_JSON = STATE / "install.json"  # written by make install (install-fragments.sh)
 NEVER_CHECK = STATE / "no-update-check"
 CHECK_CACHE = CACHE / "update-check.json"
-SNAPSHOT_CACHE = CACHE / "marketplace-snapshot.json"
-# The check cache's format. Before 1.9.40 it held an approval read from issue
-# text; a cache without this exact number is never used, fresh or stale
-# (marketplace review, #11392).
-CACHE_SCHEMA = 2
 CHECK_TTL = 6 * 3600
 CLONE_DIR = HOME / ".local/share/hyprmosaic/src"
 
 VERSION_RE = re.compile(r"^\d{1,4}(?:\.\d{1,6}){1,4}$")
 SHA_RE = re.compile(r"\b[0-9a-f]{40}\b")
 MINOR_RE = re.compile(r"^(\d{1,4})\.(\d{1,4})(?:[.+~-].*)?$")
-MAX_BODY = 512 * 1024
-# The marketplace's published snapshot (VERIFICATION.md): its registry, ~14 MB,
-# asked with the last ETag so an unchanged one costs a 304.
-REGISTRY_URL = "https://raw.githubusercontent.com/%s/main/registry.json" % MARKET
-REGISTRY_MAX = 64 * 1024 * 1024
-
-
 # ---- versions ---------------------------------------------------------------
 def parse_version(text):
     """'v1.9.36.7' / '1.9.36' -> (1, 9, 36, 7) / (1, 9, 36); None for anything else."""
@@ -110,49 +90,11 @@ def newer(a, b):
     return a + (0,) * (n - len(a)) > b + (0,) * (n - len(b))
 
 
-# ---- the network: HTTPS to GitHub only, no redirects, bounded ---------------
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None  # a 3xx surfaces as an HTTPError instead of being followed
-
-
-ALLOWED = ("https://api.github.com/", "https://raw.githubusercontent.com/")
-
-
-def fetch(url, limit=MAX_BODY, etag=None):
-    """The body, or None when `etag` is given and the server says 304."""
-    if not url.startswith(ALLOWED):
-        raise ValueError("refusing to fetch %s" % url)
-    opener = urllib.request.build_opener(_NoRedirect)
-    headers = {"User-Agent": "hyprmosaic-update", "Accept": "application/vnd.github+json"}
-    if etag:
-        headers["If-None-Match"] = etag
-    req = urllib.request.Request(url, headers=headers)
-    try:
-        with opener.open(req, timeout=6) as r:
-            data = r.read(limit + 1)
-            fetch.etag = r.headers.get("ETag")
-    except urllib.error.HTTPError as e:
-        if etag and e.code == 304:
-            return None
-        raise
-    if len(data) > limit:
-        raise ValueError("response from %s is larger than %d bytes" % (url, limit))
-    return data
-
-
-fetch.etag = None
-
-
-def fetch_json(url, limit=MAX_BODY):
-    return json.loads(fetch(url, limit).decode("utf-8"))
-
-
 # ---- what is installed ------------------------------------------------------
 def install_info():
     """{'version', 'source', 'prefix', 'hyprland'} from make install's record,
     else the manifest beside this script (a checkout's ui/bin, or a copy of
-    the Omarchy panel with its manifest one folder up), and the HYPRLAND_VERSION
+    the install's manifest one folder up), and the HYPRLAND_VERSION
     beside that manifest."""
     info = {}
     try:
@@ -218,221 +160,22 @@ def lines_of(info):
 
 
 def branch_of(line):
-    return LINES.get(line, LINES[OLDEST_LINE])["branch"][FLAVOR]
+    return LINES.get(line, LINES[OLDEST_LINE])["branch"]
 
 
 # ---- what is out there --------------------------------------------------------
-def latest_release(line=OLDEST_LINE):
-    """The newest release of a line: {'version', 'tag', 'url', 'line'}, or None
-    when the line has none yet. Tag and URL are built here from the version
-    and the line's suffix, never taken from the response."""
-    suffix = LINES[line]["suffix"]
-    if not suffix:
-        d = fetch_json("https://api.github.com/repos/%s/releases/latest" % REPO)
-        tag = d.get("tag_name") if isinstance(d, dict) else None
-        v = parse_version(tag)
-        if not v:
-            raise ValueError("the latest release has no version tag")
-    else:
-        # Not marked Latest: the newest published release whose tag is exactly
-        # v<version><suffix>. Drafts and prereleases are not releases here.
-        d = fetch_json("https://api.github.com/repos/%s/releases?per_page=100" % REPO, 2 * 1024 * 1024)
-        pat = re.compile(r"^v(\d{1,4}(?:\.\d{1,6}){1,4})%s$" % re.escape(suffix))
-        v = None
-        for rel in d if isinstance(d, list) else []:
-            if not isinstance(rel, dict) or rel.get("draft") is not False or rel.get("prerelease") is not False:
-                continue
-            m = pat.match(rel.get("tag_name")) if isinstance(rel.get("tag_name"), str) else None
-            if m and newer(parse_version(m.group(1)), v):
-                v = parse_version(m.group(1))
-        if not v:
-            return None
-    tag = "v" + vstr(v) + suffix
-    return {"version": vstr(v), "tag": tag, "line": line,
-            "url": "https://github.com/%s/releases/tag/%s" % (REPO, tag)}
 
 
-def manifest_version_at(sha):
-    d = fetch_json("https://raw.githubusercontent.com/%s/%s/manifest.json" % (REPO, sha), 64 * 1024)
-    return vstr(parse_version(d.get("version"))) if isinstance(d, dict) else ""
 
 
-def line_at(sha):
-    """The Hyprland minor the commit `sha` builds for: its HYPRLAND_VERSION.
-    A commit without one (404) or with one that says nothing usable is from
-    before the lines: the oldest. Any other failure raises -- a guess could
-    put a commit of the wrong line on the user's Hyprland."""
-    try:
-        text = fetch("https://raw.githubusercontent.com/%s/%s/HYPRLAND_VERSION" % (REPO, sha), 1024)
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return OLDEST_LINE
-        raise
-    try:
-        return minor_of((text or b"").decode("utf-8")) or OLDEST_LINE
-    except UnicodeDecodeError:
-        return OLDEST_LINE
 
 
-def published_snapshot(registry):
-    """The commit the marketplace PUBLISHED for this plugin, from its registry,
-    or None (marketplace review, #11392). Only the registry's own records count:
-    the source for this repository that lists PLUGIN_ID, its
-    `listingValidatedCommit`, and verification evidence bound to that exact
-    commit -- a passed baseline with nothing flagged, or a maintainer review not
-    revoked. Never issue text: an issue body is the author's to edit. Pure."""
-    if not isinstance(registry, dict):
-        return None
-    retired = registry.get("retiredPluginIds")
-    if isinstance(retired, list) and PLUGIN_ID in retired:
-        return None
-    want = "https://github.com/%s" % REPO.lower()
-    for src in registry.get("sources") or []:
-        if not isinstance(src, dict) or not isinstance(src.get("repo"), str):
-            continue
-        if src["repo"].rstrip("/").lower() != want or not isinstance(src.get("plugins"), dict) or PLUGIN_ID not in src["plugins"]:
-            continue
-        sha = src.get("listingValidatedCommit")
-        if not isinstance(sha, str) or not SHA_RE.fullmatch(sha):
-            return None
-
-        def bound(rec):
-            return (isinstance(rec, dict) and rec.get("commit") == sha and not rec.get("findings")
-                    and PLUGIN_ID in (rec.get("pluginIds") or []) and str(rec.get("repository", "")).lower() == REPO.lower())
-
-        base = src.get("automatedSecurityBaseline")
-        passed = bound(base) and base.get("outcome") == "passed" and not base.get("capabilities")
-        review = src.get("maintainerVerificationReview")
-        revoked = any(isinstance(h, dict) and isinstance(h.get("maintainerVerificationRevocation"), dict)
-                      and h["maintainerVerificationRevocation"].get("commit") == sha
-                      and h["maintainerVerificationRevocation"].get("requestEventId") == (review or {}).get("requestEventId")
-                      for h in src.get("maintainerVerificationReviewHistory") or [])
-        reviewed = bound(review) and not revoked
-        return sha if (passed or reviewed) else None
-    return None
 
 
-def approved_release(revalidate=False):
-    """{'sha', 'version', 'line'} for the published snapshot, or None. The
-    registry is asked with the last ETag; an unchanged one reuses the last
-    answer -- for showing it. An install asks with `revalidate`: the whole
-    registry, read and judged again, no cache at all."""
-    cached = {}
-    try:
-        cached = json.loads(SNAPSHOT_CACHE.read_text())
-    except (OSError, ValueError):
-        pass
-    if not isinstance(cached, dict):
-        cached = {}
-    c_app = cached.get("approved")
-    # A cache written before #24 carries no Hyprland line on its approved
-    # commit: ignore it once so line_at() fills it in.
-    has_line = c_app is None or (isinstance(c_app, dict) and isinstance(c_app.get("line"), str))
-    usable = not revalidate and cached.get("schema") == CACHE_SCHEMA and "approved" in cached and has_line
-    data = fetch(REGISTRY_URL, REGISTRY_MAX, cached.get("etag") if usable else None)
-    if data is None:
-        return c_app
-    # THE REGISTRY'S ETAG, TAKEN NOW (review, 2026-11-09): manifest_version_at
-    # and line_at below fetch too, and fetch.etag then holds theirs. Cached as
-    # the registry's, it never matched again: every check read the whole ~14 MB.
-    etag = fetch.etag
-    sha = published_snapshot(json.loads(data.decode("utf-8")))
-    approved = {"sha": sha, "version": manifest_version_at(sha), "line": line_at(sha)} if sha else None
-    try:
-        CACHE.mkdir(parents=True, exist_ok=True)
-        tmp = SNAPSHOT_CACHE.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"schema": CACHE_SCHEMA, "etag": etag, "approved": approved}))
-        tmp.replace(SNAPSHOT_CACHE)
-    except OSError:
-        pass
-    return approved
 
 
-def marketplace():
-    """The version the marketplace published (approved_release: its registry,
-    nothing else) and, for display only, the newest open request for this
-    plugin: its link and the version in its title. A request is never
-    installed from."""
-    approved = approved_release()
-    q = 'repo:%s "%s" in:body is:open' % (MARKET, REPO)
-    url = "https://api.github.com/search/issues?" + urllib.parse.urlencode(
-        {"q": q, "sort": "updated", "order": "desc", "per_page": "10"})
-    d = fetch_json(url, 2 * 1024 * 1024)
-    pending = None
-    for it in (d.get("items", []) if isinstance(d, dict) else []):
-        if not isinstance(it, dict) or it.get("state") != "open" or not isinstance(it.get("number"), int):
-            continue
-        title = it.get("title") if isinstance(it.get("title"), str) else ""
-        m = re.search(r"\b\d+(?:\.\d+){1,4}\b", title)
-        # Built here, never taken from the response.
-        pending = {"issue": it["number"], "url": "https://github.com/%s/issues/%d" % (MARKET, it["number"]),
-                   "version": vstr(parse_version(m.group(0))) if m else ""}
-        break
-    return {"approved": approved, "pending": pending}
 
 
-def check(refresh=False):
-    """The settings' answer, cached for CHECK_TTL. Never raises."""
-    info = install_info()
-    installed = parse_version(info.get("version", ""))
-    line, have = lines_of(info)
-    src = checkout_dir(info)
-    dirty = dirty_files(src)
-    out = {"flavor": FLAVOR, "installed": vstr(installed), "installUrl": INSTALL_URL,
-           "disabled": NEVER_CHECK.exists(), "available": False, "latest": None,
-           "marketplace": None, "approvedNewer": False, "error": None,
-           "line": line, "installedLine": have, "switch": line != have,
-           "unsupported": None if line in LINES else line,
-           "dirty": bool(dirty), "dirtySource": str(src) if dirty else None,
-           "dirtyFiles": dirty[:8]}
-    if (out["disabled"] and not refresh) or out["unsupported"]:
-        return out
-    cached = None
-    try:
-        cached = json.loads(CHECK_CACHE.read_text())
-    except (OSError, ValueError):
-        pass
-    cached_app = (((cached.get("remote") or {}).get("marketplace") or {}).get("approved")) if isinstance(cached, dict) else None
-    if isinstance(cached, dict) and (cached.get("repo") != REPO or cached.get("schema") != CACHE_SCHEMA
-                                     or cached.get("line", OLDEST_LINE) != line
-                                     or (isinstance(cached_app, dict) and not isinstance(cached_app.get("line"), str))):
-        # another HyprMosaic's answer (the two share the file), an older format,
-        # another line's, or a pre-#24 cache without the approved commit's line
-        cached = None
-    fresh = (isinstance(cached, dict) and not refresh and time.time() - cached.get("checkedAt", 0) < CHECK_TTL)
-    remote = cached.get("remote") if fresh else None
-    if not remote:
-        remote = {"latest": None, "marketplace": None}
-        try:
-            remote["latest"] = latest_release(line)
-            if FLAVOR == "omarchy":
-                remote["marketplace"] = marketplace()
-        except (OSError, ValueError, urllib.error.URLError) as e:
-            out["error"] = "could not reach GitHub: %s" % (getattr(e, "reason", None) or e)
-            if isinstance(cached, dict) and cached.get("remote"):
-                remote = cached["remote"]  # stale beats nothing -- to show; update() installs nothing from it
-        else:
-            try:
-                CACHE.mkdir(parents=True, exist_ok=True)
-                tmp = CHECK_CACHE.with_suffix(".tmp")
-                tmp.write_text(json.dumps({"schema": CACHE_SCHEMA, "repo": REPO, "line": line,
-                                       "checkedAt": time.time(), "remote": remote}))
-                tmp.replace(CHECK_CACHE)
-            except OSError:
-                pass
-    out["latest"] = remote.get("latest")
-    out["marketplace"] = remote.get("marketplace")
-    latest = parse_version((out["latest"] or {}).get("version", ""))
-    approved_rec = (out["marketplace"] or {}).get("approved") or None
-    approved_matches = bool(approved_rec) and approved_rec.get("line") == line
-    approved = parse_version(approved_rec.get("version", "")) if approved_matches else None
-    # An unknown installed version is not "out of date": say nothing.
-    # The marketplace approves one commit (usually 0.56): only count it when
-    # its HYPRLAND_VERSION matches the running Hyprland line (#24).
-    out["approvedNewer"] = bool(installed) and approved_matches and (out["switch"] or newer(approved, installed))
-    out["available"] = (bool(installed) and (newer(latest, installed) or out["approvedNewer"])) \
-        or (out["switch"] and (bool(out["latest"]) or approved_matches))
-    return out
 
 
 # ---- installing ---------------------------------------------------------------
@@ -442,41 +185,8 @@ def run(cmd, cwd=None, env=None):
     return subprocess.call(cmd, cwd=cwd, env=dict(os.environ, **env) if env else None)
 
 
-def shell_stale():
-    """Whether the running Omarchy shell is showing an older settings panel
-    than the one installed: the hdpanel installed with the plugin decides
-    (shell-stale), never the one beside this file (marketplace review,
-    2026-12-04: run from a checkout, that is whatever the checkout has now).
-    It is told where the panel the shell loads is: the copied panel, or ui/ in
-    the marketplace's checkout, whose QML/JS times it only reads."""
-    hd = plugin_so().parent / "hdpanel"
-    if not hd.is_file():
-        return False
-    env = dict(os.environ)
-    panel = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "omarchy/plugins" / PLUGIN_ID
-    for d in (panel, panel / "ui"):
-        if (d / "HyprMosaicPanel.qml").is_file():
-            env["HYPRMOSAIC_UI_DIR"] = str(d)
-            break
-    try:
-        return subprocess.run([str(hd), "shell-stale"], capture_output=True, timeout=10, env=env).returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
 
 
-def restart_shell_if_stale():
-    """THE PANEL IS COMPILED ONCE (user, 2026-11-10: "the setting is not
-    visible"): the Omarchy shell's plugin reload keeps running the panel it
-    loaded at startup (omacom/omarchy#6981), so the shell restarts when the
-    panel installed is newer -- and only then, so a rebuild of the version
-    already running leaves the bar alone. omarchy-restart-shell is Omarchy's
-    own and refuses while the session is locked."""
-    if FLAVOR != "omarchy" or not shell_stale():
-        return
-    if shutil.which("omarchy-restart-shell"):
-        run(["omarchy-restart-shell"])
-    elif shutil.which("omarchy"):
-        run(["omarchy", "restart", "shell"])
 
 
 def git(src, *args, capture=False):
@@ -509,12 +219,10 @@ def dirty_files(src):
 
 def checkout_dir(info):
     """The checkout `make install` ran from, if it is this repository's;
-    on Omarchy the marketplace's own copy; else a clone of our own."""
+    else a clone of our own."""
     candidates = []
     if info.get("source"):
         candidates.append(pathlib.Path(info["source"]))
-    if FLAVOR == "omarchy":
-        candidates.append(pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "omarchy/plugins" / PLUGIN_ID)
     candidates.append(CLONE_DIR)
     for c in candidates:
         url = git(c, "remote", "get-url", "origin", capture=True) if (c / ".git").exists() else None
@@ -524,7 +232,7 @@ def checkout_dir(info):
 
 
 def export_commit(src, sha):
-    """THE BUILD IS OF THE COMMIT, NOTHING ELSE (marketplace review,
+    """THE BUILD IS OF THE COMMIT, NOTHING ELSE
     2026-12-03: a reused checkout "can contain untracked files", and the
     Makefile compiles every src/*/*.cpp it finds). Exactly sha's tracked files,
     as `git archive` writes them, in a new empty directory under the cache: no
@@ -551,7 +259,7 @@ def export_commit(src, sha):
 
 
 def resolve_commit(src, ref):
-    """ref's commit in src as a full SHA, read once (marketplace review,
+    """ref's commit in src as a full SHA, read once
     2026-12-04: a HEAD read again after the release was chosen can be another
     commit, if something else checks out meanwhile). ref: HEAD, a full SHA, or
     a tag name. None when there is no such commit."""
@@ -592,7 +300,7 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
     if rebuild and src is None:
         print("No HyprMosaic checkout found to rebuild from. `hyprmosaic update --github` clones and builds the newest release.")
         return 1
-    # THE COMMIT TO BUILD, READ ONCE (marketplace review, 2026-12-04): what is
+    # THE COMMIT TO BUILD, READ ONCE (2026-12-04): what is
     # built is this object, exported as it is, never HEAD read again later.
     sha = None
     if rebuild:
@@ -649,9 +357,7 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
             return 1
         if SHA_RE.fullmatch(target_ref) and git(src, "fetch", "origin", target_ref) != 0:
             return 1
-        # The approved release's commit, resolved here once: the tag's commit,
-        # or exactly the SHA the marketplace approved. That object is checked
-        # out (on Omarchy the checkout is the settings panel) and exported.
+        # Resolve the target commit once, check it out and export it.
         sha = resolve_commit(src, target_ref)
         if sha is None or (SHA_RE.fullmatch(target_ref) and sha != target_ref):
             print("%s is not a commit in %s: nothing built." % (target_ref, src))
@@ -660,11 +366,9 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
             return 1
 
     def failed(what):
-        # BUILD FAILED, CHECKOUT GOES BACK (user, 2026-11-09): on Omarchy the
-        # marketplace's checkout IS the settings panel, so a release checked
-        # out and then not built left new settings driving the old plugin --
-        # every change to a newer setting snapped back. Back where it was, the
-        # panel and the plugin it was built with match again.
+        # BUILD FAILED, CHECKOUT GOES BACK (user, 2026-11-09): a release
+        # checked out and then not built must not leave the checkout ahead of
+        # the installed plugin.
         print(what)
         if back and git(src, "checkout", "-q", back) == 0:
             print("%s is back where it was, so the settings still match the plugin you have." % src)
@@ -699,13 +403,13 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
     # README's "Version mismatch"), so an incremental build can link objects
     # made against two Hyprlands. Updates are rare enough to afford it.
     #
-    # OF THE COMMIT ALONE (marketplace review, 2026-12-03): built and installed
+    # OF THE COMMIT ALONE (2026-12-03): built and installed
     # from an export of the commit (export_commit) resolved above, never in the
     # checkout, whose untracked and ignored files -- a stray source, an older
     # build's .build/ and its .d files, which make reads -- are never used.
     # make runs only there; install.json still names the checkout as the
-    # source (HYPRMOSAIC_CHECKOUT, scripts/install-fragments.sh), and on Omarchy
-    # a marketplace checkout is still recognised as the panel. make install
+    # source (HYPRMOSAIC_CHECKOUT, scripts/install-fragments.sh), and a
+    # checkout is still recognised as the install's source. make install
     # builds and runs the checks itself: a `make all` before it ran every check
     # twice (Clement, 2026-11-09).
     build = export_commit(src, sha)
@@ -715,7 +419,7 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
     # none in the export): the commit, never -dirty.
     benv = {"SCROLLOVERVIEW_BUILD_VERSION": sha[:12], "HYPRMOSAIC_CHECKOUT": str(src)}
     try:
-        # MOVED BEFORE THE INSTALL (marketplace review, 2026-12-04): the
+        # MOVED BEFORE THE INSTALL (2026-12-04): the
         # checkout still has the commit selected, or nothing is installed --
         # no plugin, no keybinding rewritten. The install itself runs nothing
         # from the checkout (scripts/install-fragments.sh), and the check
@@ -726,41 +430,32 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
             print("something else changed it before the install. Nothing was installed, and the checkout is left as it is.")
             print("To build what is checked out now, run `%s`." % (again if first else "hyprmosaic update --rebuild"))
             return 1
-        if FLAVOR == "omarchy":
-            # make install restarts the Omarchy shell when the panel changed; here
-            # that waits for the plugin reload below, so the new panel and the new
-            # plugin start together (and a reload not done keeps the old pair).
-            if run(["make", "install"], cwd=build, env=dict(benv, HYPRMOSAIC_SHELL_RESTART="0")) != 0:
-                return build_failed("The build failed. If it says what is missing, install that and run `%s` again." % again)
-        else:
-            # The build installs what it is missing first (scripts/prereqs.sh:
-            # compilers, -devel packages, and on distros without Hyprland headers a
-            # private SDK made from Hyprland's source). --yes answers its question too.
-            env = dict(os.environ)
-            if yes:
-                env["HYPRMOSAIC_YES"] = "1"
-            # First on its own: it installs `make` itself when that is missing.
-            if (build / "scripts/prereqs.sh").exists() and run(["bash", "scripts/prereqs.sh"], cwd=build, env=env) != 0:
-                return failed("The build's prerequisites are not there yet. Install what it lists, then run `%s` again." % again)
-            if run(["make", "install", "PREFIX=" + prefix], cwd=build, env=dict(env, **benv)) != 0:
-                return build_failed("The build failed. If it says what is missing, install that and run `%s` again." % again)
+        # The build installs what it is missing first (scripts/prereqs.sh:
+        # compilers, -devel packages, and on distros without Hyprland headers a
+        # private SDK made from Hyprland's source). --yes answers its question too.
+        env = dict(os.environ)
+        if yes:
+            env["HYPRMOSAIC_YES"] = "1"
+        # First on its own: it installs `make` itself when that is missing.
+        if (build / "scripts/prereqs.sh").exists() and run(["bash", "scripts/prereqs.sh"], cwd=build, env=env) != 0:
+            return failed("The build's prerequisites are not there yet. Install what it lists, then run `%s` again." % again)
+        if run(["make", "install", "PREFIX=" + prefix], cwd=build, env=dict(env, **benv)) != 0:
+            return build_failed("The build failed. If it says what is missing, install that and run `%s` again." % again)
     finally:
         shutil.rmtree(build, ignore_errors=True)
     try:
         CHECK_CACHE.unlink()
     except OSError:
         pass
-    # MOVED UNDER THE BUILD (marketplace review, 2026-12-04): what was built is
+    # MOVED UNDER THE BUILD (2026-12-04): what was built is
     # sha, whatever happened to the checkout meanwhile. If something else
-    # checked out another commit, the checkout (on Omarchy the settings panel)
-    # no longer matches the plugin installed: said, nothing reloaded, the
+    # checked out another commit, the checkout no longer matches the plugin
+    # installed: said, nothing reloaded, the
     # checkout left as the other change put it.
     now = resolve_commit(src, "HEAD")
     if now != sha:
         print("Installed the plugin built from %s, but %s has %s checked out now:" % (sha[:12], src, now[:12] if now else "no commit"))
         print("something else changed it while this built. Nothing was reloaded, and the checkout is left as it is.")
-        if FLAVOR == "omarchy":
-            print("The settings panel is that checkout, so it may not match this plugin.")
         print("To make them match again, either build what is checked out now: `hyprmosaic update --rebuild`,")
         print("or go back to what was built: `git -C %s checkout --detach %s`." % (shlex.quote(str(src)), sha))
         return 1
@@ -780,7 +475,6 @@ def install_locked(target_ref, label, yes, info, rebuild=False, src=None, discar
             run(["hyprctl", "plugin", "load", str(so)])
             run(["hyprctl", "reload"])
             run(["hyprctl", "configerrors"])
-            restart_shell_if_stale()
             if henv is not None and not loaded(henv):
                 print("The new plugin did not load (see above). Log out and back in to start it.")
                 return 1
@@ -919,42 +613,11 @@ def open_in_terminal(args):
 
 
 # ---- update -------------------------------------------------------------------
-def describe(r):
-    lines = ["HyprMosaic (%s): installed %s" % (r["flavor"], ("v" + r["installed"]) if r["installed"] else "version unknown")]
-    if r.get("unsupported"):
-        lines.append("HyprMosaic has no release for Hyprland %s yet; nothing to install." % r["unsupported"])
-        return "\n".join(lines)
-    if r.get("switch"):
-        lines.append("Your Hyprland is %s; the HyprMosaic you have is built for %s." % (r["line"], r["installedLine"]))
-    if r["latest"]:
-        lines.append("Newest release on GitHub: %s  %s" % (r["latest"]["tag"], r["latest"]["url"]))
-    elif not r["error"] and not r.get("disabled"):
-        # Said on the same line too: a line with no release yet (a new
-        # Hyprland's) otherwise reports nothing but the installed version.
-        lines.append("HyprMosaic has no release for Hyprland %s on GitHub yet." % r["line"])
-    mk = r.get("marketplace")
-    if FLAVOR == "omarchy" and mk is not None:
-        a, p = mk.get("approved"), mk.get("pending")
-        if a and a.get("version"):
-            a_line = a.get("line")
-            if a_line and a_line != r["line"]:
-                lines.append("Approved on the marketplace: v%s (for Hyprland %s; none approved for %s yet)"
-                             % (a["version"], a_line, r["line"]))
-            else:
-                lines.append("Approved on the marketplace: v%s" % a["version"])
-        else:
-            lines.append("Approved on the marketplace: nothing yet")
-        if p:
-            lines.append("Waiting for marketplace approval: %s (%s)" % (("v" + p["version"]) if p.get("version") else "a request", p["url"]))
-    if r["error"]:
-        lines.append(r["error"])
-    return "\n".join(lines)
 
 
 def cmd_update(args):
     flags = set(a for a in args if a.startswith("--"))
-    unknown = flags - {"--check", "--json", "--refresh", "--github", "--approved", "--yes", "--terminal",
-                       "--never-check", "--allow-check", "--hold", "--rebuild", "--discard-local"}
+    unknown = flags - {"--yes", "--terminal", "--never-check", "--allow-check", "--hold", "--rebuild", "--discard-local"}
     if unknown or any(not a.startswith("--") for a in args):
         print(__doc__)
         return 2
@@ -992,7 +655,7 @@ def line_mismatch(src, first=False):
 
 
 def cmd_install(args):
-    """THE README'S INSTALL (marketplace review, 2026-12-04): the commit checked
+    """THE README'S INSTALL (2026-12-04): the commit checked
     out in this checkout, read once, built from a fresh export of it -- the
     update's own build -- never by make in the checkout, whose untracked or
     ignored files never reach it. The reload is offered after, as an update's."""
@@ -1014,146 +677,26 @@ def update(flags):
     if "--never-check" in flags:
         STATE.mkdir(parents=True, exist_ok=True)
         NEVER_CHECK.write_text("The HyprMosaic settings do not look for updates. `hyprmosaic update --allow-check` undoes this.\n")
-        print("The settings will no longer look for updates. `hyprmosaic update` still does when you run it.")
+        print("The settings will no longer look for updates.")
         return 0
     if "--allow-check" in flags:
         try:
             NEVER_CHECK.unlink()
         except OSError:
             pass
-        print("The settings will look for updates again (at most every 6 hours, while open).")
+        print("The settings will look for updates again.")
         return 0
-
+    if "--rebuild" not in flags:
+        print("Build HyprMosaic from your local checkout or Nix package.")
+        return 1
     discard = "--discard-local" in flags
     dkw = {"discard": True} if discard else {}
-    if "--rebuild" in flags:
-        # The plugin, built again from the checkout as it is (the settings'
-        # "Rebuild the plugin": they are newer than the plugin running). No
-        # network: nothing is fetched.
-        info = install_info()
-        why = line_mismatch(checkout_dir(info))
-        if why:
-            print(why)
-            return 1
-        return install("", "the plugin", "--yes" in flags, info, rebuild=True, **dkw)
-
-    checking = "--check" in flags
-    r = check(refresh=("--refresh" in flags) or not checking)
-    if checking:
-        print(json.dumps(r) if "--json" in flags else describe(r))
-        return 0
-    print(describe(r))
-    if r.get("unsupported"):
-        return 1
-    if r["error"]:
-        # Whatever is shown came from the cache: never install from it.
-        print("Nothing installed: GitHub could not be reached to confirm the versions.")
-        return 1
-    switch = r.get("switch")
     info = install_info()
-    yes = "--yes" in flags
-    # ANOTHER LINE: the HyprMosaic installed is built for another Hyprland, so
-    # any release of the wanted line replaces it, whatever its number -- as
-    # though nothing were installed.
-    installed = None if switch else parse_version(r["installed"])
-    latest = r["latest"]
-    latest_v = parse_version((latest or {}).get("version", ""))
-    approved = ((r.get("marketplace") or {}).get("approved")) or None
-    approved_wrong_line = False
-    if approved:
-        # The marketplace approves ONE commit, of either line: one built for
-        # another Hyprland is never offered, whether switching lines or not
-        # (#24; it is read again before building).
-        try:
-            a_line = approved.get("line") or line_at(approved["sha"])
-        except (OSError, ValueError, urllib.error.URLError) as e:
-            print("Nothing installed: GitHub could not be reached to read the approved version's Hyprland (%s)."
-                  % (getattr(e, "reason", None) or e))
-            return 1
-        if a_line != r["line"]:
-            approved = None
-            approved_wrong_line = True
-    approved_v = parse_version((approved or {}).get("version", ""))
-    if not switch and not latest and not approved and not ("--approved" in flags and approved_wrong_line):
-        return 0
-    if switch and not latest and not approved:
-        print("Nothing installed: HyprMosaic has no release for Hyprland %s yet." % r["line"])
+    why = line_mismatch(checkout_dir(info))
+    if why:
+        print(why)
         return 1
-
-    def from_github():
-        return install(latest["tag"], "%s from GitHub" % latest["tag"], yes, info, **dkw)
-
-    def from_marketplace(label="the version the marketplace approved", ask=yes):
-        # Resolved again from the registry right before building: only the
-        # commit the published snapshot names now is installed, never one from
-        # the check's answer or any cache of it (marketplace review, #11392),
-        # and its HYPRLAND_VERSION is always verified against the running line (#24).
-        try:
-            now = approved_release(revalidate=True)
-            now_line = (now.get("line") or line_at(now["sha"])) if now else None
-        except (OSError, ValueError, urllib.error.URLError) as e:
-            print("Nothing installed: the marketplace's registry could not be read (%s)." % (getattr(e, "reason", None) or e))
-            return 1
-        if not now:
-            print("No marketplace-approved version is newer than yours.")
-            return 0
-        if now_line != r["line"]:
-            print("Nothing installed: the version the marketplace approves now is built for Hyprland %s, not %s."
-                  % (now_line, r["line"]))
-            return 1
-        if not newer(parse_version(now.get("version", "")), installed):
-            print("No marketplace-approved version is newer than yours.")
-            return 0
-        return install(now["sha"], "v%s, %s" % (now["version"], label), ask, info, **dkw)
-
-    if FLAVOR != "omarchy":
-        if newer(latest_v, installed):
-            return from_github()
-        print("You have the newest version.")
-        return 0
-
-    if "--approved" in flags:
-        if approved and newer(approved_v, installed):
-            return from_marketplace()
-        if approved_wrong_line or switch:
-            print("The marketplace has approved no version for Hyprland %s yet: nothing installed." % r["line"])
-            return 1
-        print("No marketplace-approved version is newer than yours.")
-        return 0
-    if "--github" in flags:
-        if newer(latest_v, installed):
-            return from_github()
-        if switch:
-            print("HyprMosaic has no release for Hyprland %s on GitHub yet: nothing installed." % r["line"])
-            return 1
-        print("You have the newest release.")
-        return 0
-    if not newer(latest_v, installed) and not newer(approved_v, installed):
-        print("You have the newest version.")
-        return 0
-    print()
-    if newer(approved_v, installed) and not newer(latest_v, approved_v):
-        return from_marketplace()  # the newest release IS the approved one
-    if not newer(approved_v, installed):
-        print("%s%s is not approved on the marketplace yet. You can install it straight from GitHub now,"
-              "\nor wait for the marketplace." % (latest["tag"], (" (for Hyprland %s)" % r["line"]) if (switch or approved_wrong_line) else ""))
-        return from_github()
-    # Both: an approved version newer than yours, and a newer one still waiting.
-    print("Two choices:\n  a) v%s, the version the marketplace approved\n  g) v%s from GitHub now, without waiting for its approval"
-          % (approved["version"], latest["tag"][1:]))
-    if yes or not sys.stdin.isatty():
-        print("Pick one: `hyprmosaic update --approved` or `hyprmosaic update --github`.")
-        return 0
-    try:
-        pick = input("Install which? [a/g/N] ").strip().lower()
-    except EOFError:
-        pick = ""
-    if pick.startswith("a"):
-        return from_marketplace("approved", True)
-    if pick.startswith("g"):
-        return install(latest["tag"], "%s from GitHub" % latest["tag"], True, info, **dkw)
-    print("Nothing changed.")
-    return 0
+    return install("", "the plugin", "--yes" in flags, info, rebuild=True, **dkw)
 
 
 def main(argv):

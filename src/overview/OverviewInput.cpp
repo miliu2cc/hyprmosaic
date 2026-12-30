@@ -1,6 +1,5 @@
 #include <hyprland/src/keybinds/Manager.hpp>
 #include "Ime.hpp"
-#include "Integration.hpp"
 #include "OverviewInternal.hpp"
 #include "SearchKeys.hpp"
 #include "SearchPointer.hpp"
@@ -789,11 +788,6 @@ void COverview::onWindowOpen(PHLWINDOW window) {
         if (closing)
             return;
 
-        if (isScreensaverWindow(window)) {
-            dropScrollOverviewsForMonitor(pMonitor.lock());
-            return;
-        }
-
         rebuildPending = true;
         damage();
 }
@@ -840,11 +834,6 @@ void COverview::onWindowActive(PHLWINDOW window, Desktop::eFocusReason) {
         if (closing)
             return;
 
-        if (isScreensaverWindow(window)) {
-            dropScrollOverviewsForMonitor(pMonitor.lock());
-            return;
-        }
-
         g_pInputManager->unconstrainMouse();
 
         const auto overviewWindow = getOverviewWindowToShow(window);
@@ -876,11 +865,6 @@ void COverview::onWindowFullscreen(PHLWINDOW window) {
         if (closing || emittingFullscreenVisibilityState)
             return;
 
-        if (isScreensaverWindow(window)) {
-            dropScrollOverviewsForMonitor(pMonitor.lock());
-            return;
-        }
-
         window = getOverviewWindowToShow(window);
         if (!window || window->m_monitor != pMonitor || !Fullscreen::controller()->isFullscreen(window))
             return;
@@ -896,15 +880,11 @@ void COverview::onWorkspaceLifecycle(PHLWORKSPACEREF) {
         damage();
 }
 
-// THE OVERVIEW'S CLOSE CHORD (user, 2026-10-15: native must take Hyprland's
-// settings, not Omarchy's). On Omarchy it is SUPER+W, Omarchy's own close.
-// Off Omarchy it is whatever the user's own close binds are -- a global
-// killactive/closewindow, or a Lua bind whose description says it closes a
-// window ("Close all windows" is not one) -- and SUPER+W only when the user has
-// no close bind and SUPER+W is not theirs for something else.
+// Follow Hyprland's global close shortcuts, including Lua actions described
+// as closing a window. Fall back to Super+W only if that chord is free.
 static bool isOverviewCloseChord(xkb_keysym_t keysym, Input::ModifierMask mods) {
     const bool SUPERW = (keysym == XKB_KEY_w || keysym == XKB_KEY_W) && mods == Input::ModifierMask{HL_MODIFIER_META};
-    if (Hyprdrive::Integration::omarchy() || !Keybinds::mgr())
+    if (!Keybinds::mgr())
         return SUPERW;
     const auto LOWER = [](std::string t) {
         std::ranges::transform(t, t.begin(), [](unsigned char c) { return std::tolower(c); });
@@ -989,13 +969,7 @@ void COverview::onKeyboardKey(IKeyboard::SKeyEvent event, Event::SCallbackInfo& 
         if ((KEYSYM == XKB_KEY_Return || KEYSYM == XKB_KEY_KP_Enter) && bool(BASE_MODS))
             return;
 
-        // SUPER+W CLOSES THE HIGHLIGHTED TILE (user, 2026-09-23) -- on native,
-        // the user's own close chord (isOverviewCloseChord).
-        //
-        // Not an override of Omarchy's own SUPER+W: that is a global bind with
-        // no submap, so it does not fire while the overview holds one. It is the
-        // same key meaning the same thing, aimed at the window the OVERVIEW is
-        // showing as selected rather than the one the compositor last focused.
+        // In the overview submap the global close shortcut targets the highlighted tile.
         //
         // "Selected" is whichever device last moved the ring (see
         // selectedOverviewTile): over empty space it is nothing at all --

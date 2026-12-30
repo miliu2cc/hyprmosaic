@@ -27,7 +27,7 @@
 // that share the session bus with a real desktop).
 
 namespace Hyprdrive::TrayIcon {
-    // After registerConfig() and Integration::init().
+    // After registerConfig().
     void init();
     void shutdown();
 }

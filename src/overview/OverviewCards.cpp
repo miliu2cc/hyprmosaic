@@ -404,12 +404,7 @@ void COverview::renderWorkspaceLive(PHLMONITOR monitor, size_t workspaceIdx, siz
     renderClosingTiles(monitor, workspaceIdx, now);
 }
 
-// OMARCHY'S OWN CLOSE, borrowed rather than invented: `windowsOut` on this rice
-// is `popin 87%` on a linear bezier at speed 1.49, with fadeOut alongside it.
-// Hyprland speeds are deciseconds, so 1.49 is 149ms, and popin 87% means the
-// window shrinks to 87% of its size about its centre while the alpha runs out.
-// Read off the live animation tree rather than hardcoded from the theme file, so
-// a user who retunes windowsOut gets the overview's copy retuned with it.
+// Match the live windowsOut animation. Hyprland stores speeds in deciseconds.
 //
 // The ANIMATION TREE, not Config::getValue: animations are not config values,
 // and getValue on a key that does not exist dereferences an empty handle --
@@ -424,13 +419,9 @@ static float closingTileDurationMs() {
     return VALUES->internalSpeed > 0.01F ? VALUES->internalSpeed * 100.F : 149.F;
 }
 
-// How far a closing tile shrinks (1 = not at all). On Omarchy, its windowsOut
-// `popin 87%`. Off Omarchy (user, 2026-10-15: native takes Hyprland's settings,
-// not Omarchy's) the live windowsOut style: `popin N%` shrinks to N%; any other
-// style (fade, slide, gnomed...) fades in place.
+// With windowsOut set to `popin N%` the tile shrinks to N% of its size.
+// Other styles fade in place.
 static float closingTilePopin() {
-    if (Hyprdrive::Integration::omarchy())
-        return 0.87F;
     const auto CONFIG = Config::animationTree()->getAnimationPropertyConfig("windowsOut");
     const auto VALUES = CONFIG && CONFIG->pValues ? CONFIG->pValues.lock() : CONFIG;
     if (!VALUES)
@@ -523,8 +514,7 @@ void COverview::renderClosingTiles(PHLMONITOR monitor, size_t cardIdx, const Tim
         if (!TEX || tile.srcBox.width < 1.F || tile.srcBox.height < 1.F)
             continue;
 
-
-        // popin 87%: the tile shrinks about its centre, linearly, alpha out.
+        // Scale about the tile's centre as it fades out.
         const float SCALE = 1.F - ((1.F - POPIN) * T);
         const CBox  TILE{tile.box.x + (tile.box.width * (1.F - SCALE) / 2.F), tile.box.y + (tile.box.height * (1.F - SCALE) / 2.F), tile.box.width * SCALE,
                          tile.box.height * SCALE};

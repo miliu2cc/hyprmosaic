@@ -10,8 +10,6 @@
 #                     clamps and box predicates.
 #   search_letters_test  SearchLetters -- Serpantinum Input.qml bounce eases,
 #                     UTF-8 split, prefix/suffix diff, animator state.
-#   integration_test  IntegrationRule.hpp's Omarchy-or-not rule, and its shell
-#                     twin scripts/hyprmosaic-integration, case for case.
 #   search_providers_nobus_test  the GNOME search worker with no session bus
 #                     (the std::terminate that took the compositor down).
 #   trash_dirs_test   TrashDirs.hpp: /proc/mounts decoding (a backslash in a
@@ -57,7 +55,7 @@
 #   overview_gesture_decision_test  OverviewGestureDecision.hpp: open or
 #                     close, for every bound x taken swipe direction.
 #   native_search_test  NativeSearch.hpp: the leading-program parse and the
-#                     terminal choice the search uses off Omarchy.
+#                     terminal choice used by the search.
 #   app_info_test     AppInfo.cpp's Get Info script against stand-in pacman,
 #                     rpm and dpkg: every installed manager is asked in turn.
 #   icon_score_test   IconScore.hpp: the largest SVG design of an icon wins
@@ -98,13 +96,11 @@
 #                     when it shows, its place and glide, the bump under it,
 #                     and what a click removes through compactMoves.
 #   row_test          Row.hpp / RowsFile.hpp: a monitor's row of desktops (the
-#                     implicit row, an Omarchy block and its overflow) and the
-#                     parse of Omarchy's monitor-workspaces(-merged) files.
-#   desktop_rows_test  DesktopPlan.hpp on Omarchy's per-monitor blocks: every
-#                     plan stays in its monitor's row, Omarchy's guests are
+#                     implicit row and its overflow) and the
+#                     plan stays in its monitor's row, guests are
 #                     members (no plan refused for a record), compaction is a
-#                     fixed point of a model of Omarchy's reconcile
-#                     (omarchy_model.hpp) -- the two never fight -- and over any
+#                     fixed point of a model of the reconcile
+#                     -- and over any
 #                     sequence of operations and reconciles no merged record
 #                     describes a desktop other than the one under its id.
 #   fullscreen_book_test  FullscreenBook.hpp: a fullscreen trip's places are
@@ -136,8 +132,7 @@
 #                     set's first sample is the leg's `from`.
 #   power_actions_test  PowerActions.hpp / PowerRun.cpp: the search's Lock,
 #                     Log Out, Restart, Shut Down and Hibernate rows -- which
-#                     query offers which, the command per environment (Omarchy
-#                     4 / 3, plain, no systemctl, nothing) on stub PATHs, the
+#                     query offers which, command selection on stub PATHs, the
 #                     "Press Enter again" state machine, and each stub's own
 #                     record of the argv it was run with (nothing real runs).
 #   identity_parsers_test  src/apps/identity/'s parsers (KeyValues text and
@@ -162,7 +157,7 @@
 #                     fast tier, canonicalKey on today's stores, /proc parsers.
 #   check-shared      scripts/check-shared.sh: the files both trees must carry
 #                     byte for byte (scripts/shared-files.txt: AppIdentity, its
-#                     tests and fixtures) against the Omarchy tree, found at
+#                     tests and fixtures) against the sibling tree, found at
 #                     $HYPRMOSAIC_SIBLING_TREE (default ../hyprdrive-omarchy-port,
 #                     beside this checkout); SKIP when it is not there or does not
 #                     carry the list. HYPRMOSAIC_SIBLING_TREE= skips it.
@@ -228,7 +223,6 @@ run geometry_test tests/unit/geometry_test.cpp src/overview/OverviewGeometry.cpp
 run strip_scrolling_test tests/unit/strip_scrolling_test.cpp $(pkg-config --cflags --libs hyprutils)
 run search_letters_test tests/unit/search_letters_test.cpp
 run search_jump_test tests/unit/search_jump_test.cpp
-run workspace_plan_test tests/unit/workspace_plan_test.cpp
 run strip_layout_test tests/unit/strip_layout_test.cpp
 run tool_search_test tests/unit/tool_search_test.cpp
 run stack_model_test tests/unit/stack_model_test.cpp src/stacks/StackModel.cpp
@@ -281,13 +275,10 @@ run overview_gesture_decision_test tests/unit/overview_gesture_decision_test.cpp
 run hot_corner_test tests/unit/hot_corner_test.cpp
 run desktop_switch_test tests/unit/desktop_switch_test.cpp
 run lua_range_test tests/unit/lua_range_test.cpp
-run row_test tests/unit/row_test.cpp
 run desktop_plan_test tests/unit/desktop_plan_test.cpp
-run strip_cleanup_test tests/unit/strip_cleanup_test.cpp
 run search_prefs_test tests/unit/search_prefs_test.cpp
 run search_row_ref_test tests/unit/search_row_ref_test.cpp
 run overview_menu_model_test tests/unit/overview_menu_model_test.cpp
-run desktop_rows_test tests/unit/desktop_rows_test.cpp
 run placement_model_test tests/unit/placement_model_test.cpp
 run fullscreen_book_test tests/unit/fullscreen_book_test.cpp
 run fullscreen_carry_test tests/unit/fullscreen_carry_test.cpp
@@ -319,7 +310,6 @@ run text_scale_test tests/unit/text_scale_test.cpp
 run ui_scale_test tests/unit/ui_scale_test.cpp
 # shellcheck disable=SC2046
 run thumbs_test tests/unit/thumbs_test.cpp src/stacks/Thumbs.cpp src/core/Workers.cpp -DTHUMBS_SETTLE_MS=250 -pthread $(pkg-config --cflags --libs glib-2.0)
-run integration_test tests/unit/integration_test.cpp
 run native_search_test tests/unit/native_search_test.cpp
 # shellcheck disable=SC2046
 run glyphs_test tests/unit/glyphs_test.cpp src/platform/Glyphs.cpp $(pkg-config --cflags --libs librsvg-2.0)
@@ -349,12 +339,5 @@ else
 fi
 
 # The shared files against the other tree (scripts/check-shared.sh).
-if shared=$(scripts/check-shared.sh "${HYPRMOSAIC_SIBLING_TREE-$PWD/../hyprdrive-omarchy-port}" 2>&1); then
-    echo "host_tests: check-shared ${shared#check-shared: }"
-else
-    echo "host_tests: check-shared FAILED" >&2
-    echo "$shared" >&2
-    fail=1
-fi
 
 exit $fail

@@ -3,10 +3,8 @@
 //
 //   * which query offers which row, and which does not ("lockscreen wallpaper"
 //     never offers Shut Down);
-//   * the command each action resolves to, per environment: Omarchy 4
-//     (omarchy-system <action>), Omarchy 3 (omarchy-system-<action>), plain
-//     Arch/Fedora (systemctl, uwsm, hyprctl, hyprlock), no systemctl (loginctl
-//     only), nothing at all -- every one a scratch PATH of stub programs;
+//   * the command each action resolves to on a scratch PATH of stub programs,
+//     with and without systemctl, uwsm, hyprctl, idle daemons and hyprlock;
 //   * the "Press Enter again" state machine on a synthetic clock: one press
 //     runs nothing destructive, the second runs, Escape / an edit / a move of
 //     the selection / the timeout each cancel, and the fade goes both ways;
@@ -89,7 +87,7 @@ static V readCanary(const fs::path& file) {
 }
 
 // Host stand-ins (PowerRun.hpp SHost).
-static bool g_enabled = true, g_omarchy = false, g_lua = false, g_lockHandler = false;
+static bool g_enabled = true, g_lua = false, g_lockHandler = false;
 static int  g_hibernate = 1;
 
 int main() {
@@ -149,21 +147,13 @@ int main() {
     // ---- which program, per environment ---------------------------------------
     const auto ALL = {EAction::Lock, EAction::Logout, EAction::Restart, EAction::ShutDown, EAction::Hibernate};
     {
-        // Omarchy 4: one omarchy-system with the action as its argument.
-        const fs::path BIN = g_root / "omarchy4";
-        for (const char* N : {"omarchy-system", "omarchy-system-lock", "loginctl", "systemctl", "hyprctl", "uwsm", "hyprlock"})
+        const fs::path BIN = g_root / "session";
+        for (const char* N : {"loginctl", "systemctl", "hyprctl", "uwsm", "hyprlock"})
             stub(BIN, N);
-        SFacts f{.omarchy = true, .lockHandler = true, .uwsm = true, .luaConfig = true, .sessionId = "3", .resolve = resolverFor(BIN)};
+        SFacts f{.lockHandler = true, .uwsm = true, .luaConfig = true, .sessionId = "3", .resolve = resolverFor(BIN)};
         const auto B = BIN.string() + "/";
-        CHECK(argvFor(EAction::Lock, f) == V{B + "omarchy-system-lock"});
-        CHECK(argvFor(EAction::Logout, f) == (V{B + "omarchy-system", "logout"}));
-        CHECK(argvFor(EAction::Restart, f) == (V{B + "omarchy-system", "reboot"}));
-        CHECK(argvFor(EAction::ShutDown, f) == (V{B + "omarchy-system", "shutdown"}));
-        CHECK(argvFor(EAction::Hibernate, f) == (V{B + "systemctl", "hibernate"})); // Omarchy has none of its own
-        CHECK(describe(argvFor(EAction::Restart, f)) == "omarchy-system reboot");
-
-        // The same machine read as plain Hyprland: no omarchy-* at all.
-        f.omarchy = false;
+        CHECK(argvFor(EAction::Hibernate, f) == (V{B + "systemctl", "hibernate"}));
+        CHECK(describe(argvFor(EAction::Restart, f)) == "systemctl reboot");
         CHECK(argvFor(EAction::Lock, f) == (V{B + "loginctl", "lock-session"}));
         CHECK(argvFor(EAction::Logout, f) == (V{B + "uwsm", "stop"}));
         f.uwsm = false;
@@ -178,28 +168,6 @@ int main() {
         CHECK(describe(argvFor(EAction::Logout, f)) == "hyprctl exit");
         f.luaConfig = true;
         CHECK(describe(argvFor(EAction::Logout, f)) == "hyprctl exit");
-        f.luaConfig = false;
-    }
-    {
-        // Omarchy 3: one command per action.
-        const fs::path BIN = g_root / "omarchy3";
-        for (const char* N : {"omarchy-system-lock", "omarchy-system-logout", "omarchy-system-reboot", "omarchy-system-shutdown", "systemctl", "loginctl"})
-            stub(BIN, N);
-        const SFacts f{.omarchy = true, .resolve = resolverFor(BIN)};
-        const auto   B = BIN.string() + "/";
-        CHECK(argvFor(EAction::Lock, f) == V{B + "omarchy-system-lock"});
-        CHECK(argvFor(EAction::Logout, f) == V{B + "omarchy-system-logout"});
-        CHECK(argvFor(EAction::Restart, f) == V{B + "omarchy-system-reboot"});
-        CHECK(argvFor(EAction::ShutDown, f) == V{B + "omarchy-system-shutdown"});
-        CHECK(argvFor(EAction::Hibernate, f) == (V{B + "systemctl", "hibernate"}));
-        // Not Omarchy, no hyprlock, no idle daemon: loginctl is here, but
-        // lock-session would only ask logind and nothing would answer -- so
-        // nothing can lock (no row; a run runs nothing).
-        SFacts plain = f;
-        plain.omarchy = false;
-        CHECK(argvFor(EAction::Lock, plain).empty());
-        plain.lockHandler = true;
-        CHECK(argvFor(EAction::Lock, plain) == (V{B + "loginctl", "lock-session"}));
     }
     {
         // No systemctl (a non-systemd logind, elogind): loginctl for all of it.
@@ -216,9 +184,6 @@ int main() {
         CHECK(argvFor(EAction::Restart, f) == (V{B + "loginctl", "reboot"}));
         CHECK(argvFor(EAction::ShutDown, f) == (V{B + "loginctl", "poweroff"}));
         CHECK(argvFor(EAction::Hibernate, f) == (V{B + "loginctl", "hibernate"}));
-        // Omarchy said yes but its commands are not here: the fallbacks.
-        f.omarchy = true;
-        CHECK(argvFor(EAction::ShutDown, f) == (V{B + "loginctl", "poweroff"}));
         // A session id that is not a plain word is never passed on.
         f.sessionId = "3; touch /tmp/x";
         CHECK(argvFor(EAction::Logout, f).empty());
@@ -242,7 +207,7 @@ int main() {
         // Nothing installed: no command, so no row.
         const fs::path EMPTY = g_root / "empty";
         fs::create_directories(EMPTY);
-        const SFacts f{.omarchy = true, .lockHandler = true, .uwsm = true, .sessionId = "3", .resolve = resolverFor(EMPTY)};
+        const SFacts f{.lockHandler = true, .uwsm = true, .sessionId = "3", .resolve = resolverFor(EMPTY)};
         for (const auto A : ALL)
             CHECK(argvFor(A, f).empty());
         CHECK(argvFor(EAction::None, f).empty());
@@ -380,7 +345,7 @@ int main() {
         const fs::path HOME   = g_root / "run-home";
         fs::create_directories(CANARY);
         fs::create_directories(HOME);
-        for (const char* N : {"omarchy-system", "omarchy-system-lock", "loginctl", "systemctl", "hyprctl", "hyprlock"})
+        for (const char* N : {"loginctl", "systemctl", "hyprctl", "hyprlock"})
             stub(BIN, N);
         setenv("PATH", BIN.c_str(), 1);
         setenv("HOME", HOME.c_str(), 1);
@@ -389,39 +354,32 @@ int main() {
 
         setHost({
             .enabled      = [] { return g_enabled; },
-            .omarchy      = [] { return g_omarchy; },
             .luaConfig    = [] { return g_lua; },
             .lockHandler  = [] { return g_lockHandler; },
             .canHibernate = [] { return g_hibernate; },
             .log          = [](const std::string&) {},
         });
 
-        // The guard: every program a run could start is one of the stubs.
-        const auto inScratch = [&](const V& argv) { return !argv.empty() && argv[0].starts_with(BIN.string() + "/"); };
-        for (const auto A : ALL) {
-            for (bool om : {false, true}) {
-                g_omarchy = om;
-                const auto ARGV = argvFor(A, currentFacts());
-                if (!inScratch(ARGV)) {
-                    std::printf("ABORT: %s resolved outside the scratch tree\n", ARGV.empty() ? "?" : ARGV[0].c_str());
-                    fs::remove_all(g_root);
-                    return 2;
-                }
-            }
-        }
-
+        // Re-check the exact stub before every spawn, including after PATH changes.
         const auto runAndRead = [&](EAction a, const std::string& stubName) {
+            const auto ARGV = argvFor(a, currentFacts());
+            if (ARGV.empty() || ARGV.front() != (BIN / stubName).string()) {
+                std::printf("ABORT: expected the %s stub in the scratch tree\n", stubName.c_str());
+                fs::remove_all(g_root);
+                std::exit(2);
+            }
             fs::remove(CANARY / stubName);
             V ran;
             CHECK(run(a, &ran));
-            CHECK(inScratch(ran));
+            CHECK(ran == ARGV);
             const V GOT = readCanary(CANARY / stubName);
             CHECK(GOT == ran);
             return GOT;
         };
 
         // Plain Hyprland, Lua config, an idle daemon running.
-        g_omarchy = false, g_lua = true, g_lockHandler = true;
+        g_lua = true;
+        g_lockHandler = true;
         const auto B = BIN.string() + "/";
         CHECK(runAndRead(EAction::Lock, "loginctl") == (V{B + "loginctl", "lock-session"}));
         CHECK(runAndRead(EAction::Restart, "systemctl") == (V{B + "systemctl", "reboot"}));
@@ -431,23 +389,15 @@ int main() {
             CHECK(runAndRead(EAction::Logout, "hyprctl") == (V{B + "hyprctl", "eval", "return hl.dispatch(hl.dsp.exit())"}));
         g_lockHandler = false;
         CHECK(runAndRead(EAction::Lock, "hyprlock") == V{B + "hyprlock"});
-        // Omarchy.
-        g_omarchy = true;
-        CHECK(runAndRead(EAction::Lock, "omarchy-system-lock") == V{B + "omarchy-system-lock"});
-        CHECK(runAndRead(EAction::Logout, "omarchy-system") == (V{B + "omarchy-system", "logout"}));
-        CHECK(runAndRead(EAction::Restart, "omarchy-system") == (V{B + "omarchy-system", "reboot"}));
-        CHECK(runAndRead(EAction::ShutDown, "omarchy-system") == (V{B + "omarchy-system", "shutdown"}));
         // Nothing to run with: refused, nothing spawned.
         CHECK(!run(EAction::None));
-        // NOTHING HERE CAN LOCK (marketplace review, 2026-12-04): no Omarchy,
-        // no hyprlock, no idle daemon -- loginctl alone. No Lock row, and a
+        // With only loginctl and no idle daemon, hide the Lock row. A
         // Lock run (the row from before the daemon quit) spawns nothing and
         // answers false, which keeps the overview up (activatePowerRow).
         {
             const fs::path ONLY = g_root / "loginctl-only";
             stub(ONLY, "loginctl");
             setenv("PATH", ONLY.c_str(), 1);
-            g_omarchy = false, g_lockHandler = false;
             fs::remove(CANARY / "loginctl");
             V ran;
             CHECK(rows("lock").empty());
@@ -466,19 +416,17 @@ int main() {
             }
             g_lockHandler = false;
             setenv("PATH", BIN.c_str(), 1);
-            g_omarchy = true;
         }
 
         // The rows a query gets: kind Action, no command kept in the row,
         // the action, and this machine's command as the subtitle.
-        g_omarchy = true;
         auto R = rows("shut down");
         CHECK(R.size() == 1 && R[0].name == "Shut Down" && R[0].power == static_cast<uint8_t>(EAction::ShutDown) && R[0].id == "power.shutdown");
-        CHECK(R.size() == 1 && R[0].actionCommand.empty() && R[0].description == "omarchy-system shutdown" && R[0].icon == "system-shutdown");
+        CHECK(R.size() == 1 && R[0].actionCommand.empty() && R[0].description == "systemctl poweroff" && R[0].icon == "system-shutdown");
         CHECK(R.size() == 1 && R[0].kind == SearchBackend::EItemKind::Action);
         CHECK(rows("lockscreen wallpaper").empty());
-        CHECK(rows("lock").size() == 1 && rows("lock")[0].description == "omarchy-system-lock");
-        CHECK(rows("logout").size() == 1 && rows("logout")[0].description == "omarchy-system logout");
+        CHECK(rows("lock").size() == 1 && rows("lock")[0].description == "hyprlock");
+        CHECK(rows("logout").size() == 1 && rows("logout")[0].description == "hyprctl exit");
         CHECK(rows("reboot").size() == 1 && rows("reboot")[0].name == "Restart");
         // Hibernate only while logind says yes.
         g_hibernate = 1;
@@ -498,7 +446,7 @@ int main() {
         for (const std::string Q : {"shutdown", "shut d", "lock", "sign out", "reboot", "power off"}) {
             for (const auto& IT : rows(Q)) {
                 const auto ARGV = argvFor(static_cast<EAction>(IT.power), currentFacts());
-                static const std::set<std::string> FIXED = {"lock-session", "logout", "reboot", "shutdown", "poweroff", "hibernate", "stop", "eval",
+                static const std::set<std::string> FIXED = {"lock-session", "reboot", "poweroff", "hibernate", "stop", "eval",
                                                             "dispatch", "exit", "return hl.dispatch(hl.dsp.exit())", "terminate-session", "7"};
                 for (size_t i = 1; i < ARGV.size(); ++i)
                     CHECK(FIXED.contains(ARGV[i]));
@@ -507,7 +455,6 @@ int main() {
         }
         CHECK(!fs::exists(g_root / "pwned"));
         // No stub was run by anything but the calls above.
-        g_omarchy = false;
         CHECK(rows("restart").size() == 1 && rows("restart")[0].description == "systemctl reboot");
         // No systemctl here: loginctl.
         fs::remove(BIN / "systemctl");
