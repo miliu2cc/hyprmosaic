@@ -18,3 +18,6 @@ tests/gates/*/slate.log
 /build.log
 docs/port057/errors.txt
 docs/port057/open.md
+
+# nix build result symlink
+/result
