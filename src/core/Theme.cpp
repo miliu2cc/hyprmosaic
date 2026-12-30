@@ -15,14 +15,9 @@ static CHyprColor colorFromArgb(uint32_t argb, float alphaOverride = -1.F) {
 //
 // Six roles -- background, foreground, muted, accent, selection, urgent -- and
 // the first answer wins, per role (the keys' registration, above, has the list):
-// theme:<role> key > theme:palette_file > Omarchy's colors.toml (on Omarchy
-// only) > derived from Hyprland's live values. The FILE half is SPalette: one
-// parse of whichever file applies, cached on its path and mtime.
-//
-// Omarchy's colors.toml keeps the exact semantics every earlier build had: a
-// role the file omits takes the fixed default below (the old
-// SOmarchyThemeColors initialisers), and the file counts as having it. A
-// palette_file does NOT: a role it omits falls through to the derivation, so a
+// theme:<role> key > theme:palette_file > derived from Hyprland's live values.
+// The FILE half is SPalette: one parse of whichever file applies, cached on its
+// path and mtime. A role the file omits falls through to the derivation, so a
 // pywal file with no "selection" still gets a sensible one.
 using SPalette = Hyprdrive::PaletteFile::SPalette;
 
@@ -106,27 +101,14 @@ static std::string expandHome(std::string path) {
     return path;
 }
 
-// Which file the palette comes from: theme:palette_file when set, else
-// Omarchy's colors.toml ON OMARCHY ONLY (Integration.hpp -- fedora's hyprtest
-// has the state files and no Omarchy, and a vanilla box that once had Omarchy
-// keeps them), else none. `omarchy` says which rules apply to what is read.
-static std::string paletteFilePath(bool& omarchy) {
-    omarchy = false;
-    if (auto file = expandHome(pluginString("plugin:hyprmosaic:theme:palette_file")); !file.empty())
-        return file;
-    if (!Hyprdrive::Integration::omarchy())
-        return {};
-    omarchy                 = true;
-    const char* const STATE = std::getenv("XDG_STATE_HOME");
-    const char* const HOME  = std::getenv("HOME");
-    return (STATE && *STATE) ? std::string{STATE} + "/omarchy/current/theme/colors.toml" :
-        (HOME && *HOME)      ? std::string{HOME} + "/.local/state/omarchy/current/theme/colors.toml" :
-                               std::string{};
+// Which file the palette comes from: theme:palette_file when set, else none.
+static std::string paletteFilePath() {
+    return expandHome(pluginString("plugin:hyprmosaic:theme:palette_file"));
 }
 
-// Omarchy writes the active palette into colors.toml on `omarchy theme set`
-// and reloads Hyprland. Cached on mtime so a frame does not reopen the file,
-// and the mtime itself behind THEME_POLL_MS so a frame does not stat it either.
+// The palette file may change on disk. Cached on mtime so a frame does not
+// reopen the file, and the mtime itself behind THEME_POLL_MS so a frame does
+// not stat it either.
 //
 // `last` is what the previous FULL check resolved to, and the throttled path
 // returns exactly that -- handing back `cachedTheme` would resurrect a palette
@@ -144,15 +126,14 @@ static const SPalette& palette() {
     if (seenGeneration == g_themeGeneration && std::chrono::duration<float, std::milli>(NOW - checkedAt).count() < THEME_POLL_MS)
         return *last;
 
-    // A reload can change WHICH file applies (palette_file, the integration),
-    // not just its contents: a new generation re-parses whatever it lands on.
+    // A reload can change WHICH file applies (palette_file), not just its
+    // contents: a new generation re-parses whatever it lands on.
     const bool NEWGEN = seenGeneration != g_themeGeneration;
     checkedAt         = NOW;
     seenGeneration    = g_themeGeneration;
     last              = &NONE;
 
-    bool              omarchy = false;
-    const std::string PATH    = paletteFilePath(omarchy);
+    const std::string PATH = paletteFilePath();
     if (PATH.empty())
         return NONE;
 
@@ -175,9 +156,7 @@ static const SPalette& palette() {
 
     bool              explicitMode = false;
     const std::string TEXT{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
-    // Omarchy's file is colors.toml by definition; a palette_file may be any
-    // of the three shapes (PaletteFile.hpp sniffs which).
-    cachedTheme = omarchy ? Hyprdrive::PaletteFile::parseKeyValues(TEXT, explicitMode) : Hyprdrive::PaletteFile::parse(TEXT, explicitMode);
+    cachedTheme = Hyprdrive::PaletteFile::parse(TEXT, explicitMode);
 
     if (!explicitMode && cachedTheme.hasBg) {
         const float r = sc<float>((cachedTheme.background >> 16) & 0xFF) / 255.F;
@@ -187,15 +166,7 @@ static const SPalette& palette() {
         cachedTheme.isLight = (LUMA > 0.55F);
     }
 
-    if (omarchy) {
-        // The old colors.toml rules, verbatim: a missing fg/muted follows the
-        // mode, and every role counts as present (with its fixed default).
-        if (!cachedTheme.hasFg)
-            cachedTheme.foreground = cachedTheme.isLight ? 0xFF141414u : 0xFFFAFCFBu;
-        if (!cachedTheme.hasMuted)
-            cachedTheme.muted = cachedTheme.isLight ? 0xFF606060u : 0xFF8A8588u;
-        cachedTheme.hasBg = cachedTheme.hasFg = cachedTheme.hasMuted = cachedTheme.hasAccent = cachedTheme.hasSel = true;
-    } else if (!explicitMode && !cachedTheme.hasBg) {
+    if (!explicitMode && !cachedTheme.hasBg) {
         // A palette file with no background: its light/dark is the plate's.
         const auto BG       = colorFromArgb(sc<uint32_t>(*valueRef<Hyprlang::INT>("misc:background_color")));
         cachedTheme.isLight = relLuma(BG) > 0.55F;
@@ -414,12 +385,11 @@ CHyprColor highlightColor() {
     // The window border -- when it is a CHOICE. Hyprland's compiled-in
     // active_border is plain white, and a config that never set it drew every
     // card, plate and dock outline in the overview as a white frame (the
-    // "plain white outline frames" of docs/native/SETUP-REPORT.md). Omarchy
-    // always sets it, so this changes nothing there.
+    // "plain white outline frames" of docs/native/SETUP-REPORT.md).
     static auto& ACCENT = valueRef<::Config::IComplexConfigValue>("general:col.active_border");
     const auto*  G      = gradientPtr(ACCENT);
     static SSetByUser ACTIVESET{"general:col.active_border"};
-    if (G && !G->m_colors.empty() && (Hyprdrive::Integration::omarchy() || setByUser(ACTIVESET)))
+    if (G && !G->m_colors.empty() && setByUser(ACTIVESET))
         return G->m_colors[0];
 
     if (const auto& T = palette(); T.valid && T.hasAccent)
@@ -471,14 +441,8 @@ float themeRoundingPower() {
 //   plugin:hyprmosaic:font            the plugin's own pin
 //   misc:font_family                 when pinned -- Hyprland's unset default is
 //                                    "Sans", which is nobody's choice
-//   Omarchy                          `omarchy font set` writes
-//                                    ~/.config/fontconfig/fonts.conf so the
-//                                    "monospace" alias resolves to the chosen
-//                                    family; its first <string> is that family
-//                                    (unchanged from every earlier build)
-//   anything else                    fontconfig's own answer for "monospace"
-//                                    (Fonts::matchFamily), aliases, rejects
-//                                    and all -- not a regex over a file
+//   fontconfig's own answer          Fonts::matchFamily("monospace"), aliases,
+//                                    rejects and all
 //
 // Behind THEME_POLL_MS, and by reference. This runs inside OverviewRender::text()
 // for every caller that does not pin a family -- which is most of them -- so it
@@ -487,9 +451,6 @@ float themeRoundingPower() {
 // on a reload, and a reload invalidates this.
 const std::string& themeFontFamily() {
     static std::string     resolved{"monospace"};   // what the last full check answered
-    static std::string     parsed;                  // last successful fonts.conf parse
-    static std::string     parsedPath;
-    static time_t          parsedMtime = 0;
     static std::string     matched;                 // Fonts::matchFamily("monospace"), per generation
     static uint64_t        matchedGeneration = 0;
     static Time::steady_tp checkedAt{};
@@ -515,57 +476,12 @@ const std::string& themeFontFamily() {
 
     resolved = "monospace";
 
-    if (!Hyprdrive::Integration::omarchy()) {
-        if (matchedGeneration != g_themeGeneration) {
-            matchedGeneration = g_themeGeneration;
-            matched           = Hyprdrive::Fonts::matchFamily("monospace");
-        }
-        if (!matched.empty())
-            resolved = matched;
-        return resolved;
+    if (matchedGeneration != g_themeGeneration) {
+        matchedGeneration = g_themeGeneration;
+        matched           = Hyprdrive::Fonts::matchFamily("monospace");
     }
-
-    const char* const CFG  = std::getenv("XDG_CONFIG_HOME");
-    const char* const HOME = std::getenv("HOME");
-    const std::string PATH = (CFG && *CFG)  ? std::string{CFG} + "/fontconfig/fonts.conf" :
-                             (HOME && *HOME) ? std::string{HOME} + "/.config/fontconfig/fonts.conf" :
-                                               std::string{};
-    if (PATH.empty())
-        return resolved;
-
-    struct stat st {};
-    if (stat(PATH.c_str(), &st) != 0)
-        return resolved;
-
-    if (parsedPath == PATH && parsedMtime == st.st_mtime && !parsed.empty()) {
-        resolved = parsed;
-        return resolved;
-    }
-
-    parsedPath  = PATH;
-    parsedMtime = st.st_mtime;
-    parsed      = "monospace";
-
-    std::ifstream in{PATH};
-    if (!in) {
-        resolved = parsed;
-        return resolved;
-    }
-
-    static const std::regex RE{R"(<string>([^<]+)</string>)"};
-    std::string             line;
-    while (std::getline(in, line)) {
-        std::smatch match;
-        if (!std::regex_search(line, match, RE))
-            continue;
-        const auto NAME = match[1].str();
-        if (NAME.empty() || NAME == "monospace")
-            continue;
-        parsed = NAME;
-        break;
-    }
-
-    resolved = parsed;
+    if (!matched.empty())
+        resolved = matched;
     return resolved;
 }
 
@@ -647,18 +563,10 @@ CHyprColor dockIndicatorColor() {
 }
 
 // Overview chrome (dock, search, strip, results) follows unfocused window
-// opacity. On Omarchy that is its default-opacity rule from
-// ~/.config/hypr/windows.lua (`0.985 override 0.85 override`) on top of
-// decoration:inactive_opacity. Off Omarchy there is no such rule (user,
-// 2026-10-15: native "still tries to adopt omarchy's opacity settings instead
-// of hyprland's"): Hyprland's own decoration:inactive_opacity, alone.
+// opacity: Hyprland's decoration:inactive_opacity.
 static float chromeWindowOpacity() {
-    static constexpr float OMARCHY_DEFAULT_OPACITY = 0.85F;
     static auto& VAL      = valueRef<Hyprlang::FLOAT>("decoration:inactive_opacity");
-    const float  INACTIVE = std::clamp(sc<float>(*VAL), 0.F, 1.F);
-    if (!Hyprdrive::Integration::omarchy())
-        return INACTIVE;
-    return std::clamp(OMARCHY_DEFAULT_OPACITY * INACTIVE, 0.F, 1.F);
+    return std::clamp(sc<float>(*VAL), 0.F, 1.F);
 }
 
 // THE TERMINAL'S GLASS (user, 2026-10-16: the dock, search, results and strip

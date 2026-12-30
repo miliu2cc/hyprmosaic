@@ -124,34 +124,31 @@ static void registerConfigValuesFor() {
     //   1. its key below, when set (alpha 0, the default, = unset);
     //   2. theme:palette_file, when set (colors.toml-style key = "#hex" lines,
     //      a pywal colors.json or a matugen JSON export);
-    //   3. on Omarchy (Integration::omarchy()), the current theme's
-    //      colors.toml -- exactly what every build before this one read;
-    //   4. otherwise derived from Hyprland's own live values:
+    //   3. otherwise derived from Hyprland's own live values:
     //      misc:background_color, general:col.active_border /
     //      col.inactive_border, group:groupbar:text_color -- each only where
     //      it still reads against the background.
     // A reload re-resolves all of it (invalidateThemeCache), so a theme tool
     // that rewrites the file and runs `hyprctl reload` retints every surface.
-    addKey(makeShared<CColorValue>(KEY("theme:background"), "palette: plate/background colour (alpha 0 = palette file, Omarchy colors.toml, else misc:background_color)",
+    addKey(makeShared<CColorValue>(KEY("theme:background"), "palette: plate/background colour (alpha 0 = palette file, else misc:background_color)",
                                    (Hyprlang::INT)0));
     addKey(makeShared<CColorValue>(KEY("theme:foreground"),
-                                   "palette: text colour (alpha 0 = palette file, Omarchy colors.toml, else group:groupbar:text_color if it reads on the background, else white/near-black)",
+                                   "palette: text colour (alpha 0 = palette file, else group:groupbar:text_color if it reads on the background, else white/near-black)",
                                    (Hyprlang::INT)0));
-    addKey(makeShared<CColorValue>(KEY("theme:muted"), "palette: secondary text (alpha 0 = palette file, Omarchy colors.toml, else general:col.inactive_border if it reads, else a fg/bg mix)",
+    addKey(makeShared<CColorValue>(KEY("theme:muted"), "palette: secondary text (alpha 0 = palette file, else general:col.inactive_border if it reads, else a fg/bg mix)",
                                    (Hyprlang::INT)0));
-    addKey(makeShared<CColorValue>(KEY("theme:accent"), "palette: accent for headings, rings and badges (alpha 0 = palette file, Omarchy colors.toml, else the highlight colour)",
+    addKey(makeShared<CColorValue>(KEY("theme:accent"), "palette: accent for headings, rings and badges (alpha 0 = palette file, else the highlight colour)",
                                    (Hyprlang::INT)0));
-    addKey(makeShared<CColorValue>(KEY("theme:selection"), "palette: selected-row fill (alpha 0 = palette file, Omarchy colors.toml, else the highlight at 35%)",
+    addKey(makeShared<CColorValue>(KEY("theme:selection"), "palette: selected-row fill (alpha 0 = palette file, else the highlight at 35%)",
                                    (Hyprlang::INT)0));
-    addKey(makeShared<CColorValue>(KEY("theme:urgent"), "palette: destructive/urgent colour (alpha 0 = palette file, Omarchy colors.toml red, else a soft red)",
+    addKey(makeShared<CColorValue>(KEY("theme:urgent"), "palette: destructive/urgent colour (alpha 0 = palette file, else a soft red)",
                                    (Hyprlang::INT)0));
     addKey(makeShared<CStringValue>(KEY("theme:palette_file"),
                                     "palette file for the theme:* roles: colors.toml-style (key = \"#hex\"), pywal colors.json or matugen JSON; ~ expands; empty = none",
                                     Hyprlang::STRING{""}));
     // THE FONT (A14, P2-9). Empty = misc:font_family when it is pinned (not
-    // Hyprland's "Sans" default), else the Omarchy monospace on Omarchy
-    // (fonts.conf, as before), else what fontconfig resolves "monospace" to.
-    addKey(makeShared<CStringValue>(KEY("font"), "font family for overview/dock text; empty = misc:font_family if set, else the fontconfig monospace (Omarchy: omarchy font set)",
+    // Hyprland's "Sans" default), else what fontconfig resolves "monospace" to.
+    addKey(makeShared<CStringValue>(KEY("font"), "font family for overview/dock text; empty = misc:font_family if set, else the fontconfig monospace",
                                     Hyprlang::STRING{""}));
     // THE GLYPH FONT (A15, P1-6; Glyphs.hpp, Fonts.hpp).
     addKey(makeShared<CStringValue>(KEY("glyph_font"),
@@ -741,14 +738,14 @@ static void registerConfigValuesFor() {
     addKey(makeShared<CStringValue>(KEY("dock:trash_papers"), "dock: what fills hyprmosaic's full Trash -- white or color", Hyprlang::STRING{"white"}));
 
     addKey(makeShared<CColorValue>(KEY("dock:background_color"),
-                                   "hyprgnomedock: pill hue (alpha 0 = theme:background, else the palette file's background, else misc:background_color -- on Omarchy its theme's; opacity is background_opacity)",
+                                   "hyprgnomedock: pill hue (alpha 0 = theme:background, else the palette file's background, else misc:background_color; opacity is background_opacity)",
                                    (Hyprlang::INT)0));
-    // -1 follows unfocused windows: decoration:inactive_opacity (on Omarchy times
-    // its default-opacity 0.85), the same glass as idle windows.
+    // -1 follows unfocused windows: decoration:inactive_opacity, the same glass
+    // as idle windows.
     // A pin of 0.19 was Dash-to-Dock glass; without window blur that left
     // the pill almost invisible.
     addKey(makeShared<CFloatValue>(KEY("dock:background_opacity"),
-                                   "hyprgnomedock: pill alpha (-1 = follow unfocused windows: decoration:inactive_opacity, times Omarchy's default-opacity 0.85 on Omarchy)", -1.F,
+                                   "hyprgnomedock: pill alpha (-1 = follow unfocused windows: decoration:inactive_opacity)", -1.F,
                                    luaRange(-1.F, 1.F)));
     // X29. The dock's frost is blur-my-shell's `[dash-to-dock]`, not the desktop's
     // window blur: sigma 30, brightness 0.60, live (static-blur false), and no

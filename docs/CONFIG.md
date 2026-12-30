@@ -23,7 +23,7 @@ Prefix: `plugin:hyprmosaic:`
 | `gesture_detent_label` | int | `1` | 0 .. 1 | show the workspace name pill on the card the workspace drag is settling on |
 | `gesture_detent_sound` | string | `"~/.local/bin/keystroke-click"` |  | executable run once per workspace boundary crossed during the drag; empty = silent, missing file = silent |
 | `col_highlight` | color/gradient | `rgba(0, 0, 0, 0)` |  | colour of the selection/hover highlights; unset falls back to theme:accent, then general:col.active_border |
-| `font` | string | `""` |  | font family for overview/dock text; empty = misc:font_family if set, else the fontconfig monospace (Omarchy: omarchy font set) |
+| `font` | string | `""` |  | font family for overview/dock text; empty = misc:font_family if set, else the fontconfig monospace |
 | `glyph_font` | string | `"auto"` |  | font for menu/search glyphs: auto (an installed Nerd/Symbols font that covers them), builtin (hyprmosaic's own drawn icons), or a family name |
 | `scale` | float | `0.82` | 0.1 .. 0.9 | overview scale |
 | `anim_scale` | float | `1` | 0 .. 100 | global animation slowdown; 1 = normal, 10 = ten times slower, 0 = snap |
@@ -142,8 +142,8 @@ Prefix: `plugin:hyprmosaic:dock:`
 | `trash_icon` | string | `"hyprmosaic"` |  | dock: the Trash's icon -- hyprmosaic (its own artwork), gtk, or omarchy (the Omarchy theme's; gtk elsewhere) |
 | `trash_style` | string | `"auto"` |  | dock: hyprmosaic Trash glass -- auto (follows the theme), light, dark or clear |
 | `trash_papers` | string | `"white"` |  | dock: what fills hyprmosaic's full Trash -- white or color |
-| `background_color` | color | `0` |  | hyprgnomedock: pill hue (alpha 0 = theme:background, else the palette file's background, else misc:background_color -- on Omarchy its theme's; opacity is background_opacity) |
-| `background_opacity` | float | `-1` | -1 .. 1 | hyprgnomedock: pill alpha (-1 = follow unfocused windows: decoration:inactive_opacity, times Omarchy's default-opacity 0.85 on Omarchy) |
+| `background_color` | color | `0` |  | hyprgnomedock: pill hue (alpha 0 = theme:background, else the palette file's background, else misc:background_color; opacity is background_opacity) |
+| `background_opacity` | float | `-1` | -1 .. 1 | hyprgnomedock: pill alpha (-1 = follow unfocused windows: decoration:inactive_opacity) |
 | `blur_size` | int | `-1` | -1 .. 64 | hyprgnomedock: blur size (-1 = follow decoration:blur:size) |
 | `blur_passes` | int | `-1` | -1 .. 10 | hyprgnomedock: blur passes (-1 = follow decoration:blur:passes) |
 | `blur_brightness` | float | `-1` | -1 .. 2 | hyprgnomedock: blur brightness (blur-my-shell brightness; -1 = follow decoration:blur:brightness) |
@@ -168,12 +168,12 @@ Prefix: `plugin:hyprmosaic:theme:`
 
 | key | type | default | range | description |
 | --- | --- | --- | --- | --- |
-| `background` | color | `0` |  | palette: plate/background colour (alpha 0 = palette file, Omarchy colors.toml, else misc:background_color) |
-| `foreground` | color | `0` |  | palette: text colour (alpha 0 = palette file, Omarchy colors.toml, else group:groupbar:text_color if it reads on the background, else white/near-black) |
-| `muted` | color | `0` |  | palette: secondary text (alpha 0 = palette file, Omarchy colors.toml, else general:col.inactive_border if it reads, else a fg/bg mix) |
-| `accent` | color | `0` |  | palette: accent for headings, rings and badges (alpha 0 = palette file, Omarchy colors.toml, else the highlight colour) |
-| `selection` | color | `0` |  | palette: selected-row fill (alpha 0 = palette file, Omarchy colors.toml, else the highlight at 35%) |
-| `urgent` | color | `0` |  | palette: destructive/urgent colour (alpha 0 = palette file, Omarchy colors.toml red, else a soft red) |
+| `background` | color | `0` |  | palette: plate/background colour (alpha 0 = palette file, else misc:background_color) |
+| `foreground` | color | `0` |  | palette: text colour (alpha 0 = palette file, else group:groupbar:text_color if it reads on the background, else white/near-black) |
+| `muted` | color | `0` |  | palette: secondary text (alpha 0 = palette file, else general:col.inactive_border if it reads, else a fg/bg mix) |
+| `accent` | color | `0` |  | palette: accent for headings, rings and badges (alpha 0 = palette file, else the highlight colour) |
+| `selection` | color | `0` |  | palette: selected-row fill (alpha 0 = palette file, else the highlight at 35%) |
+| `urgent` | color | `0` |  | palette: destructive/urgent colour (alpha 0 = palette file, else a soft red) |
 | `palette_file` | string | `""` |  | palette file for the theme:* roles: colors.toml-style (key = "#hex"), pywal colors.json or matugen JSON; ~ expands; empty = none |
 
 ## `search`
