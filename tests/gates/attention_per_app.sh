@@ -23,7 +23,7 @@ source "$(dirname "$0")/lib.sh"
 gate_begin apa
 control_build "a build of rel/1.9.69 (c99784d), before the per-app attention checks"
 rig_start
-cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_mode="off"}}}}'
 go 2; kw kitty 700 450; go 1; kw appz 700 450; kw appz2 600 400; sleep 1.5
 KITTY=$(addr_of kitty); APPZ2=$(addr_of appz2)
 dm() { dbg dockmenu; }

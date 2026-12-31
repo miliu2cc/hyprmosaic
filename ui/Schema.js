@@ -150,8 +150,8 @@ var sections = [
     cards: [
       { title: "Visibility", rows: [
         { type: "toggle", key: P + "dock:enabled", label: "Show the dock" },
-        { type: "toggle", key: P + "dock:autohide", label: "Autohide", when: "dockOn",
-          desc: "Stay out of sight until the pointer presses the bottom edge." },
+        { type: "choice", key: P + "dock:hide_mode", label: "Hide mode", when: "dockOn",
+          desc: "Off keeps the dock visible. Auto hides it only while a window or Mosaic miniature overlaps it. Always hides it until the pointer reaches the bottom edge." },
         { type: "toggle", key: P + "dock:show_while_zoomed", label: "Show dock while zoomed out", when: "dockOn",
           desc: "While an infinite canvas is zoomed out (holding Super, a click on the desktop, or three fingers) the dock is out, so you can click, drag from its previews and use its menus. Off, it hides and shows as usual." },
         { type: "toggle", key: P + "dock:super_reveals_over_fullscreen", label: "Super shows the dock over fullscreen", when: "dockOn",
@@ -161,7 +161,7 @@ var sections = [
         { type: "toggle", key: P + "dock:hide_over_games", label: "Keep it away from games", when: "fsDockGames",
           desc: "Over other fullscreen apps the dock reveals as usual." },
         { type: "toggle", key: P + "dock:windows_make_room", label: "Windows make room", when: "roomApplies",
-          desc: "With autohide off, tiled windows under the dock shorten to clear it." },
+          desc: "With hide mode off, tiled windows under the dock shorten to clear it." },
         { type: "choice", key: P + "dock:monitor", label: "Show on", when: "dockOn",
           desc: "Put the dock on one screen only. While that screen is unplugged, the dock is on every screen." }
       ]},
@@ -280,7 +280,7 @@ var sections = [
         { type: "slider", key: P + "open_speed", label: "Overview open", min: 0.5, max: 8, step: 0.1, fmt: "deciseconds" },
         { type: "slider", key: P + "close_speed", label: "Overview close", min: 0.5, max: 8, step: 0.1, fmt: "deciseconds" },
         { type: "slider", key: P + "dock:minimize_ms", label: "Minimize flight", min: 0, max: 1200, step: 10, unit: "ms" },
-        { type: "slider", key: P + "dock:autohide_ms", label: "Dock autohide slide", min: 0, max: 800, step: 10, unit: "ms" },
+        { type: "slider", key: P + "dock:autohide_ms", label: "Dock hide/show slide", min: 0, max: 800, step: 10, unit: "ms" },
         { type: "slider", key: P + "mission_control_reflow_ms", label: "Grid reflow", min: 0, max: 1000, step: 10, unit: "ms",
           desc: "Tiles gliding to new slots as a search filters them." }
       ]},

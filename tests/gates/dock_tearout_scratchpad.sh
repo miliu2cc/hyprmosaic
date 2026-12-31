@@ -6,7 +6,7 @@
 # me to drag it into the scratchpad". The tear-out moved the window to the
 # desktop under the scratchpad and focused it there, which hides a special.
 #
-# Fixture: autohide off; "spx" in special:scratchpad; two "appa" windows on
+# Fixture: hide mode off; "spx" in special:scratchpad; two "appa" windows on
 # desktop 2; desktop 1 shown.
 #   1. scratchpad shown, an appa preview dragged up into it and let go: the
 #      scratchpad still shown, that window on special:scratchpad, focused
@@ -16,7 +16,7 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin dts
 rig_start
-cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_mode="off"}}}}'
 dm() { dbg dockmenu; }
 centre() { set -- $(echo "$1" | tr ',x' '  '); echo "$(( $1 + $3 / 2 )) $(( $2 + $4 / 2 ))"; }
 box_of() { dm | grep -o "$1 [-0-9]*,[-0-9]* [0-9]*x[0-9]*" | head -1 | awk '{print $(NF-1), $NF}'; }

@@ -68,7 +68,7 @@ chmod -R a+rX "$GOUT/data"
 # must not reach the rig user's real one (search_activate reads it).
 mkdir -p "$EV/state"; chmod 777 "$EV/state"
 rig_start --env "HYPRMOSAIC_IME_HELPER=$HELPER" --env "XDG_DATA_DIRS=$GOUT/data:/usr/local/share:/usr/share" --env "XDG_STATE_HOME=$EV/state"
-cfg '{general={layout="dwindle"}, plugin={hyprmosaic={dock={autohide=false}}}}'
+cfg '{general={layout="dwindle"}, plugin={hyprmosaic={dock={hide_mode="off"}}}}'
 
 ime() { dbg ime | grep -o 'hyprmosaic ime:.*'; }
 ik() { echo "$IM" | grep -o " $1=[^ ]*" | head -1 | cut -d= -f2-; }   # a key of the last ime snap

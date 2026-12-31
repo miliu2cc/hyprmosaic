@@ -47,7 +47,7 @@ gate_begin otm
 SU rm -rf "$GOUT/state" 2>/dev/null; rm -rf "$GOUT/state" 2>/dev/null   # a kept log dir of an earlier run holds its state
 mkdir -p "$GOUT/state"; chmod 777 "$GOUT/state"
 rig_start --env "XDG_STATE_HOME=$GOUT/state"
-cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_mode="off"}}}}'
 [ "$CONTROL" = 1 ] && cfg '{plugin={hyprmosaic={overview={tile_menu=false}}}}'
 source "$GATES_DIR/search.lib"; SN=
 

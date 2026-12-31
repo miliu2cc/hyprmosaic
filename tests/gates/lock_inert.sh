@@ -10,7 +10,7 @@
 # The window is tests/gates/lockclient.py (logs every key and keyboard enter
 # it gets); the locker is tests/gates/sessionlock.py (ext-session-lock-v1, one
 # solid lock surface per output, logs the keys the lock screen gets).
-# Asserts, dock autohide off, `game` focused:
+# Asserts, dock hide mode off, `game` focused:
 #   1. overview open, then the session locks: the overview closes, and once its
 #      close animation has ended keys typed reach the lock screen and NOT the
 #      game (no `key` and no `kbenter` in its log after the lock)
@@ -42,7 +42,7 @@ SU python3 -m pywayland.scanner -i /usr/share/wayland/wayland.xml \
     /usr/share/wayland-protocols/staging/ext-session-lock/ext-session-lock-v1.xml \
     -o "$GOUT/py/lcproto" >/dev/null 2>&1 || skip "pywayland scanner failed for hyprtest"
 rig_start
-cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_mode="off"}}}}'
 
 GL=$EV/game.log; LL=$EV/lock.log
 n() { grep -c "^$2" "$1" 2>/dev/null || true; }

@@ -5,7 +5,7 @@
 #    the same super+keybind functionality as I do in overview when I'm
 #    mousedover that window" [11-11]
 # Two windows of one app, pA (focused) and pB, on desktop 1; the dock shown
-# (autohide off); the user's binds are Lua's, as Omarchy's are: SUPER+F
+# (hide mode off); the user's binds are Lua's, as Omarchy's are: SUPER+F
 # fullscreen toggle, SUPER+W close. The pointer goes to the app's icon (from
 # `hyprmosaic:debug dockmenu`), the hover pane opens, then onto a cell.
 # Asserts:
@@ -28,7 +28,7 @@ source "$(dirname "$0")/lib.sh"
 gate_begin dpk
 control_build "a build without the dock-preview hover target (e8e89e7)"
 rig_start
-cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_mode="off"}}}}'
 ev 'hl.bind("SUPER + F", hl.dsp.window.fullscreen({ action = "toggle" }))'
 ev 'hl.bind("SUPER + W", hl.dsp.window.close())'
 # titled kitties running sleep: no shell retitles them, so each cell is named

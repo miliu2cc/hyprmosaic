@@ -121,6 +121,11 @@ QUICK_LOOK_APPS = [
     {"value": "sushi", "label": "Sushi"},
     {"value": "folio", "label": "Folio"},
 ]
+DOCK_HIDE_MODES = [
+    {"value": "off", "label": "Off"},
+    {"value": "auto", "label": "Auto"},
+    {"value": "always", "label": "Always"},
+]
 
 HOT_CORNERS = [
     {"value": "top-left", "label": "Top left"},
@@ -227,7 +232,7 @@ KEY_META = [
     _k(PLUGIN + "drag:hold_to_swap_ms", "int", "overview", 1500, min=500, max=4000),
     # Dock
     _k(PLUGIN + "dock:enabled", "bool", "dock", True),
-    _k(PLUGIN + "dock:autohide", "bool", "dock", True),
+    _k(PLUGIN + "dock:hide_mode", "enum", "dock", "auto", options=DOCK_HIDE_MODES),
     _k(PLUGIN + "dock:show_while_zoomed", "bool", "dock", True),
     _k(PLUGIN + "dock:super_reveals_over_fullscreen", "bool", "dock", True),
     _k(PLUGIN + "dock:hide_over_fullscreen", "bool", "dock", False),

@@ -5,7 +5,7 @@ for _, plugin in ipairs(hl.get_loaded_plugins()) do
     if plugin.name == "hyprmosaic" then
         hl.config({
             general = { layout = "mosaic" },
-            plugin = { hyprmosaic = { dock = { enabled = true, autohide = false } } },
+            plugin = { hyprmosaic = { dock = { enabled = true, hide_mode = "auto" } } },
         })
     end
 end

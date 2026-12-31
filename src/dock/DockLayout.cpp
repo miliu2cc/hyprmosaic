@@ -33,13 +33,6 @@ namespace DockDetail {
 // Motion::ESite::DOCK_REVEAL (MotionSites.hpp); direction is not a parameter,
 // because the curve does not depend on it.
 
-// dock:autohide and dock:autohide_ms, hot reads (Config.hpp): every frame.
-bool autohideOn() {
-    if (!Config::g_pluginKeysRegistered)
-        return false;
-    static auto& VAL = Config::valueRef<Hyprlang::INT>(KEY_AUTOHIDE);
-    return *VAL != 0;
-}
 int autohideMs() {
     if (!Config::g_pluginKeysRegistered)
         return 0;
@@ -55,7 +48,7 @@ float hiddenFraction(PHLMONITOR monitor) {
     // Overview owns the slide while it exists: the 3-finger swipe warps
     // openProgress every update, so the pill tracks the fingers the same way
     // the cards do. Super-tap uses the scale animation, same number.
-    if (const auto OV = scrollOverviewForMonitor(monitor); OV && autohideOn())
+    if (const auto OV = scrollOverviewForMonitor(monitor); OV && hidesDock())
         return 1.F - OV->openProgress();
 
     const auto& R  = g_reveal[monitor->m_id];
@@ -101,7 +94,7 @@ bool autohideAnimating(PHLMONITOR monitor) {
     // for as long as it was open (user, 2026-09-14). The overview's own scale
     // animation asks for the frames openProgress actually needs while it moves;
     // a flight still asks for its own.
-    if (const auto OV = scrollOverviewForMonitor(monitor); OV && autohideOn())
+    if (const auto OV = scrollOverviewForMonitor(monitor); OV && hidesDock())
         return R.pending || Flight::anyOn(monitor);
 
     // X54. A flight counts as animating: the window is mid-air toward the icon
@@ -393,6 +386,60 @@ bool superRevealingNow(PHLMONITOR monitor) {
     return IT != g_superReveal.end() && IT->second;
 }
 
+namespace {
+    CBox restingPillGlobal(PHLMONITOR monitor) {
+        if (!monitor)
+            return {};
+        const auto& L = baseLayout(monitor);
+        if (L.pill.w < 1 || L.pill.h < 1)
+            return {};
+        const double S = std::max(monitor->m_scale, 0.01F);
+        return CBox{L.pill.x / S + monitor->m_position.x, L.pill.y / S + monitor->m_position.y, L.pill.w / S, L.pill.h / S};
+    }
+
+    struct SDockOverlap {
+        bool covered   = false;
+        bool animating = false;
+    };
+
+    // auto hide mode: a visible window (or a Mosaic miniature, whose painted box
+    // is its window position) overlapping the dock's resting pill keeps the dock
+    // hidden. Windows still being laid out count for the wait for layout motion.
+    SDockOverlap dockOverlap(PHLMONITOR monitor) {
+        SDockOverlap OUT;
+        if (!monitor)
+            return OUT;
+        const CBox PILL = restingPillGlobal(monitor);
+        if (PILL.w < 1 || PILL.h < 1)
+            return OUT;
+        const auto WS = monitor->m_activeWorkspace;
+        if (!WS)
+            return OUT;
+
+        const auto workspaceAnimating = [](const PHLWORKSPACE& WS) {
+            return WS && ((WS->m_renderOffset && WS->m_renderOffset->isBeingAnimated()) || (WS->m_alpha && WS->m_alpha->isBeingAnimated()));
+        };
+        if (workspaceAnimating(WS) || workspaceAnimating(monitor->m_activeSpecialWorkspace))
+            OUT.animating = true;
+        OUT.animating = OUT.animating || Hyprdrive::Mosaic::miniaturesAnimating(monitor);
+
+        for (const auto& W : Desktop::windowState()->windows()) {
+            if (!W || !W->mapped() || W->isHidden() || W->m_workspace != WS || Minimize::isMinimized(W))
+                continue;
+            if ((W->m_realPosition && W->m_realPosition->isBeingAnimated()) || (W->m_realSize && W->m_realSize->isBeingAnimated()))
+                OUT.animating = true;
+            CBox BOX;
+            if (const auto MINI = Hyprdrive::Mosaic::miniatureBox(W); MINI)
+                BOX = *MINI;
+            else if (W->m_realPosition && W->m_realSize)
+                BOX = CBox{W->m_realPosition->value(), W->m_realSize->value()};
+            if (BOX.w > 1 && BOX.h > 1 && BOX.overlaps(PILL))
+                OUT.covered = true;
+        }
+        return OUT;
+    }
+}
+
 void updateAutohide(PHLMONITOR monitor, const STally& tally) {
     if (!monitor)
         return;
@@ -406,7 +453,7 @@ void updateAutohide(PHLMONITOR monitor, const STally& tally) {
     // While the overview exists the visual is driven by openProgress, not this
     // timer. Keep `from` at the current fraction so a later handoff (overview
     // gone) continues from wherever the swipe or scale animation left the pill.
-    if (const auto OV = scrollOverviewForMonitor(monitor); OV && autohideOn()) {
+    if (const auto OV = scrollOverviewForMonitor(monitor); OV && hidesDock()) {
         R.from = 1.F - OV->openProgress();
         // Visual is driven by openProgress while the overview exists. Pinning
         // shown=true here made a gesture close hand off as "hidden, but going
@@ -445,7 +492,7 @@ void updateAutohide(PHLMONITOR monitor, const STally& tally) {
         ::Hyprdrive::cancelSuperTap();
     }
 
-    if (!autohideOn()) {
+    if (!hidesDock()) {
         const bool PINNED = !AWAY || Flight::anyOn(monitor) || zoomHoldsDock(monitor);
         if (R.shown != PINNED) {
             R.from      = hiddenFraction(monitor);
@@ -456,6 +503,11 @@ void updateAutohide(PHLMONITOR monitor, const STally& tally) {
         R.pressure = 0.F;
         return;
     }
+
+    const bool  AUTO = intellihideOn();
+    SDockOverlap OVER;
+    if (AUTO)
+        OVER = dockOverlap(monitor);
 
     // X31 `show-dock-urgent-notify` true: an app demanding attention brings the
     // dock out on its own. It is ORed into BOTH branches below, not just the
@@ -551,6 +603,21 @@ void updateAutohide(PHLMONITOR monitor, const STally& tally) {
                     immediate = true;
                 }
             }
+        }
+    }
+
+    // auto (intellihide): show while unobstructed, hide while a window or
+    // miniature covers the resting pill. A short hide delay (the normal hide
+    // delay) lets a transient layout settle; showing waits for layout motion to
+    // finish so the dock does not pop up while a window is still moving out.
+    if (AUTO) {
+        if (!R.shown) {
+            if (!OVER.covered && !OVER.animating) {
+                want      = true;
+                immediate = true;
+            }
+        } else if (!OVER.covered) {
+            want = true;
         }
     }
 
@@ -662,5 +729,29 @@ SLayout layout(PHLMONITOR monitor) {
 namespace Hyprdrive::Dock {
     bool superRevealing(PHLMONITOR monitor) {
         return DockDetail::superRevealingNow(monitor);
+    }
+
+    EHideMode hideMode() {
+        if (!Config::g_pluginKeysRegistered)
+            return EHideMode::Off;
+        static auto& VAL  = Config::valueRef<std::string>(KEY_HIDE_MODE);
+        const auto&  MODE = *VAL;
+        if (MODE == "off")
+            return EHideMode::Off;
+        if (MODE == "always")
+            return EHideMode::Always;
+        return EHideMode::Auto;
+    }
+
+    bool hidesDock() {
+        return hideMode() != EHideMode::Off;
+    }
+
+    bool intellihideOn() {
+        return hideMode() == EHideMode::Auto;
+    }
+
+    bool alwaysHideOn() {
+        return hideMode() == EHideMode::Always;
     }
 }

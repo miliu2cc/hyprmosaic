@@ -27,7 +27,7 @@ source "$(dirname "$0")/lib.sh"
 gate_begin spn
 control_build "the rel/1.9.70 build before Never Move to Scratchpad (3cca8a0)"
 rig_start
-cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_mode="off"}}}}'
 ev 'hl.bind("SUPER + ALT + S", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))'
 sp() { ev "hl.dispatch(hl.dsp.window.move({ window = [[address:$1]], workspace = \"special:scratchpad\", follow = ${2:-false} }))"; }
 go 1; kw kitty 700 450; kw appz 600 400; kw s 600 400; sp "$(addr_of s)"; sleep 1.2

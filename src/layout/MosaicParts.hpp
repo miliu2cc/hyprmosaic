@@ -2416,7 +2416,7 @@ namespace Hyprdrive::Mosaic {
                 return std::nullopt;
             const auto SPACE = m_parent->space();
             CBox       AREA  = SPACE->workArea();
-            // THE DOCK'S BAND (dock:windows_make_room, autohide off): DockRoom
+            // THE DOCK'S BAND (dock:windows_make_room, hide mode off): DockRoom
             // shortens any tile under the pill after the fact, which would squash
             // the mosaic's bottom row out of its proportions. The mosaic keeps
             // out of that band instead -- one tile gap above the pill, the gap

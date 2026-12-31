@@ -64,7 +64,7 @@ hasicon() { grep -qF " icon $1 " "$GOUT/dockmenu.txt"; }
 fake() { local cls=$1 a0=$2 title=$3; shift 3; $R win env DISPLAY="$D" "$@" "$GOUT/fake_wine" "$cls" "$a0" "$title" 60 >/dev/null; }
 
 rig_start --home "$H"; go 1
-cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_mode="off"}}}}'
 wait_for 6 '[ -n "$(xdisplay)" ]' || { $R win env DISPLAY=:99 true >/dev/null 2>&1; wait_for 6 '[ -n "$(xdisplay)" ]'; }
 D=$(xdisplay); [ -n "$D" ] || skip "XWayland never announced a display"
 kw kk

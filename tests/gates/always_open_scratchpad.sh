@@ -5,7 +5,7 @@
 # scratchpad" (his pick: a third "Always Open in" chip). Exclusive with the
 # Empty Workspace chip and with Get Info's Never Move to Scratchpad.
 #
-# Fixture: autohide off, a state dir of its own, one "other" window and one
+# Fixture: hide mode off, a state dir of its own, one "other" window and one
 # kitty window on desktop 1.
 #   1. kitty's menu shows the Scratchpad chip, off; a click turns it on (the
 #      menu stays up), and kitty is in `scratchpad-apps`
@@ -21,7 +21,7 @@ gate_begin aos
 rig_start --env "XDG_STATE_HOME=/tmp/hl-$HL_NAME/state"
 SU mkdir -p "/tmp/hl-$HL_NAME/state/hyprmosaic"
 ST=/tmp/hl-$HL_NAME/state/hyprmosaic
-cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_mode="off"}}}}'
 go 1
 dm() { dbg dockmenu; }
 centre() { set -- $(echo "$1" | tr ',x' '  '); echo "$(( $1 + $3 / 2 )) $(( $2 + $4 / 2 ))"; }

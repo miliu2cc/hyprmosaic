@@ -41,7 +41,7 @@ gate_begin dmf
 control_build "a build of rel/1.9.69 (c99784d), before the filter and the per-row buttons"
 SHEETS=${SHEETS:-/tmp/hdg-dockmenu/sheets}; mkdir -p "$SHEETS"
 rig_start
-cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_mode="off"}}}}'
 kwt() { local n0; n0=$(nclients); $R win kitty -o cursor_blink_interval=0 -o remember_window_size=no -o initial_window_width=700 -o initial_window_height=450 --class "$1" --title "$2" >/dev/null
         wait_for 5 "[ \$(nclients) -gt $n0 ]" || echo "warn: $1/$2 never mapped"; }
 kwt appa alpha; kwt appa beta; kwt appa gamma; kwt appb solo; sleep 1.5

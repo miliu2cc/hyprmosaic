@@ -224,7 +224,7 @@ namespace Hyprdrive::Mosaic {
     // came to show the dock, and nothing under it takes the focus.
     bool pointerInDockBand(const Vector2D& p) {
         const auto MON = State::monitorState()->query().vec(p).run();
-        if (!MON || !Hyprdrive::Config::getValue<bool>("plugin:hyprmosaic:dock:autohide"))
+        if (!MON || !Hyprdrive::Dock::hidesDock())
             return false;
         const auto L = Hyprdrive::Dock::layout(MON);
         if (L.pill.width < 1 || L.pill.height < 1)

@@ -463,9 +463,12 @@ static void registerConfigValuesFor() {
     addKey(makeShared<CIntValue>(KEY("dock:minimize_ms"),
                                  "hyprgnomedock: minimize/restore flight duration, 0 to teleport (Y5: GNOME's MINIMIZE_WINDOW_ANIMATION_TIME)", 400,
                                  SIntValueOptions{.min = 0, .max = 2000}));
-    // X30. The reference's autohide numbers, verbatim. `intellihide` is false
-    // there and inert while off, so it is not a key here.
-    addKey(makeShared<CBoolValue>(KEY("dock:autohide"), "hyprgnomedock: hide the dock until the bottom edge is pressed (D2D autohide)", true));
+    // X30. off = pinned, auto = intellihide (hide while a window or miniature
+    // overlaps the resting pill), always = hide until the bottom edge is
+    // pressed.
+    addKey(makeShared<CStringValue>(KEY("dock:hide_mode"),
+                                    "dock visibility: off (always visible), auto (hide while a window or Mosaic miniature overlaps the dock), always (hide until the bottom edge is pressed)",
+                                    Hyprlang::STRING{"auto"}));
     // The owner, 2026-11-12 (issues #11, #12): the dock keeps away from games
     // by default, and hiding it from everything fullscreen is off by default.
     // An app checked in its Get Info keeps it away whatever these say
@@ -485,9 +488,9 @@ static void registerConfigValuesFor() {
                                   false));
     addKey(makeShared<CIntValue>(KEY("dock:show_delay_ms"), "hyprgnomedock: delay from the barrier trigger to the reveal (D2D show-delay)", 250,
                                  SIntValueOptions{.min = 0, .max = 5000}));
-    addKey(makeShared<CIntValue>(KEY("dock:hide_delay_ms"), "hyprgnomedock: delay from the pointer leaving to the hide (D2D hide-delay)", 200,
+    addKey(makeShared<CIntValue>(KEY("dock:hide_delay_ms"), "delay before the dock hides after the pointer leaves, or after auto mode sees a covering window", 200,
                                  SIntValueOptions{.min = 0, .max = 5000}));
-    addKey(makeShared<CIntValue>(KEY("dock:autohide_ms"), "hyprgnomedock: slide duration (D2D animation-time)", 200,
+    addKey(makeShared<CIntValue>(KEY("dock:autohide_ms"), "slide duration for the dock hiding and revealing", 200,
                                  SIntValueOptions{.min = 0, .max = 2000}));
     // X31. The dot's two numbers are GNOME SHELL's, not D2D's: the reference runs
     // `running-indicator-style` DEFAULT, which draws no dot of its own and leaves
@@ -625,7 +628,7 @@ static void registerConfigValuesFor() {
                                  "motion blur samples while the layout moves or resizes a window -- a dwindle retile, the scrolling tape, a window opening (0 = off); never an interactive drag", 16,
                                  SIntValueOptions{.min = 0, .max = 32}));
     addKey(makeShared<CBoolValue>(KEY("dock:windows_make_room"),
-                                  "dock: with autohide off, tiled windows that would sit under the dock are shortened to clear it (only those in the way)", true));
+                                  "dock: with hide mode off, tiled windows that would sit under the dock are shortened to clear it (only those in the way)", true));
     addKey(makeShared<CIntValue>(KEY("dock:minimize_motion_blur"),
                                  "dock: motion blur samples while a window flies into / out of its icon (0 = off), desktop and overview alike", 16,
                                  SIntValueOptions{.min = 0, .max = 32}));

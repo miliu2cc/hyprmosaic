@@ -35,7 +35,7 @@ shoot() {
 }
 setup() {
     rig_start
-    cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
+    cfg '{plugin={hyprmosaic={dock={hide_mode="off"}}}}'
     $R win kitty -o cursor_blink_interval=0 -o remember_window_size=no -o initial_window_width=700 -o initial_window_height=450 --class appb --title solo >/dev/null
     sleep 2
 }

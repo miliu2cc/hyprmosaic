@@ -27,7 +27,7 @@ source "$(dirname "$0")/lib.sh"
 gate_begin dms
 control_build "a build of 2326491 (1.9.60), whose click asks for no frame"
 rig_start
-cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_mode="off"}}}}'
 kw appa 700 450; kw appa 600 400; sleep 1
 dm() { dbg dockmenu; }
 centre() { set -- $(echo "$1" | tr ',x' '  '); echo "$(( $1 + $3 / 2 )) $(( $2 + $4 / 2 ))"; }

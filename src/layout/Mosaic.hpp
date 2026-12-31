@@ -43,6 +43,9 @@ namespace Hyprdrive::Mosaic {
     // Global logical content boxes without a workspace slide offset. A
     // projection owns the visible geometry until its return animation lands.
     std::optional<CBox> miniatureBox(const PHLWINDOW& window);
+    // Is a Mosaic miniature still moving on this monitor (projection, restore
+    // or repack animation)? Dock auto-hide waits for that layout motion to end.
+    bool miniaturesAnimating(const PHLMONITOR& monitor);
     std::optional<CBox> miniatureSourceBox(const PHLWINDOW& window);
     PHLWINDOW           miniatureAt(const Vector2D& point);
     void                renderMiniatures(PHLMONITOR monitor);

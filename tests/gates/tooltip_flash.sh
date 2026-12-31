@@ -28,7 +28,7 @@ gate_begin tfl
 control_build "a build that draws the label ring under the body (a4d6892)"
 rig_start
 cfg '{ general = { border_size = 4, col = { active_border = "rgb(ff2000)" } } }'
-cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_mode="off"}}}}'
 cfg '{plugin={hyprmosaic={anim_scale=8}}}'
 kw appa; kw appb; sleep 0.8
 ICON=$(dbg dockmenu | grep -o 'icon appa [-0-9,]* [0-9x]*' | awk '{print $3, $4}')
