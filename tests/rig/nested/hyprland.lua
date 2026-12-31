@@ -20,6 +20,13 @@ end
 -- has focus, without taking the host's Super shortcuts.
 hl.bind("ALT + N", hl.plugin.hyprmosaic.minimize("only"), { description = "Minimize window (nested test)" })
 hl.bind("ALT + SHIFT + N", hl.plugin.hyprmosaic.minimize("restore"), { description = "Restore last minimized window (nested test)" })
+-- Hold Super still for the h/j/k/l focus hints; the keys themselves need no
+-- hl.bind because the plugin consumes them while the hint mode is active.
+-- Super+arrows keep the old directional dispatcher for comparison.
+hl.bind("SUPER + LEFT", hl.plugin.hyprmosaic.focus("l"), { description = "Focus window to the left (old dispatcher)" })
+hl.bind("SUPER + RIGHT", hl.plugin.hyprmosaic.focus("r"), { description = "Focus window to the right (old dispatcher)" })
+hl.bind("SUPER + UP", hl.plugin.hyprmosaic.focus("u"), { description = "Focus window above (old dispatcher)" })
+hl.bind("SUPER + DOWN", hl.plugin.hyprmosaic.focus("d"), { description = "Focus window below (old dispatcher)" })
 hl.monitor({ output = "", mode = "1280x800@60", position = "0x0", scale = 1 })
 -- Launch directly so a plugin crash ends the test instead of restarting it.
 hl.config({ misc = { disable_watchdog_warning = true }, debug = { disable_logs = false, enable_stdout_logs = true } })

@@ -418,7 +418,9 @@ var sections = [
         { type: "toggle", key: P + "mosaic:click_zoom", label: "Click the desktop to zoom out", when: "canvasOn",
           desc: "Click an empty part of the desktop, or of a scratchpad, and the canvas zooms out and stays that way, no key held. Hover a window to focus it, click it to zoom back in on it, or click an empty spot to zoom back in on the window you last pointed at. Off, a click on the desktop does nothing." },
         { type: "choice", key: P + "mosaic:zoom_labels", label: "Window titles while holding Super",
-          desc: "Hold Super and move the pointer, on any desktop: no titles, the window under the pointer, or every window." }
+          desc: "Hold Super and move the pointer, on any desktop: no titles, the window under the pointer, or every window." },
+        { type: "toggle", key: P + "mosaic:focus_hints", label: "Focus hints while holding Super",
+          desc: "Hold Super still for a moment: h, j, k and l focus up to four distinct windows, matching left, down, up and right as closely as the layout allows. This shows the key on each target; the keys still work with hints off." }
       ]},
       { title: "Keys", rows: [
         { type: "choice", key: P + "mosaic:cycle_bind", label: "Cycle key", when: "mosaicOn", custom: "chord",

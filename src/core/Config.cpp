@@ -346,6 +346,8 @@ static void registerConfigValuesFor() {
                                     "window titles while Super is held and the pointer moves, on any desktop (the zoomed-out canvas too): none, hover (the window "
                                     "under the pointer) or all",
                                     Hyprlang::STRING{"hover"}));
+    addKey(makeShared<CBoolValue>(KEY("mosaic:focus_hints"),
+                                  "while Super is held still, show the h/j/k/l focus target on each reachable window (the keys work even with hints off)", true));
     // The panel binds the layout cycle by default. Arrow bindings are opt-in.
     addKey(makeShared<CStringValue>(KEY("mosaic:cycle_bind"),
                                     "mosaic: the chord that cycles Dwindle -> Scrolling -> Mosaic -- auto (SUPER + SHIFT + R), none, or a chord like SUPER + M",

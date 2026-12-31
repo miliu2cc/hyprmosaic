@@ -2,6 +2,8 @@
 // and the hover veto -- the gestures that span desktops. Split out of Mosaic.cpp; the state
 // is still there (MosaicParts.hpp).
 #include "MosaicParts.hpp"
+#include "MosaicFocus.hpp"
+#include "Minimize.hpp"
 #include "Scratchpad.hpp"
 #include "MotionTimings.hpp"
 #include "MotionClock.hpp"
@@ -204,6 +206,181 @@ namespace Hyprdrive::Mosaic {
         }
     }
 
+    // ------------------------------------------ Super held still: h/j/k/l focus --
+    // Holding Super alone used to do nothing until the pointer moved (for the
+    // canvas zoom and window titles). After a short hold it now snapshots the
+    // layout and assigns h/j/k/l to up to four distinct windows, preferring the
+    // key's direction (h left, j down, k up, l right). The snapshot stays put
+    // while Super is held, so another window gaining focus and making adaptive
+    // Mosaic re-pack the desktop cannot change which window a key means. Each
+    // press moves the assignment anchor to the window it focused, so repeated
+    // presses can walk the whole snapshot without ever looking at the reflowed
+    // live boxes.
+    namespace {
+        constexpr auto SUPER_FOCUS_HOLD = std::chrono::milliseconds(250);
+        constexpr int  SUPER_FOCUS_KEYS = 4; // h, j, k, l
+
+        struct SSuperFocusEntry {
+            PHLWINDOWREF window;
+            CBox         box;
+        };
+
+        struct SSuperFocus {
+            bool                                   pending = false;
+            bool                                   active  = false;
+            std::chrono::steady_clock::time_point pendingSince{};
+            PHLMONITORREF                          monitor;
+            PHLWORKSPACEREF                        workspace;
+            std::vector<SSuperFocusEntry>          entries;
+            std::array<PHLWINDOWREF, SUPER_FOCUS_KEYS> targets;
+            int                                    anchor = -1;
+        };
+
+        SSuperFocus g_superFocus;
+
+        int focusKeyIndex(uint32_t keycode) {
+            switch (keycode) {
+                case KEY_H: return 0;
+                case KEY_J: return 1;
+                case KEY_K: return 2;
+                case KEY_L: return 3;
+                default: return -1;
+            }
+        }
+
+        PHLWORKSPACE activeShownWorkspace(const PHLMONITOR& monitor) {
+            if (!monitor)
+                return nullptr;
+            return monitor->m_activeSpecialWorkspace ? monitor->m_activeSpecialWorkspace : monitor->m_activeWorkspace;
+        }
+
+        void damageSuperFocus() {
+            if (const auto MON = g_superFocus.monitor.lock(); MON && g_pHyprRenderer)
+                g_pHyprRenderer->damageMonitor(MON);
+        }
+
+        void dropSuperFocus(bool damage) {
+            if (!g_superFocus.pending && !g_superFocus.active)
+                return;
+            if (damage && g_superFocus.active)
+                damageSuperFocus();
+            g_superFocus.pending = false;
+            g_superFocus.active  = false;
+            g_superFocus.pendingSince = {};
+            g_superFocus.monitor.reset();
+            g_superFocus.workspace.reset();
+            g_superFocus.entries.clear();
+            for (auto& T : g_superFocus.targets)
+                T.reset();
+            g_superFocus.anchor = -1;
+        }
+
+        void refreshSuperFocusTargets(int anchorOverride = -1) {
+            if (!g_superFocus.active || g_superFocus.entries.empty())
+                return;
+
+            int anchor = anchorOverride;
+            if (anchor < 0) {
+                const auto FOCUSED = Desktop::focusState()->window();
+                for (int i = 0; i < sc<int>(g_superFocus.entries.size()); ++i)
+                    if (g_superFocus.entries[sc<size_t>(i)].window.lock() == FOCUSED) {
+                        anchor = i;
+                        break;
+                    }
+            }
+            if (anchor < 0)
+                anchor = g_superFocus.anchor;
+            if (anchor < 0 || anchor >= sc<int>(g_superFocus.entries.size()))
+                return;
+            g_superFocus.anchor = anchor;
+
+            std::vector<MosaicFocus::SItem> items;
+            items.reserve(g_superFocus.entries.size());
+            for (const auto& E : g_superFocus.entries) {
+                const auto& B = E.box;
+                items.push_back({.x = B.x, .y = B.y, .w = B.w, .h = B.h});
+            }
+            const auto ASSIGNED = MosaicFocus::assign(items, anchor);
+            for (int k = 0; k < SUPER_FOCUS_KEYS; ++k) {
+                g_superFocus.targets[sc<size_t>(k)].reset();
+                if (ASSIGNED[sc<size_t>(k)] >= 0 && ASSIGNED[sc<size_t>(k)] < sc<int>(g_superFocus.entries.size()))
+                    g_superFocus.targets[sc<size_t>(k)] = g_superFocus.entries[sc<size_t>(ASSIGNED[sc<size_t>(k)])].window;
+            }
+        }
+
+        bool beginSuperFocus() {
+            const auto FOCUSED = Desktop::focusState()->window();
+            PHLMONITOR MON     = Desktop::focusState()->monitor();
+            if (!MON && g_pInputManager)
+                MON = State::monitorState()->query().vec(g_pInputManager->getMouseCoordsInternal()).run();
+            if (!MON || g_fingerZoom || scrollOverviewForMonitor(MON))
+                return false;
+
+            const auto WS = activeShownWorkspace(MON);
+            if (!WS)
+                return false;
+
+            std::vector<SSuperFocusEntry> entries;
+            int                           anchor = -1;
+            for (const auto& W : Desktop::windowState()->windows()) {
+                if (!W || !W->mapped() || W->isHidden() || W->m_workspace != WS || Minimize::isMinimized(W))
+                    continue;
+                CBox BOX;
+                if (const auto MINI = miniatureBox(W); MINI)
+                    BOX = *MINI;
+                else if (W->m_realPosition && W->m_realSize)
+                    BOX = CBox{W->m_realPosition->value(), W->m_realSize->value()};
+                if (BOX.w < 1 || BOX.h < 1)
+                    continue;
+                if (W == FOCUSED)
+                    anchor = sc<int>(entries.size());
+                entries.push_back({.window = W, .box = BOX});
+            }
+
+            if (entries.empty() || anchor < 0)
+                return false;
+
+            g_superFocus.pending = false;
+            g_superFocus.active  = true;
+            g_superFocus.monitor = MON;
+            g_superFocus.workspace = WS;
+            g_superFocus.entries = std::move(entries);
+            g_superFocus.anchor  = anchor;
+            refreshSuperFocusTargets(anchor);
+            return true;
+        }
+
+        bool superFocusTick(std::chrono::steady_clock::time_point now) {
+            if (!g_superFocus.pending)
+                return false;
+            if (g_super != ESuper::ARMED || g_fingerZoom || !g_pInputManager) {
+                dropSuperFocus(false);
+                return false;
+            }
+            if (modsNow() != META_MASK || g_pInputManager->hasHeldButtons() ||
+                (g_layoutManager && g_layoutManager->dragController()->target())) {
+                dropSuperFocus(false);
+                return false;
+            }
+            const Vector2D D = g_pInputManager->getMouseCoordsInternal() - g_superAnchor;
+            if (D.x * D.x + D.y * D.y >= SUPER_SLOP * SUPER_SLOP) {
+                dropSuperFocus(false);
+                return false;
+            }
+            if (now - g_superFocus.pendingSince < SUPER_FOCUS_HOLD)
+                return true;
+
+            g_superFocus.pending = false;
+            if (!beginSuperFocus()) {
+                dropSuperFocus(false);
+                return false;
+            }
+            Hyprdrive::cancelSuperTap();
+            damageSuperFocus();
+            return false;
+        }
+    }
+
     // A SCREEN PICKER IS UP (user, 2026-10-27: "fix taking screenshots while
     // zoomed out"): a region picker (slurp, hyprpicker's freeze) is a layer
     // surface over a whole monitor on the overlay layer. While one is up the
@@ -248,6 +425,7 @@ namespace Hyprdrive::Mosaic {
 
     // The gesture is over (Super let go, another modifier joined, unload).
     static void superEnd(bool superStillDown) {
+        dropSuperFocus(true);
         dropSuperLabels();
         if (auto* A = liveZoomed()) {
             // Let go of Super mid-drag: the drag is off; the button's release,
@@ -280,9 +458,54 @@ namespace Hyprdrive::Mosaic {
                 g_super       = ESuper::ARMED;
                 g_superAnchor = g_pInputManager->getMouseCoordsInternal();
             }
+            if (g_super == ESuper::ARMED && !g_superFocus.active && !g_superFocus.pending) {
+                g_superFocus.pending      = true;
+                g_superFocus.pendingSince = std::chrono::steady_clock::now();
+                armCanvasTick();
+            }
             return;
         }
         superEnd(false);
+    }
+
+    void cancelSuperFocus() {
+        dropSuperFocus(true);
+    }
+
+    bool onSuperFocusKey(uint32_t keycode, bool pressed) {
+        if (!pressed)
+            return false;
+        if (!g_superFocus.active) {
+            dropSuperFocus(false);
+            return false;
+        }
+
+        const int KEY = focusKeyIndex(keycode);
+        if (KEY < 0) {
+            dropSuperFocus(true);
+            return false;
+        }
+
+        const auto MON = g_superFocus.monitor.lock();
+        const auto WS  = activeShownWorkspace(MON);
+        if (!MON || !WS || WS != g_superFocus.workspace.lock()) {
+            dropSuperFocus(true);
+            return true;
+        }
+
+        const auto W = g_superFocus.targets[sc<size_t>(KEY)].lock();
+        if (W && W->mapped() && !W->isHidden() && W->m_workspace == WS) {
+            int targetIndex = -1;
+            for (int i = 0; i < sc<int>(g_superFocus.entries.size()); ++i)
+                if (g_superFocus.entries[sc<size_t>(i)].window.lock() == W) {
+                    targetIndex = i;
+                    break;
+                }
+            (void)::Config::Actions::focus(W);
+            refreshSuperFocusTargets(targetIndex);
+            damageSuperFocus();
+        }
+        return true;
     }
 
     // AN OVERVIEW OPENS, THE ZOOM ENDS (2026-11-09). The fingers' zoom stays
@@ -295,6 +518,7 @@ namespace Hyprdrive::Mosaic {
     // zoom stays spent, so the canvas does not zoom out again the moment the
     // overview closes (the fingers' zoom goes back to idle either way).
     void onOverviewOpen() {
+        dropSuperFocus(true);
         if (g_super == ESuper::ZOOMED || liveZoomed())
             superEnd(true);
     }
@@ -431,6 +655,44 @@ namespace Hyprdrive::Mosaic {
             const float ALPHA = labelFadeAlpha(f) * (ONZOOM ? A->zoomLabelAlpha() : 1.F);
             if (ALPHA > 0.005F)
                 drawWindowLabel(monitor, W, ALPHA);
+        }
+    }
+
+    // The optional h/j/k/l badges of the Super-hold focus mode. They live on
+    // the windows they will focus, using the painted miniature box when the
+    // window is projected; the key -> window assignment is the stable one from
+    // beginSuperFocus/refreshSuperFocusTargets.
+    void renderSuperFocusHints(PHLMONITOR monitor) {
+        if (!monitor || !g_superFocus.active)
+            return;
+        const auto MON = g_superFocus.monitor.lock();
+        if (!MON || MON->m_id != monitor->m_id || scrollOverviewForMonitor(monitor))
+            return;
+        if (!Hyprdrive::Config::getValue<bool>("plugin:hyprmosaic:mosaic:focus_hints"))
+            return;
+        const auto WS = activeShownWorkspace(monitor);
+        if (!WS || WS != g_superFocus.workspace.lock())
+            return;
+
+        static constexpr const char* KEYS[SUPER_FOCUS_KEYS] = {"h", "j", "k", "l"};
+        const float SCALE = std::max(monitor->m_scale, 0.01F);
+        for (size_t k = 0; k < SUPER_FOCUS_KEYS; ++k) {
+            const auto W = g_superFocus.targets[k].lock();
+            if (!W || !W->mapped() || W->isHidden() || W->m_workspace != WS)
+                continue;
+            CBox BOX;
+            if (const auto MINI = miniatureBox(W); MINI)
+                BOX = *MINI;
+            else if (W->m_realPosition && W->m_realSize)
+                BOX = CBox{W->m_realPosition->value(), W->m_realSize->value()};
+            if (BOX.w < 1 || BOX.h < 1)
+                continue;
+            const double CX = (BOX.x + BOX.w / 2.0 - monitor->m_position.x) * SCALE;
+            const double CY = (BOX.y + BOX.h / 2.0 - monitor->m_position.y) * SCALE;
+            const CBox   PLATE = OverviewRender::labelPillBox(monitor, KEYS[k], CX, 0.0, SCALE, 1.35F);
+            if (PLATE.height < 1)
+                continue;
+            OverviewRender::labelPill(monitor, KEYS[k], CX, CY + PLATE.height / 2.0, 1.F, SCALE, 1.35F);
         }
     }
 
@@ -631,6 +893,7 @@ namespace Hyprdrive::Mosaic {
             busy |= A->tick(NOW);
         busy |= edgeTick(NOW);
         busy |= tickMiniatures(NOW);
+        busy |= superFocusTick(NOW);
         if (busy && g_canvasTimer)
             wl_event_source_timer_update(g_canvasTimer, CANVAS_TICK_MS);
         return 0;
@@ -935,6 +1198,14 @@ namespace Hyprdrive::Mosaic {
             return;
         }
         const int MODS = modsNow();
+        const Vector2D P = g_pInputManager->getMouseCoordsInternal();
+        if (g_superFocus.pending || g_superFocus.active) {
+            const Vector2D D = P - g_superAnchor;
+            if (MODS != META_MASK || D.x * D.x + D.y * D.y >= SUPER_SLOP * SUPER_SLOP)
+                dropSuperFocus(true);
+            else
+                return;
+        }
         if (!(MODS & META_MASK)) {
             if (g_super != ESuper::IDLE)
                 superEnd(false);
@@ -948,7 +1219,6 @@ namespace Hyprdrive::Mosaic {
                 superEnd(true);
             return;
         }
-        const Vector2D P = g_pInputManager->getMouseCoordsInternal();
         if (g_super == ESuper::IDLE) {
             // Super went down before we heard it (held across a reload).
             g_super       = ESuper::ARMED;

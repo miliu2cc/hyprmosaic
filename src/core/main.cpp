@@ -307,6 +307,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     // minimize/restore, the search query -- bump at their own call sites, since
     // no event announces them.
     g_pMembOpenHook  = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) {
+        Hyprdrive::Mosaic::cancelSuperFocus();
         Membership::bump("window.open");
         Hyprdrive::Minimize::watchWindow(w);
         Hyprdrive::Dock::onWindowOpen(w);
@@ -338,6 +339,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     });
     g_pMembClassHook = Event::bus()->m_events.window.class_.listen([](PHLWINDOW) { Membership::bump("window.class"); });
     g_pMembWsHook    = Event::bus()->m_events.window.moveToWorkspace.listen([](PHLWINDOW w, PHLWORKSPACE ws) {
+        Hyprdrive::Mosaic::cancelSuperFocus();
         Hyprdrive::Minimize::onWindowMoved(w, ws); // B24: off the stash = not minimized
         Membership::bump("window.moveToWorkspace");
         Hyprdrive::Dock::noteFullscreenCover();
@@ -348,8 +350,12 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     });
     // The dock over a fullscreen window (DockFullscreen.cpp): what a monitor
     // shows changes with its desktop too.
-    g_pDockFsWsHook      = Event::bus()->m_events.workspace.active.listen([](PHLWORKSPACE) { Hyprdrive::Dock::noteFullscreenCover(); });
+    g_pDockFsWsHook      = Event::bus()->m_events.workspace.active.listen([](PHLWORKSPACE) {
+        Hyprdrive::Mosaic::cancelSuperFocus();
+        Hyprdrive::Dock::noteFullscreenCover();
+    });
     g_pDockFsSpecialHook = Event::bus()->m_events.workspace.specialActive.listen([](PHLWORKSPACE ws, PHLMONITOR monitor) {
+        Hyprdrive::Mosaic::cancelSuperFocus();
         Hyprdrive::Dock::noteFullscreenCover();
         // THE SCRATCHPAD CLOSES THE OVERVIEW (owner, 2026-12-17: "when in
         // overview, opening scratchpad should close overview"). Any door --
@@ -669,6 +675,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
         Hyprdrive::Dock::setWindowDragActive(false);
 
         Hyprdrive::Mosaic::renderZoomLabels(MONITOR);
+        Hyprdrive::Mosaic::renderSuperFocusHints(MONITOR);
         Hyprdrive::Dock::render(MONITOR);
         // A file dragged out of a fan: its icon under the pointer, over the dock.
         Hyprdrive::DockDrop::renderGhost(MONITOR);

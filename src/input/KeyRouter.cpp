@@ -39,6 +39,7 @@ namespace PluginDetail {
 // (replayKey). A release whose press the hook consumed before this mode began
 // stays the hook's, so it is cancelled as its press was.
 static std::set<uint32_t> g_imeReplayPressed; // presses the replay consumed
+static std::set<uint32_t> g_focusKeysConsumed; // h/j/k/l presses taken by Super-hold focus
 
 static bool imePlainKey(uint32_t keycode) {
     return !isGuardModifierKeycode(keycode) && g_heldGuardKeys.empty() && !isGlobalPassthroughKeycode(keycode);
@@ -96,6 +97,7 @@ static Hyprdrive::Ime::EField imeField() {
 }
 
 void                registerRawKeyHooks() {
+    g_focusKeysConsumed.clear();
     Hyprdrive::Ime::setReplay(imeReplayKey);
     Hyprdrive::Ime::setPassRule(imePassesKey);
     Hyprdrive::Ime::setResolver(imeField);
@@ -108,10 +110,16 @@ void                registerRawKeyHooks() {
     g_pRawKeyHook = Event::bus()->m_events.input.keyboard.key.listen([](IKeyboard::SKeyEvent event, Event::SCallbackInfo& info) { routeRawKey(event, info); });
 
     // SUPER+click/drag (move or resize a window) must not count as a tap.
-    g_pTapSuperButtonHook = Event::bus()->m_events.input.mouse.button.listen([](IPointer::SButtonEvent event, Event::SCallbackInfo& info) { g_tapSuperCandidate = false; });
+    g_pTapSuperButtonHook = Event::bus()->m_events.input.mouse.button.listen([](IPointer::SButtonEvent event, Event::SCallbackInfo& info) {
+        g_tapSuperCandidate = false;
+        Hyprdrive::Mosaic::cancelSuperFocus();
+    });
     // ...and neither must SUPER+scroll (binds:scroll_desktops, DesktopSwitch.hpp):
     // letting go of SUPER after scrolling through desktops opened the overview.
-    g_pTapSuperAxisHook = Event::bus()->m_events.input.mouse.axis.listen([](IPointer::SAxisEvent, Event::SCallbackInfo&) { g_tapSuperCandidate = false; });
+    g_pTapSuperAxisHook = Event::bus()->m_events.input.mouse.axis.listen([](IPointer::SAxisEvent, Event::SCallbackInfo&) {
+        g_tapSuperCandidate = false;
+        Hyprdrive::Mosaic::cancelSuperFocus();
+    });
 }
 
 static void routeRawKey(IKeyboard::SKeyEvent event, Event::SCallbackInfo& info) {
@@ -131,6 +139,23 @@ static void routeRawKey(IKeyboard::SKeyEvent event, Event::SCallbackInfo& info) 
         if (hyprdriveSessionLocked()) {
             stopSearchRepeat();
             return;
+        }
+
+        // Super held still for a moment: h/j/k/l pick the distinct focus
+        // targets of the stable snapshot. Any other non-Super key cancels that
+        // little mode and falls through to its own chord; a consumed key's
+        // release must be swallowed too.
+        if (!ISSUPER) {
+            if (PRESSED) {
+                if (Hyprdrive::Mosaic::onSuperFocusKey(event.keycode, true)) {
+                    g_focusKeysConsumed.insert(event.keycode);
+                    info.cancelled = true;
+                    return;
+                }
+            } else if (g_focusKeysConsumed.erase(event.keycode) > 0) {
+                info.cancelled = true;
+                return;
+            }
         }
 
         // The zoomed-out canvas: the user's screenshot key (Print) shoots it,
