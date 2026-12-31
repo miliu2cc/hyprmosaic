@@ -22,7 +22,7 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin speb
 rig_start
-cfg '{general={layout="mosaic"}, plugin={hyprmosaic={dock={autohide=true}}}}'
+cfg '{general={layout="mosaic"}, plugin={hyprmosaic={dock={hide_mode="always"}}}}'
 go 1
 sp() { J monitors | jq -r '.[0].specialWorkspace.name'; }
 box() { J clients | jq -r ".[] | select(.class == \"$1\") | \"\(.at[0]) \(.at[1]) \(.size[0]) \(.size[1])\""; }

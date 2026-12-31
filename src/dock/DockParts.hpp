@@ -339,7 +339,7 @@ constexpr const char* KEY_BLUR_VIBR   = "plugin:hyprmosaic:dock:blur_vibrancy";
 // X30, all four read off the reference: `autohide` true / `dock-fixed` false,
 // `require-pressure-to-show` true at `pressure-threshold` 100.0, `show-delay`
 // 0.25, `hide-delay` 0.20, `animation-time` 0.20.
-constexpr const char* KEY_AUTOHIDE     = "plugin:hyprmosaic:dock:autohide";
+constexpr const char* KEY_HIDE_MODE    = "plugin:hyprmosaic:dock:hide_mode";
 constexpr const char* KEY_PRESSURE     = "plugin:hyprmosaic:dock:pressure_threshold";
 constexpr const char* KEY_REQ_PRESSURE = "plugin:hyprmosaic:dock:require_pressure";
 // DockFullscreen.cpp: the dock over a fullscreen window (owner, 2026-11-12).
@@ -733,20 +733,10 @@ struct SDockVisualState {
 };
 extern std::unordered_map<MONITORID, SDockVisualState> g_visualStates;
 
-// X30. AUTOHIDE. The pill is away by default (`autohide` true, `dock-fixed`
-// false) and is revealed by pushing the pointer into the bottom edge until the
-// barrier's pressure passes `pressure-threshold`. Once up it stays up while the
-// pointer is on it, and the overview pins it out the way clause 6 requires.
-//
-// `intellihide` is FALSE in the reference and its mode is inert while off, so
-// there is deliberately no window-overlap hiding here -- that is the setting
-// being honoured, not a gap.
-//
-// `autohide-in-fullscreen` is TRUE, and that is why there is no fullscreen
-// branch either: the barrier keeps working under a fullscreen window instead of
-// the dock locking itself away, and the pill is drawn at RENDER_POST_WINDOWS so
-// a revealed dock lands over the fullscreen window. The behaviour is the
-// absence of a special case; the test is what proves it.
+// X30. DOCK HIDING. dock:hide_mode selects off (pinned), auto (intellihide:
+// hide while a visible window, including a Mosaic miniature, overlaps the
+// resting pill) or always (the old keep-away-until-the-edge behaviour). In
+// auto, pointer pressure can still reveal the dock while it is covered.
 struct SReveal {
     bool            shown        = false;
     Time::steady_tp changedAt    = Time::steadyNow(); // start of the slide toward `shown`

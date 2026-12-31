@@ -326,6 +326,19 @@ namespace Hyprdrive::Mosaic {
         return std::nullopt;
     }
 
+    bool miniaturesAnimating(const PHLMONITOR& monitor) {
+        if (!monitor)
+            return false;
+        for (const auto& [_, mini] : g_miniatures) {
+            if (mini.duration <= 0)
+                continue;
+            const auto WS = mini.workspace.lock();
+            if (WS && WS->m_monitor == monitor)
+                return true;
+        }
+        return false;
+    }
+
     void onRestoreLanded(const PHLWINDOW& window) {
         for (auto* algorithm : g_instances)
             if (algorithm->holds(window))

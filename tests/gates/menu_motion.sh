@@ -38,7 +38,7 @@ control_build "a build of 0dfc902 (1.9.70 with debug menutrace), the overview me
 source "$GATES_DIR/search.lib"
 SHEETS=${SHEETS:-$GOUT}
 search_start
-cfg '{plugin={hyprmosaic={dock={autohide=false, menu_anim_ms=180}, anim_scale=16}}}'
+cfg '{plugin={hyprmosaic={dock={hide_mode="off", menu_anim_ms=180}, anim_scale=16}}}'
 for n in 1 2 3; do go $n; kw "w$n" 900 600; done
 kw appa 700 450; kw gsalpha 700 450
 go 1; sleep 1

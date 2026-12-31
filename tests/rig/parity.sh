@@ -63,7 +63,7 @@ run_side() {
     shot() { sleep "$SETTLE"; $R shot "$OUT/$side/$1.png" >/dev/null || echo "parity: $side: no shot $1"; }
     centre() { set -- $(echo "$*" | tr ',x' '  '); echo "$(( $1 + $3 / 2 )) $(( $2 + $4 / 2 ))"; }
     sleep 2                                   # the load's desktop compaction (lib.sh rig_start)
-    ev 'hl.config({plugin={hyprmosaic={dock={autohide=false}}}})'
+    ev 'hl.config({plugin={hyprmosaic={dock={hide_mode="off"}}}})'
     go 1; kw pa 900 600; kw pb 700 450
     go 2; kw pc 800 500
     go 1; sleep 1.5

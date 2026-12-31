@@ -17,7 +17,7 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin dsr
 rig_start
-cfg '{plugin={hyprmosaic={dock={autohide=true, hide_over_fullscreen=true}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_mode="always", hide_over_fullscreen=true}}}}'
 go 1
 
 notred() {

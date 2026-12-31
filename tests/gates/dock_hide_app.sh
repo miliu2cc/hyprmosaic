@@ -23,7 +23,7 @@ source "$(dirname "$0")/lib.sh"
 gate_begin dha
 control_build "a build before Hide from Dock (7ae523e)"
 rig_start
-cfg '{plugin={hyprmosaic={dock={autohide=false}}}}'
+cfg '{plugin={hyprmosaic={dock={hide_mode="off"}}}}'
 go 1; kw kitty 700 450; kw appz 600 400; sleep 1.2
 KITTY=$(addr_of kitty)
 dm() { dbg dockmenu; }

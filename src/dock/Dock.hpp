@@ -457,9 +457,18 @@ std::string debugMenuReport(PHLMONITOR monitor);
 // fade and its drawn box against its full one and its anchor -- so a gate can
 // compare two menus' motion frame by frame. `clear` empties it.
 std::string menuTraceReport(bool clear);
+// The dock's hide policy: off = pinned, auto = hide only while a window or
+// Mosaic miniature overlaps the resting pill, always = hide until the pointer
+// reaches the bottom edge.
+enum class EHideMode { Off, Auto, Always };
+EHideMode hideMode();
+bool      hidesDock();
+bool      intellihideOn();
+bool      alwaysHideOn();
+
 // DockRoom.hpp: the pill tiled windows make room for, in global logical px --
 // its RESTING box (no hover magnification), and empty whenever they should not
-// (autohide on, dock off, dock:windows_make_room off).
+// (hide mode not off, dock off, dock:windows_make_room off).
 CBox roomPillGlobal(PHLMONITOR monitor);
 // The same resting pill, whatever autohide says, while the dock shows over a
 // zoomed-out canvas (dock:show_while_zoomed): the zoomed-out windows are fitted

@@ -508,7 +508,7 @@ const char* needsFramesReason(PHLMONITOR monitor, const SLayout& layout, const S
 
     // The hop, dock hidden: frames only while it is in the air (plus one to
     // land it); the timer wakes the next one.
-    if (layout.pill.empty() && Config::getValue<bool>(KEY_AUTOHIDE) && Config::getValue<bool>(KEY_URGENT_NOTIFY) && anyUrgent(baseLayout(monitor).items, tally) &&
+    if (layout.pill.empty() && hidesDock() && Config::getValue<bool>(KEY_URGENT_NOTIFY) && anyUrgent(baseLayout(monitor).items, tally) &&
         std::fmod(elapsedMs(urgentEpoch()), WIGGLE_PERIOD_MS) < URGENT_HOP_MS + 50.F)
         return "urgent-hop";
 
@@ -775,7 +775,7 @@ void minimizeWithFlight(PHLMONITOR monitor, PHLWINDOW window, bool bounceOnLand,
 }
 
 CBox roomPillGlobal(PHLMONITOR monitor) {
-    if (!monitor || Config::getValue<bool>(KEY_AUTOHIDE) || !Config::getValue<bool>("plugin:hyprmosaic:dock:windows_make_room"))
+    if (!monitor || hidesDock() || !Config::getValue<bool>("plugin:hyprmosaic:dock:windows_make_room"))
         return {};
     const auto& L = baseLayout(monitor);
     if (L.pill.w < 1 || L.pill.h < 1)
@@ -1025,7 +1025,7 @@ std::vector<std::pair<std::string, double>> iconWarmList() {
 // The hop's drawing: each urgent app's icon, at its RESTING x, rising out of the
 // bottom edge by the hop's lift. Only ever called with the dock fully away.
 void renderUrgentHop(PHLMONITOR monitor) {
-    if (!Config::getValue<bool>(KEY_AUTOHIDE) || !Config::getValue<bool>(KEY_URGENT_NOTIFY))
+    if (!hidesDock() || !Config::getValue<bool>(KEY_URGENT_NOTIFY))
         return;
 
     const auto  TALLY = buildTally();
@@ -1116,7 +1116,7 @@ void render(PHLMONITOR monitor) {
             pumpFrame(monitor);
         }
         renderUrgentHop(monitor);
-        if (Config::getValue<bool>(KEY_AUTOHIDE)) {
+        if (hidesDock()) {
             // This branch returns before the frame pump at the end of render(),
             // so the peek asks for its own next frame while it runs. Only the
             // peek: Stacks::needsFrames also answers for download bars and

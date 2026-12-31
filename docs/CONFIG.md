@@ -85,14 +85,14 @@ Prefix: `plugin:hyprmosaic:dock:`
 | `height_fraction` | float | `0.90` | 0.05 .. 1 | hyprgnomedock: max fraction of the monitor's long axis the dock may span |
 | `corner_radius` | int | `24` | >= 0 | hyprgnomedock: pill corner radius |
 | `minimize_ms` | int | `400` | 0 .. 2000 | hyprgnomedock: minimize/restore flight duration, 0 to teleport (Y5: GNOME's MINIMIZE_WINDOW_ANIMATION_TIME) |
-| `autohide` | bool | `true` |  | hyprgnomedock: hide the dock until the bottom edge is pressed (D2D autohide) |
+| `hide_mode` | string | `"auto"` |  | dock visibility: off (always visible), auto (hide while a window or Mosaic miniature overlaps the dock), always (hide until the bottom edge is pressed) |
 | `hide_over_fullscreen` | bool | `false` |  | the dock keeps away while any fullscreen window is shown |
 | `hide_over_games` | bool | `true` |  | the dock keeps away while a fullscreen game is shown (implied by hide_over_fullscreen) |
 | `pressure_threshold` | float | `100` | 0 .. 2000 | hyprgnomedock: px of motion pushed into the bottom edge before the dock reveals (D2D pressure-threshold) |
 | `require_pressure` | bool | `false` |  | hyprgnomedock: the bottom edge must be PUSHED past pressure_threshold, not merely touched (D2D require-pressure-to-show) |
 | `show_delay_ms` | int | `250` | 0 .. 5000 | hyprgnomedock: delay from the barrier trigger to the reveal (D2D show-delay) |
-| `hide_delay_ms` | int | `200` | 0 .. 5000 | hyprgnomedock: delay from the pointer leaving to the hide (D2D hide-delay) |
-| `autohide_ms` | int | `200` | 0 .. 2000 | hyprgnomedock: slide duration (D2D animation-time) |
+| `hide_delay_ms` | int | `200` | 0 .. 5000 | delay before the dock hides after the pointer leaves, or after auto mode sees a covering window |
+| `autohide_ms` | int | `200` | 0 .. 2000 | slide duration for the dock hiding and revealing |
 | `running_indicator` | bool | `true` |  | hyprgnomedock: dot under a running app's icon (D2D show-running) |
 | `indicator_color` | color | `0` |  | hyprgnomedock: running-dot colour (alpha 0 = follow general:col.active_border) |
 | `indicator_size` | int | `5` | 1 .. 64 | hyprgnomedock: running-dot diameter in px |
@@ -128,7 +128,7 @@ Prefix: `plugin:hyprmosaic:dock:`
 | `mount_sort` | string | `"mounted"` |  | dock: the mounted drives' order -- mounted (as they were mounted), name (alphabetical, numbers as numbers), smart (name, reading spelled-out and Roman numbers too: KleOne, KleTwo, KleThree) or fstab (their order in /etc/fstab; unlisted drives after) |
 | `isolate_locations` | bool | `true` |  | hyprgnomedock: a location's running state is its own, not the file manager's (D2D isolate-locations) |
 | `stack_motion_blur` | int | `8` | 0 .. 32 | dock stacks: motion blur samples while the fan moves (0 = off); each frame averages this many instants |
-| `windows_make_room` | bool | `true` |  | dock: with autohide off, tiled windows that would sit under the dock are shortened to clear it (only those in the way) |
+| `windows_make_room` | bool | `true` |  | dock: with hide mode off, tiled windows that would sit under the dock are shortened to clear it (only those in the way) |
 | `minimize_motion_blur` | int | `16` | 0 .. 32 | dock: motion blur samples while a window flies into / out of its icon (0 = off), desktop and overview alike |
 | `stack_motion` | string | `"serpantinum"` |  | dock stacks: the fan's motion -- serpantinum (OutQuint travel, OutBack pop, 40 ms stagger) or extension (dock-stacks' 140 ms ease-out-quad) |
 | `minimize_genie` | bool | `false` |  | dock: BROKEN, forced off -- windows minimize into their icon (and restore out of it) with a genie warp instead of flying there as a shrinking box |

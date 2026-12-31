@@ -5,7 +5,7 @@
 # delay on the dock revealing itself". The zoom's hold went through the show
 # delay meant for a pointer brushing the screen's edge.
 #
-# Fixture: autohide on, show_delay_ms = hide_delay_ms = 600 (long, so the difference is plain
+# Fixture: hide mode always, show_delay_ms = hide_delay_ms = 600 (long, so the difference is plain
 # under the rig's timing), four 900x700 windows on the infinite canvas.
 #   1. a click on empty space zooms out: the dock's icons are reported (the
 #      pill is out, at least partly) within 200 ms of the click
@@ -15,7 +15,7 @@
 source "$(dirname "$0")/lib.sh"
 gate_begin dzrn
 rig_start
-cfg '{general={layout="mosaic"}, plugin={hyprmosaic={dock={autohide=true, show_delay_ms=600, hide_delay_ms=600}, mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
+cfg '{general={layout="mosaic"}, plugin={hyprmosaic={dock={hide_mode="always", show_delay_ms=600, hide_delay_ms=600}, mosaic={spawn_at_cursor=false, infinite_canvas=true, canvas_directions="all"}}}}'
 go 1
 W4="dza dzb dzc dzd"
 docked() { dbg dockmenu | grep -c ' icon '; }

@@ -333,7 +333,7 @@ Item {
     case "swapOn": return kb("plugin:hyprmosaic:drag:hold_to_swap")
     case "stripOn": return kb("plugin:hyprmosaic:strip")
     case "isolateOvApplies": return !kb("plugin:hyprmosaic:dock:isolate_workspaces")
-    case "roomApplies": return kb("plugin:hyprmosaic:dock:enabled") && !kb("plugin:hyprmosaic:dock:autohide")
+    case "roomApplies": return kb("plugin:hyprmosaic:dock:enabled") && String(k("plugin:hyprmosaic:dock:hide_mode")) === "off"
     case "motionOn": return kn("plugin:hyprmosaic:anim_scale") > 0.001
     case "dockMenuAnimOn": return kb("plugin:hyprmosaic:dock:menu_animation") && kn("plugin:hyprmosaic:anim_scale") > 0.001
     case "compositorAnimOn": return kb("animations:enabled")
