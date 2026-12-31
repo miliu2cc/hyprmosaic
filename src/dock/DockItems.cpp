@@ -593,20 +593,21 @@ STally buildTally() {
         if (!interesting(WINDOW, CFG))
             continue;
 
-        ++out.byClass[CLASS];
+        const size_t CLASSINDEX = out.byClass[CLASS]++;
 
-        // Only when it differs: for most apps the desktop id IS the class, and
-        // incrementing both would count the window twice under one key.
-        if (const auto ID = AppSearch::idForClass(CLASS); !ID.empty() && ID != CLASS)
-            ++out.byId[ID];
-    }
+        // The same window order itemWindows() returns, so dot N and preview
+        // cell N are the same window and the minimized ones cannot drift.
+        const bool MINIMIZED = Minimize::isMinimized(WINDOW);
+        if (MINIMIZED && CLASSINDEX < 64)
+            out.minByClass[CLASS] |= 1ULL << CLASSINDEX;
 
-    // A class that IS its own id has to answer the id question too.
-    for (const auto& [CLASS, COUNT] : out.byClass) {
-        if (CLASS.empty())
-            continue;
-        if (AppSearch::idForClass(CLASS) == CLASS)
-            out.byId[CLASS] += COUNT;
+        // Every id, including an id identical to its class: one increment and
+        // one flag per window, never the old byClass sync pass.
+        if (const auto ID = AppSearch::idForClass(CLASS); !ID.empty()) {
+            const size_t IDINDEX = out.byId[ID]++;
+            if (MINIMIZED && IDINDEX < 64)
+                out.minById[ID] |= 1ULL << IDINDEX;
+        }
     }
 
     return out;
@@ -623,6 +624,16 @@ size_t itemWindowCount(const SItem& item, const STally& tally) {
     const auto& MAP = item.desktopId.empty() ? tally.byClass : tally.byId;
     const auto& KEY = item.desktopId.empty() ? item.wmClass : item.desktopId;
 
+    const auto  IT  = MAP.find(KEY);
+    return IT == MAP.end() ? 0 : IT->second;
+}
+
+uint64_t itemWindowMinimizedMask(const SItem& item, const STally& tally) {
+    if (item.wmClass.empty() && item.desktopId.empty())
+        return 0;
+
+    const auto& MAP = item.desktopId.empty() ? tally.minByClass : tally.minById;
+    const auto& KEY = item.desktopId.empty() ? item.wmClass : item.desktopId;
     const auto  IT  = MAP.find(KEY);
     return IT == MAP.end() ? 0 : IT->second;
 }

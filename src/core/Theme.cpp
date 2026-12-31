@@ -516,6 +516,16 @@ CHyprColor dockIndicatorColor() {
     return colorFromArgb(ARGB);
 }
 
+CHyprColor dockMinimizedColor(const CHyprColor& fallback) {
+    if (!g_pluginKeysRegistered)
+        return fallback;
+    static auto&   VAL  = valueRef<Hyprlang::INT>("plugin:hyprmosaic:dock:minimized_color");
+    const uint32_t ARGB = sc<uint32_t>(*VAL);
+    if ((ARGB >> 24) == 0)
+        return fallback;
+    return colorFromArgb(ARGB);
+}
+
 // Overview chrome (dock, search, strip, results) follows unfocused window
 // opacity: Hyprland's decoration:inactive_opacity.
 static float chromeWindowOpacity() {

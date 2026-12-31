@@ -250,6 +250,8 @@ KEY_META = [
     _k(PLUGIN + "dock:show_mounts_network", "bool", "dock", True),
     _k(PLUGIN + "dock:mount_sort", "enum", "dock", "mounted", options=MOUNT_SORTS),
     _k(PLUGIN + "dock:running_indicator", "bool", "dock", True),
+    _k(PLUGIN + "dock:indicator_color", "color", "dock", "rgba(00000000)"),
+    _k(PLUGIN + "dock:minimized_color", "color", "dock", "rgba(00000000)"),
     _k(PLUGIN + "dock:notification_counter", "bool", "dock", True),
     _k(PLUGIN + "dock:dance_urgent", "bool", "dock", True),
     _k(PLUGIN + "dock:stack_fan_straight", "bool", "dock", False),

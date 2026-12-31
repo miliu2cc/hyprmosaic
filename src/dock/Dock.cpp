@@ -73,11 +73,12 @@ CBox hoverBox(const CBox& iconBox, float scale) {
     return iconBox.copy().expand(HOVER_PAD * std::max(scale, 0.01F)).round();
 }
 
-// `dotSize` and `dotColor` are the caller's: both were read per ITEM -- a config
-// lookup that hashes its key string, and a theme colour that re-reads the
-// palette -- inside a loop over every icon of every monitor every frame (user,
-// 2026-09-14). They do not vary within a pass.
-void renderRunningDot(PHLMONITOR monitor, const SLayout& layout, const SItem& item, const STally& tally, int dotSize, const CHyprColor& dotColor) {
+// `dotSize`, `dotColor` and `minimizedColor` are the caller's: all were read
+// per ITEM -- a config lookup that hashes its key string, and theme colours that
+// re-read the palette -- inside a loop over every icon of every monitor every
+// frame (user, 2026-09-14). They do not vary within a pass.
+void renderRunningDot(PHLMONITOR monitor, const SLayout& layout, const SItem& item, const STally& tally, int dotSize, const CHyprColor& dotColor,
+                      const CHyprColor& minimizedColor) {
     const float SCALE = std::max(monitor->m_scale, 0.01F);
     const float SIZE  = std::max(1.F, sc<float>(dotSize) * SCALE);
     const float CX    = sc<float>(item.iconBox.x) + sc<float>(item.iconBox.width) / 2.F;
@@ -89,12 +90,14 @@ void renderRunningDot(PHLMONITOR monitor, const SLayout& layout, const SItem& it
     // not dots that grow).
     const float PULSE  = CpuPulse::anyBusy() ? CpuPulse::pulseFor(itemWindows(item)) : 0.F;
     const float GROW   = 1.F;
-    CHyprColor  DOTCOL = dotColor;
-    if (PULSE > 0.F) {
+    const auto  PULSED = [&](const CHyprColor& base) {
+        if (PULSE <= 0.F)
+            return base;
         const CHyprColor TO = Config::cpuPulseColor();
-        DOTCOL              = CHyprColor{dotColor.r + (TO.r - dotColor.r) * PULSE, dotColor.g + (TO.g - dotColor.g) * PULSE, dotColor.b + (TO.b - dotColor.b) * PULSE,
-                                         dotColor.a + (TO.a - dotColor.a) * PULSE};
-    }
+        return CHyprColor{base.r + (TO.r - base.r) * PULSE, base.g + (TO.g - base.g) * PULSE, base.b + (TO.b - base.b) * PULSE, base.a + (TO.a - base.a) * PULSE};
+    };
+    const CHyprColor NORMALDOT    = PULSED(dotColor);
+    const CHyprColor MINIMIZEDDOT = PULSED(minimizedColor);
 
     // Z12 (user, 2026-08-07, overrides X31's measured single dot): one dot per
     // WINDOW. Row one keeps today's exact position and grows outward from the
@@ -109,7 +112,8 @@ void renderRunningDot(PHLMONITOR monitor, const SLayout& layout, const SItem& it
     // config key of its own (dock:isolate_workspaces, default false) and is not
     // what the amendment asked for. `interesting()` is what that key moves, so
     // turning it on scopes both together, exactly as the reference does.
-    size_t count = std::max<size_t>(itemWindowCount(item, tally), 1);
+    const uint64_t MINIMIZED = itemWindowMinimizedMask(item, tally);
+    size_t         count     = std::max<size_t>(itemWindowCount(item, tally), 1);
 
     const float  GAP    = 3.F * SCALE;
     const size_t PERROW = std::max<size_t>(1, sc<size_t>((sc<float>(item.iconBox.width) + GAP) / (SIZE + GAP)));
@@ -117,14 +121,17 @@ void renderRunningDot(PHLMONITOR monitor, const SLayout& layout, const SItem& it
     const size_t ROW1   = std::min(count, PERROW);
     const size_t ROW2   = count - ROW1;
 
+    size_t DRAWN = 0;
     const auto drawRow = [&](size_t n, float top) {
         const float SPAN = sc<float>(n) * SIZE + sc<float>(n - 1) * GAP;
         for (size_t i = 0; i < n; ++i) {
             CRectPassElement::SRectData dot;
-            const float                 D   = SIZE * GROW;
+            const float                 D    = SIZE * GROW;
             const float                 MIDX = CX - SPAN / 2.F + sc<float>(i) * (SIZE + GAP) + SIZE / 2.F, MIDY = top + SIZE / 2.F;
+            const size_t                IDX  = DRAWN + i;
+            const bool                  MIN  = IDX < 64 && (MINIMIZED & (1ULL << IDX)) != 0;
             dot.box   = CBox{std::round(MIDX - D / 2.F), std::round(MIDY - D / 2.F), std::round(D), std::round(D)};
-            dot.color = DOTCOL;
+            dot.color = MIN ? MINIMIZEDDOT : NORMALDOT;
             // `border-radius: 5px` on a 5px box: a circle. Truncated, not
             // rounded -- a radius even slightly OVER half the box collapses the
             // circle into a diamond (seen on screen 2026-08-03).
@@ -132,6 +139,7 @@ void renderRunningDot(PHLMONITOR monitor, const SLayout& layout, const SItem& it
             dot.roundingPower = 2.F;
             g_pHyprRenderer->context().m_pass.add(makeUnique<CRectPassElement>(dot));
         }
+        DRAWN += n;
     };
 
     drawRow(ROW1, TOP);
@@ -640,9 +648,16 @@ bool damageIfChanged(PHLMONITOR monitor) {
     SDockVisualState state;
     if (!LAYOUT.pill.empty()) {
         state.pillUp = true;
-        state.pillX  = sc<int>(LAYOUT.pill.x);
-        state.pillY  = sc<int>(LAYOUT.pill.y);
-        state.pillW  = sc<int>(LAYOUT.pill.width);
+        state.pillX = sc<int>(LAYOUT.pill.x);
+        state.pillY = sc<int>(LAYOUT.pill.y);
+        state.pillW = sc<int>(LAYOUT.pill.width);
+        const auto PACK = [](const CHyprColor& C) {
+            const auto BYTE = [](float V) { return sc<uint32_t>(std::lround(std::clamp(V, 0.F, 1.F) * 255.F)); };
+            return (BYTE(C.r) << 24) | (BYTE(C.g) << 16) | (BYTE(C.b) << 8) | BYTE(C.a);
+        };
+        const auto INDICATOR = Hyprdrive::Config::dockIndicatorColor();
+        state.indicatorColor = PACK(INDICATOR);
+        state.minimizedColor = PACK(Hyprdrive::Config::dockMinimizedColor(INDICATOR));
 
         for (const auto& ITEM : LAYOUT.items) {
             // X32. The desktop id is carried as well as the class because a
@@ -654,6 +669,7 @@ bool damageIfChanged(PHLMONITOR monitor) {
             // when the poll next runs AND something asks for a frame, so on a
             // wholly idle desktop the new icon can lag the deletion by a beat.
             auto& ITEMSTATE = state.items.emplace_back(SDockItemState{ITEM.desktopId, ITEM.wmClass, ITEM.uri, ITEM.icon, ITEM.running});
+            ITEMSTATE.minimizedDigest = itemWindowMinimizedMask(ITEM, TALLY);
 
             // A location has no class, so every badge lookup below would key on
             // the empty string -- and a location has no notifications anyway.
@@ -1267,13 +1283,14 @@ void render(PHLMONITOR monitor) {
     // ONE walk of the window list for the whole icon row, and one read of each
     // config key and theme colour the row needs -- all four were being asked
     // per ITEM, per monitor, per frame (user, 2026-09-14).
-    const auto       TALLY    = buildTally();
-    const bool       SHOWDOT  = Config::getValue<bool>(KEY_SHOW_RUNNING);
-    const int        DOTSIZE  = Config::getValue<int>(KEY_DOT_SIZE);
-    const CHyprColor DOTCOLOR = Hyprdrive::Config::dockIndicatorColor();
-    const bool       DANCE    = Config::getValue<bool>(KEY_DANCE_URGENT);
-    const bool       BADGES   = badgesEnabled();
-    const double     RESTPX   = restingIconPx(monitor); // the texture size every icon below asks for
+    const auto       TALLY        = buildTally();
+    const bool       SHOWDOT      = Config::getValue<bool>(KEY_SHOW_RUNNING);
+    const int        DOTSIZE      = Config::getValue<int>(KEY_DOT_SIZE);
+    const CHyprColor DOTCOLOR     = Hyprdrive::Config::dockIndicatorColor();
+    const CHyprColor MINIMIZEDDOT = Hyprdrive::Config::dockMinimizedColor(DOTCOLOR);
+    const bool       DANCE        = Config::getValue<bool>(KEY_DANCE_URGENT);
+    const bool       BADGES       = badgesEnabled();
+    const double     RESTPX       = restingIconPx(monitor); // the texture size every icon below asks for
 
     for (const auto& ITEM : LAYOUT.items) {
         // Whitened for the SCRATCHPAD, for the same reason the user asked for it
@@ -1359,7 +1376,7 @@ void render(PHLMONITOR monitor) {
         // only thing distinguishing it from the app next to it.
         if (ITEM.running) {
             if (SHOWDOT)
-                renderRunningDot(monitor, LAYOUT, ITEM, TALLY, DOTSIZE, DOTCOLOR);
+                renderRunningDot(monitor, LAYOUT, ITEM, TALLY, DOTSIZE, DOTCOLOR, MINIMIZEDDOT);
 
             renderBadge(monitor, ITEM, BADGES);
         }

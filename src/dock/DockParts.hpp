@@ -677,9 +677,10 @@ extern void presentPreview(const PHLWINDOW& window, PHLMONITOR monitor, const Ti
 // reminder instead of a comment: add a field, and the comparison picks it up.
 struct SDockItemState {
     std::string desktopId, wmClass, uri, icon;
-    bool        running = false;
-    int         badge   = 0;
-    bool        urgent  = false;
+    bool        running         = false;
+    int         badge           = 0;
+    bool        urgent          = false;
+    uint64_t    minimizedDigest = 0; // itemWindowMinimizedMask: minimizing repaints the dots
 
     bool operator==(const SDockItemState&) const = default;
 };
@@ -697,6 +698,9 @@ struct SDockVisualState {
     // pillY is in here because during the autohide slide it is the ONLY thing
     // that changes.
     int                         pillX = 0, pillY = 0, pillW = 0;
+    // A live colour change (theme reload or settings) must damage the pill even
+    // when no icon or box moved.
+    uint32_t                    indicatorColor = 0, minimizedColor = 0;
     std::vector<SDockItemState> items;
     // The hovered cell is part of what the pill LOOKS like, so a bare pointer
     // move over an otherwise idle dock has to repaint it -- nothing else on the
@@ -779,21 +783,29 @@ extern bool classUrgent(const std::string& wmClass);
 // double-count one window under a key it matches twice. They are kept apart, and
 // each reader then asks the question it was already asking:
 //
-//   byClass  interesting windows whose CLASS is the key      -- itemWindows'
-//            first arm, and the only arm an item with no desktop id has
-//   byId     interesting windows whose desktop ID is the key -- itemWindows'
-//            second arm, and a SUPERSET of the first for any item dockItems
-//            built, because that is how an item gets a class and an id at all
-//            (the class was claimed by the id)
+//   byClass         interesting windows whose CLASS is the key      -- itemWindows'
+//                   first arm, and the only arm an item with no desktop id has
+//   byId            interesting windows whose desktop ID is the key -- itemWindows'
+//                   second arm, and a SUPERSET of the first for any item dockItems
+//                   built, because that is how an item gets a class and an id at all
+//                   (the class was claimed by the id)
+//   minByClass/minById  the same windows' minimized flags, bit N = the Nth
+//                   window in itemWindows order, so one app's dots and its
+//                   hover preview cells can tell the minimized windows from
+//                   the rest without a second window walk (the first 64 are
+//                   more than the two dot rows or the preview grid can show)
 //   urgent   the class of every MAPPED urgent window, "" included, which is
 //            exactly the set classUrgent's loop was testing against
 struct STally {
-    std::unordered_map<std::string, size_t> byClass;
-    std::unordered_map<std::string, size_t> byId;
-    std::unordered_set<std::string>         urgent;
+    std::unordered_map<std::string, size_t>   byClass;
+    std::unordered_map<std::string, size_t>   byId;
+    std::unordered_map<std::string, uint64_t> minByClass;
+    std::unordered_map<std::string, uint64_t> minById;
+    std::unordered_set<std::string>           urgent;
 };
 extern STally buildTally();
 extern size_t itemWindowCount(const SItem& item, const STally& tally);
+extern uint64_t itemWindowMinimizedMask(const SItem& item, const STally& tally);
 extern bool itemUrgent(const SItem& item, const STally& tally);
 extern long long itemBadge(const SItem& item, bool badgesOn);
 extern bool badgesEnabled();
