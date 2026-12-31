@@ -215,6 +215,7 @@ std::string   getGestureDetentSound();
 //   themeRounding()         decoration:rounding (0 is squared, and is valid)
 //   themeRoundingPower()    decoration:rounding_power
 //   dockIndicatorColor()    dock:indicator_color, else highlightColor()
+//   dockMinimizedColor()    dock:minimized_color when set, else its caller's normal colour
 //   cpuPulseColor()         dock:cpu_pulse_color (red unless set)
 //   dockBackgroundColor()   the terminal's glass: dock:background_color, else
 //                           theme:background, else Ghostty's background (its
@@ -245,6 +246,7 @@ const std::string& themeFontFamily();
 float         themeTextScale(); // 1 unless general:text_size selects the custom scale
 const std::string& glyphFontSetting();
 CHyprColor    dockIndicatorColor();
+CHyprColor    dockMinimizedColor(const CHyprColor& fallback);
 CHyprColor    cpuPulseColor(); // dock:cpu_pulse_color, what a busy app's dots pulse to
 CHyprColor    dockBackgroundColor();
 int           dockCornerRadius();

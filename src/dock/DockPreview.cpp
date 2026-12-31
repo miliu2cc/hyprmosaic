@@ -561,7 +561,8 @@ CBox panelRiseOrigin(const SLayout& layout, const CBox& anchor) {
 // ONE PREVIEW CELL, as the hover pane draws it: the live window rounded
 // concentric with its plate (INNERL logical px, never past half the cell), the
 // dim and label of a window parked on a scratchpad (`parkedLabel`) or asking
-// for attention, and the accent ring -- full while `hovered`. The plate fades
+// for attention, and the accent ring -- full while `hovered`, or in
+// dock:minimized_color when the window is minimized. The plate fades
 // by ALPHA; the window itself by `contentAlpha` (the pane's rides its growing
 // box at full strength instead, which is why it passes 1). The pane draws
 // each of its cells through here, and a menu row's preview (renderRowPeek) its
@@ -573,6 +574,7 @@ static void drawPreviewCell(PHLMONITOR monitor, const PHLWINDOW& WINDOW, const C
     const float SCALE      = std::max(monitor->m_scale, 0.01F);
     const int   BORDERSIZE = std::max(1, Hyprdrive::Config::getValue<int>("general:border_size"));
     const auto  ACCENT     = Hyprdrive::Config::highlightColor();
+    const auto  RING       = Minimize::isMinimized(WINDOW) ? Hyprdrive::Config::dockMinimizedColor(ACCENT) : ACCENT;
     const float ROUNDPWR   = Hyprdrive::Config::themeRoundingPower();
     // Never past half the cell (a very short or narrow preview).
     const int INNER = std::clamp(sc<int>(std::round(INNERL * SCALE)), 0, std::max(0, sc<int>(std::min(cell.width, cell.height) / 2.0) - BORDERSIZE));
@@ -631,8 +633,8 @@ static void drawPreviewCell(PHLMONITOR monitor, const PHLWINDOW& WINDOW, const C
     const int  ROUND      = INNER;
     CBorderPassElement::SBorderData border;
     border.box = cell.copy().round();
-    border.grad1.reset(BorderFade::color(monitor, BorderFade::key(WINDOW.get(), (sc<uint64_t>(monitor->m_id) << 8) | ringKey), IS_HOVERED, ACCENT.modifyA(ALPHA * 0.55F),
-                                         ACCENT.modifyA(ALPHA)));
+    border.grad1.reset(BorderFade::color(monitor, BorderFade::key(WINDOW.get(), (sc<uint64_t>(monitor->m_id) << 8) | ringKey), IS_HOVERED, RING.modifyA(RING.a * ALPHA * 0.55F),
+                                         RING.modifyA(RING.a * ALPHA)));
     border.a             = 1.F;
     border.borderSize    = BORDERSIZE;
     border.round         = ROUND;

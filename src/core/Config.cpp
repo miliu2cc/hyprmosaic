@@ -499,6 +499,9 @@ static void registerConfigValuesFor() {
     addKey(makeShared<CColorValue>(KEY("dock:indicator_color"),
                                    "hyprgnomedock: running-dot colour (alpha 0 = follow general:col.active_border)",
                                    (Hyprlang::INT)0));
+    addKey(makeShared<CColorValue>(KEY("dock:minimized_color"),
+                                   "dock: colour for minimized windows' running dots and hover-preview borders (alpha 0 = follow the normal colour)",
+                                   (Hyprlang::INT)0));
     addKey(makeShared<CIntValue>(KEY("dock:indicator_size"), "hyprgnomedock: running-dot diameter in px", 5,
                                  SIntValueOptions{.min = 1, .max = 64}));
     addKey(makeShared<CBoolValue>(KEY("dock:notification_counter"),
