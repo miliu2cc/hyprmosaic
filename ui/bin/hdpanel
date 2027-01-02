@@ -329,6 +329,7 @@ KEY_META = [
     _k(PLUGIN + "mosaic:edge_push_resistance", "int", "mosaic", 400, min=50, max=1500),
     _k(PLUGIN + "mosaic:click_zoom", "bool", "mosaic", True),
     _k(PLUGIN + "mosaic:zoom_labels", "enum", "mosaic", "hover", options=ZOOM_LABELS),
+    _k(PLUGIN + "mosaic:focus_hints", "bool", "mosaic", True),
     # The chords Mosaic takes (A20). Free text in the config; the panel offers
     # presets plus whatever is set now (chord_options(), per dump).
     _k(PLUGIN + "mosaic:cycle_bind", "str", "mosaic", "auto"),

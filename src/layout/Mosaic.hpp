@@ -78,8 +78,19 @@ namespace Hyprdrive::Mosaic {
     // 2026-10-30) pans it -- both switch desktops.
     // Super went down / came up (main.cpp's key hook): the canvas's Super
     // gesture -- hold and move to zoom out,
-    // never while a Super+click or Super+drag has used the press.
+    // never while a Super+click or Super+drag has used the press. Holding Super
+    // still also arms the h/j/k/l focus hints after a short hold.
     void onSuperKey(bool pressed);
+    // A raw key while Super is held: consumes h/j/k/l when the hold-focus mode
+    // is active (returns true), cancels the mode for any other key, and leaves
+    // other chords to Hyprland. `pressed` is the key state.
+    bool onSuperFocusKey(uint32_t keycode, bool pressed);
+    // Cancel the pending or active Super-hold focus mode (pointer moved/button/
+    // axis/other input/overview).
+    void cancelSuperFocus();
+    // RENDER_POST_WINDOWS: draw the optional h/j/k/l badges on the assigned
+    // windows while the Super-hold focus mode is active.
+    void renderSuperFocusHints(PHLMONITOR monitor);
     // An overview is opening (COverview's constructor and reopen(), the
     // two doors every overview comes through): a zoomed-out canvas ends, as
     // when Super is let go.

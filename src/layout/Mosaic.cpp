@@ -294,6 +294,7 @@ namespace Hyprdrive::Mosaic {
         }
         g_superCanvas    = nullptr;
         g_super          = ESuper::IDLE;
+        cancelSuperFocus();
         g_labelFades.clear();
         g_zoomPressing   = false;
         g_swallowRelease = false;
@@ -311,6 +312,7 @@ namespace Hyprdrive::Mosaic {
     }
 
     void onWindowClose(const PHLWINDOW& w) {
+        cancelSuperFocus();
         const auto APP = appOf(w);
         if (APP.empty())
             return;
